@@ -13,6 +13,7 @@ import {
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH
 } from '@shared/utils/inputSanitizers'
+import { Button, Modal, ModalActions } from '@shared/components/ui'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024 // 250KB
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
@@ -357,36 +358,21 @@ export default function AddManagerModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={() => { void handleClose() }}
-        aria-hidden="true"
-      />
-
-      {/* Modal */}
-      <div className="relative bg-primary-50 border border-primary-100 rounded-lg shadow-xl max-w-md w-full transform transition-all">
-        {/* Header */}
-        <div className="bg-gradient-success px-6 py-4 text-white">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">Add Manager</h2>
-            <button
-              onClick={() => { void handleClose() }}
-              className="text-white hover:text-neutral-300 transition-colors"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        {/* Content */}
-        <form onSubmit={handleSubmit} className="flex flex-col max-h-[80vh]">
-          <div className="p-6 space-y-4 overflow-y-auto">
+    <Modal
+      isOpen
+      onClose={() => void handleClose()}
+      title="Add Manager"
+      size="lg"
+      closeOnBackdrop={false}
+      footer={
+          <ModalActions>
+            <Button variant="secondary" onClick={() => void handleClose()}>Cancel</Button>
+            <Button type="submit" form="add-manager-form" loading={loading}>Create Manager</Button>
+          </ModalActions>
+      }
+    >
+        <form id="add-manager-form" onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Name
@@ -402,7 +388,7 @@ export default function AddManagerModal({
                 maxLength={MAX_NAME_LENGTH}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${managerNameError
                   ? 'border-error focus:ring-error'
-                  : 'border-neutral-300 focus:ring-success'
+                  : 'border-neutral-300 focus:ring-primary'
                   }`}
                 required
               />
@@ -424,7 +410,7 @@ export default function AddManagerModal({
                 maxLength={MAX_EMAIL_LENGTH}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${managerEmailError
                   ? 'border-error focus:ring-error'
-                  : 'border-neutral-300 focus:ring-success'
+                  : 'border-neutral-300 focus:ring-primary'
                   }`}
                 required
               />
@@ -446,7 +432,7 @@ export default function AddManagerModal({
                 maxLength={MAX_PASSWORD_LENGTH}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${managerPasswordError
                   ? 'border-error focus:ring-error'
-                  : 'border-neutral-300 focus:ring-success'
+                  : 'border-neutral-300 focus:ring-primary'
                   }`}
                 required
               />
@@ -471,7 +457,7 @@ export default function AddManagerModal({
                   onChange={handlePhoneChange}
                   className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 ${managerPhoneError
                     ? 'border-error focus:ring-error focus:border-error'
-                    : 'border-neutral-300 focus:ring-success focus:border-success'
+                    : 'border-neutral-300 focus:ring-primary focus:border-success'
                     }`}
                   placeholder="9876543210"
                   maxLength={10}
@@ -566,7 +552,7 @@ export default function AddManagerModal({
                       maxLength={MAX_NAME_LENGTH}
                       className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentNameErrors[index]
                         ? 'border-error focus:ring-error'
-                        : 'border-neutral-300 focus:ring-success'
+                        : 'border-neutral-300 focus:ring-primary'
                         }`}
                       required
                     />
@@ -588,7 +574,7 @@ export default function AddManagerModal({
                       maxLength={MAX_EMAIL_LENGTH}
                       className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentEmailErrors[index]
                         ? 'border-error focus:ring-error'
-                        : 'border-neutral-300 focus:ring-success'
+                        : 'border-neutral-300 focus:ring-primary'
                         }`}
                       required
                     />
@@ -610,7 +596,7 @@ export default function AddManagerModal({
                       maxLength={MAX_PASSWORD_LENGTH}
                       className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentPasswordErrors[index]
                         ? 'border-error focus:ring-error'
-                        : 'border-neutral-300 focus:ring-success'
+                        : 'border-neutral-300 focus:ring-primary'
                         }`}
                       placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
                       required
@@ -636,7 +622,7 @@ export default function AddManagerModal({
                         onChange={(e) => handleAgentPhoneChange(index, e)}
                         className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 ${agentPhoneErrors[index]
                           ? 'border-error focus:ring-error focus:border-error'
-                          : 'border-neutral-300 focus:ring-success focus:border-success'
+                          : 'border-neutral-300 focus:ring-primary focus:border-success'
                           }`}
                         placeholder="9876543210"
                         maxLength={10}
@@ -698,26 +684,7 @@ export default function AddManagerModal({
               )}
             </div>
           </div>
-
-          {/* Footer */}
-          <div className="flex items-center justify-end space-x-3 px-6 py-4 border-t border-neutral-200">
-            <button
-              type="button"
-              onClick={() => { void handleClose() }}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
-            >
-              {loading ? "Creating..." : "Create Manager"}
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

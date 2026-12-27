@@ -3,6 +3,7 @@ import {
   CORE_PERMISSIONS,
   HOSPITAL_PERMISSIONS,
   HRMS_PERMISSIONS,
+  isPermissionAvailableForFeatures,
   stripPermissionsForFeatures,
 } from '@shared/utils/permissions'
 
@@ -16,6 +17,13 @@ export interface PermissionGroup {
 
 /** Granted with "Select all" but not listed: they come with the owner role. */
 const UNLISTED: OrganizationPermission[] = ['add_managers', 'add_agents']
+
+const CRM_GROUPS: PermissionGroup[] = [
+  { title: 'Leads', icon: 'fas fa-user-tag', permissions: ['access_leads', 'access_leads_readonly', 'access_lead_profile', 'export_leads'] },
+  { title: 'Tasks', icon: 'fas fa-list-check', permissions: ['access_open_tasks', 'access_closed_tasks', 'access_task_performance', 'export_tasks'] },
+  { title: 'Calls', icon: 'fas fa-phone', permissions: ['access_call_history', 'access_caller_desk', 'access_live_calls', 'export_calls'] },
+  { title: 'Deals', icon: 'fas fa-handshake', permissions: ['export_deals'] },
+]
 
 const HRMS_GROUPS: Array<PermissionGroup & { feature: CRMFeature }> = [
   {
@@ -72,19 +80,37 @@ export interface PermissionTabContent {
   all: OrganizationPermission[]
 }
 
-/** The permission tabs an organization with these modules can use. */
-export function permissionTabs(features: CRMFeature[], hospitalOnly: boolean): PermissionTabContent[] {
+/**
+ * The permission tabs an organization with these modules can use.
+ * A new organization is only asked about its team; `withCrmPages` adds the page
+ * permissions that can be changed on an existing one.
+ */
+export function permissionTabs(
+  features: CRMFeature[],
+  hospitalOnly: boolean,
+  { withCrmPages = false }: { withCrmPages?: boolean } = {}
+): PermissionTabContent[] {
   const tabs: PermissionTabContent[] = []
   if (!hospitalOnly) {
-    tabs.push({
-      key: 'crm',
-      label: 'CRM',
+    const team: PermissionGroup = {
+      title: 'Team',
       icon: 'fas fa-users',
-      all: CORE_PERMISSIONS,
-      groups: [
-        { title: 'Team', icon: 'fas fa-users', permissions: CORE_PERMISSIONS.filter((item) => !UNLISTED.includes(item)) },
-      ],
-    })
+      permissions: CORE_PERMISSIONS.filter((item) => !UNLISTED.includes(item)),
+    }
+    // A permission of a module the plan leaves out could never be kept.
+    const groups = [team, ...(withCrmPages ? CRM_GROUPS : [])].filter((group) =>
+      group.permissions.every((item) => isPermissionAvailableForFeatures(item, features))
+    )
+    if (groups.length > 0) {
+      const team = groups.some((group) => group.title === 'Team') ? UNLISTED : []
+      tabs.push({
+        key: 'crm',
+        label: 'CRM',
+        icon: 'fas fa-users',
+        all: [...team, ...groups.flatMap((group) => group.permissions)],
+        groups,
+      })
+    }
     const hrms = HRMS_GROUPS.filter((group) => features.includes(group.feature))
     if (hrms.length > 0) {
       tabs.push({

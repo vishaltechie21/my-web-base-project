@@ -30,6 +30,7 @@ import {
   type DataTableColumn,
 } from '@shared/components/ui'
 import { ModuleChips } from '../components/SubscriptionPickers'
+import CheckboxCards from '@admin/organizations/components/CheckboxCards'
 
 const CATEGORY_LABELS: Record<ModuleCategory, string> = { crm: 'CRM', hrms: 'HRMS', integration: 'Integration' }
 
@@ -439,18 +440,12 @@ export default function PlanManagement() {
             title="Included modules"
             actions={<span className="text-[11px] text-neutral-500">{planForm.included_modules.length} selected</span>}
           >
-            <div className="grid auto-rows-fr gap-2 sm:grid-cols-2">
-              {availableModules.map((moduleKey) => (
-                <Checkbox
-                  key={moduleKey}
-                  label={moduleLabel(moduleKey)}
-                  description={moduleDescription(moduleKey)}
-                  checked={planForm.included_modules.includes(moduleKey)}
-                  onChange={() => togglePlanModule(moduleKey)}
-                  className="rounded-lg border border-neutral-200 p-2.5 has-checked:border-primary/40 has-checked:bg-primary/5"
-                />
-              ))}
-            </div>
+            <CheckboxCards
+              className="sm:grid-cols-2"
+              items={availableModules.map((key) => ({ key, label: moduleLabel(key), description: moduleDescription(key) }))}
+              selected={planForm.included_modules}
+              onToggle={togglePlanModule}
+            />
           </FormSection>
         </Form>
       </Modal>

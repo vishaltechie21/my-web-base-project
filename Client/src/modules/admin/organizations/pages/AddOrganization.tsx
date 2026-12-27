@@ -18,7 +18,6 @@ import {
   StepBar,
 } from '@shared/components/ui'
 import { DefaultRulesService } from '@shared/api/defaultRulesService'
-import { OrganizationLeadStatusService } from '@shared/api/organizationLeadStatusService'
 import { UploadService } from '@shared/api/uploadService'
 import { UserService } from '@shared/api/userService'
 import { useFormContext } from '@shared/hooks/useFormContext'
@@ -39,7 +38,6 @@ import {
   PlanPicker,
   SubscriptionTypePicker,
 } from '@admin/subscriptions/components/SubscriptionPickers'
-import LeadStatusPicker from '../components/LeadStatusPicker'
 import PermissionChecklist from '../components/PermissionChecklist'
 import PersonFields from '../components/PersonFields'
 import TeamPlanner from '../components/TeamPlanner'
@@ -79,11 +77,10 @@ export default function AddOrganization() {
   const [owner, setOwner] = useState<PersonValues>(EMPTY_PERSON)
   // Undefined until edited: then the choice follows the modules of the plan.
   const [chosenPermissions, setPermissions] = useState<OrganizationPermission[]>()
-  const [leadStatuses, setLeadStatuses] = useState<string[]>([])
   const [managers, setManagers] = useState<PlannedManager[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [created, setCreated] = useState(false)
+  const [donePath, setDonePath] = useState<string | null>(null)
 
   const ownerEmail = useEmailAvailability(owner.email)
   const listPath = getRoleBasedRoute('/organizations', profile?.role)
@@ -112,9 +109,15 @@ export default function AddOrganization() {
     [chosenPermissions, features]
   )
 
-  const steps = hospitalOnly
-    ? ['Subscription', 'Organization', 'Permissions', 'Review']
-    : ['Subscription', 'Organization', 'Permissions', 'Team', 'Review']
+  const tabs = permissionTabs(features, hospitalOnly)
+  // Some plans, such as Starter, have no permission to choose.
+  const steps = [
+    'Subscription',
+    'Organization',
+    ...(tabs.length > 0 ? ['Permissions'] : []),
+    ...(hospitalOnly ? [] : ['Team']),
+    'Review',
+  ]
   const stepName = steps[step]
   const isReview = stepName === 'Review'
 
@@ -122,7 +125,6 @@ export default function AddOrganization() {
     subscription !== NEW_SUBSCRIPTION ||
     owner !== EMPTY_PERSON ||
     chosenPermissions !== undefined ||
-    leadStatuses.length > 0 ||
     managers.length > 0
 
   useEffect(() => {
@@ -140,7 +142,7 @@ export default function AddOrganization() {
   }, [dirty, setIsFormActive, setHasUserInteracted])
 
   useUnsavedChangesPrompt({
-    active: dirty && !submitting && !created,
+    active: dirty && !submitting && !donePath,
     message: 'This organization has not been created yet. Leave and lose what you entered?',
     confirmText: 'Keep editing',
     denyText: 'Discard',
@@ -152,8 +154,8 @@ export default function AddOrganization() {
 
   // After the prompt above has been switched off.
   useEffect(() => {
-    if (created) navigate(listPath, { replace: true })
-  }, [created, listPath, navigate])
+    if (donePath) navigate(donePath, { replace: true })
+  }, [donePath, navigate])
 
   const goTo = (next: number) => {
     setProblem(null)
@@ -203,6 +205,11 @@ export default function AddOrganization() {
       if (!result.success || !result.organization) throw new Error(result.error || 'Failed to create organization')
       const organizationId = result.organization.id
 
+      // The login exists from here on, so creating it again would fail. What goes
+      // wrong below is reported and finished on the page that opens next.
+      const problems: string[] = []
+      let nextPath = listPath
+
       await SubscriptionService.createSubscription(organizationId, {
         plan_template_id: plan.id,
         subscription_type: subscription.type,
@@ -210,6 +217,9 @@ export default function AddOrganization() {
         grace_period_days: Number(subscription.graceDays),
         addon_modules: chosenAddons.map((addon) => addon.module_key),
         notes: 'Created during organization onboarding',
+      }).catch((error) => {
+        problems.push(`Subscription not saved: ${errorMessage(error)}`)
+        nextPath = '/subscriptions/create'
       })
 
       // The organization works without these, so they never hold it up.
@@ -225,38 +235,38 @@ export default function AddOrganization() {
         void DefaultRulesService.initializeDefaultRules(organizationId).catch((error) =>
           console.error('Default assignment rules failed:', error)
         )
-        if (leadStatuses.length > 0) {
-          await OrganizationLeadStatusService.saveOrganizationStatuses(organizationId, leadStatuses).catch((error) => {
-            console.error('Saving lead statuses failed:', error)
-            toast.warn('The extra lead statuses were not saved. Add them from Organizations.')
-          })
-        }
         for (const manager of managers) {
-          const agents = await Promise.all(
-            manager.agents.map(async (agent) => ({
-              name: agent.name.trim(),
-              email: agent.email.trim().toLowerCase(),
-              password: agent.password.trim(),
-              phone: agent.phone.trim(),
-              profileImage: await uploadPhoto(agent),
-            }))
-          )
-          const added = await UserService.createManager({
-            name: manager.name.trim(),
-            email: manager.email.trim().toLowerCase(),
-            password: manager.password,
-            phone: manager.phone.trim(),
-            organizationId,
-            profileImage: await uploadPhoto(manager),
-            initialAgents: agents,
-          })
-          if (!added.success || !added.manager) throw new Error(added.error || `Failed to create ${manager.name}`)
+          try {
+            const agents = await Promise.all(
+              manager.agents.map(async (agent) => ({
+                name: agent.name.trim(),
+                email: agent.email.trim().toLowerCase(),
+                password: agent.password.trim(),
+                phone: agent.phone.trim(),
+                profileImage: await uploadPhoto(agent),
+              }))
+            )
+            const added = await UserService.createManager({
+              name: manager.name.trim(),
+              email: manager.email.trim().toLowerCase(),
+              password: manager.password,
+              phone: manager.phone.trim(),
+              organizationId,
+              profileImage: await uploadPhoto(manager),
+              initialAgents: agents,
+            })
+            if (!added.success || !added.manager) throw new Error(added.error || 'Failed to create the manager')
+          } catch (error) {
+            problems.push(`${manager.name.trim()} not added: ${errorMessage(error)}`)
+            if (nextPath === listPath) nextPath = `/organizations/${organizationId}`
+          }
         }
       }
 
       void queryClient.invalidateQueries({ queryKey: ['organizations-summary'] })
       toast.success(`${name} created`)
-      setCreated(true)
+      problems.forEach((problem) => toast.warn(problem, { autoClose: false }))
+      setDonePath(nextPath)
     } catch (error) {
       setProblem(errorMessage(error))
     } finally {
@@ -376,14 +386,7 @@ export default function AddOrganization() {
             )}
 
             {stepName === 'Permissions' && (
-              <>
-                <PermissionChecklist
-                  tabs={permissionTabs(features, hospitalOnly)}
-                  selected={permissions}
-                  onChange={setPermissions}
-                />
-                {!hospitalOnly && <LeadStatusPicker selected={leadStatuses} onChange={setLeadStatuses} />}
-              </>
+              <PermissionChecklist tabs={tabs} selected={permissions} onChange={setPermissions} />
             )}
 
             {stepName === 'Team' && (
@@ -419,7 +422,6 @@ export default function AddOrganization() {
                       <ReviewRow label="Team">
                         {managers.length} managers, {agentCount(managers)} agents
                       </ReviewRow>
-                      <ReviewRow label="Extra lead statuses">{leadStatuses.join(', ') || 'None'}</ReviewRow>
                     </>
                   )}
                   <ReviewRow label={`Modules (${features.length})`} wide>

@@ -47,6 +47,34 @@ export interface PublicDoctorSlot {
   consultation_mode: 'opd' | 'online' | 'both';
 }
 
+export interface PublicBookingInput {
+  start_at: string;
+  full_name: string;
+  mobile: string;
+  age_years: string;
+  gender: string;
+  consultation_mode: 'opd' | 'online';
+  reason: string;
+}
+
+export interface PublicBooking {
+  appointment_no: string;
+  start_at: string;
+  slot_minutes: number;
+  consultation_mode: 'opd' | 'online';
+}
+
+/** `slotTaken` means the slot list on screen is out of date. */
+export class PublicBookingError extends Error {
+  readonly slotTaken: boolean;
+
+  constructor(message: string, slotTaken: boolean) {
+    super(message);
+    this.name = 'PublicBookingError';
+    this.slotTaken = slotTaken;
+  }
+}
+
 interface ApiResponse<T> {
   success: boolean;
   data?: T;
@@ -77,6 +105,27 @@ export const publicHospitalDoctorApi = {
     const body = (await response.json().catch(() => null)) as ApiResponse<PublicDoctorSlot[]> | null;
     if (!response.ok || !body?.success || !body.data) {
       throw new Error(body?.error || 'Could not load available slots');
+    }
+    return body.data;
+  },
+
+  async book(doctorId: string, input: PublicBookingInput): Promise<PublicBooking> {
+    const response = await fetch(
+      `${API_BASE_URL}/api/public/hospital/doctors/${encodeURIComponent(doctorId)}/appointments`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      }
+    ).catch(() => {
+      throw new PublicBookingError('No connection. Check your internet and try again.', false);
+    });
+    const body = (await response.json().catch(() => null)) as ApiResponse<PublicBooking> | null;
+    if (!response.ok || !body?.success || !body.data) {
+      throw new PublicBookingError(
+        body?.error || 'Could not book the appointment. Please try again.',
+        response.status === 409
+      );
     }
     return body.data;
   },

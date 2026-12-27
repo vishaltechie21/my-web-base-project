@@ -13,9 +13,12 @@ import OrganizationPasswordReset from './OrganizationPasswordReset'
 import { UserService } from '@shared/api/userService'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useNavigate } from 'react-router-dom'
+import { Button, Modal, ModalActions } from '@shared/components/ui'
 
 interface EditAgentModalProps {
   agent: CrmUserProfile
+  /** Who the agent can report to. Left out, every active manager the viewer can see. */
+  managers?: CrmUserProfile[]
   onClose: () => void
   onUpdate: (data: {
     name: string
@@ -32,13 +35,14 @@ interface EditAgentModalProps {
 
 export default function EditAgentModal({
   agent,
+  managers: givenManagers,
   onClose,
   onUpdate
 }: EditAgentModalProps) {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
   const canManageVisibilityGrants =
-    profile?.role === 'organization' || profile?.role === 'administrator'
+    profile?.role === 'organization'
   const isAiAgent = agent.agent_type === 'ai' || agent.profile_type === 'ai_agent'
   const existingPrefs = (agent.preferences as Record<string, unknown> | null) || null
   const existingAiProviderRaw = String(existingPrefs?.ai_calling_provider || '').trim().toLowerCase()
@@ -59,7 +63,8 @@ export default function EditAgentModal({
   })
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [managers, setManagers] = useState<CrmUserProfile[]>([])
+  const [loadedManagers, setManagers] = useState<CrmUserProfile[]>([])
+  const managers = givenManagers ?? loadedManagers
   const [searchQuery, setSearchQuery] = useState('')
   const [showDropdown, setShowDropdown] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -99,7 +104,9 @@ export default function EditAgentModal({
   }
 
   // Load active managers for supervisor list
+  const loadManagers = givenManagers === undefined
   useEffect(() => {
+    if (!loadManagers) return
     const fetchManagers = async () => {
       try {
         const data = await UserService.listUsers({ role: 'manager', status: 'active' })
@@ -109,7 +116,7 @@ export default function EditAgentModal({
       }
     }
     void fetchManagers()
-  }, [])
+  }, [loadManagers])
 
   // Sync searchQuery when managers load or reporting_manager_id changes
   useEffect(() => {
@@ -281,35 +288,20 @@ export default function EditAgentModal({
   const roleTitle = agent.role === 'manager' ? 'Manager' : agent.role === 'hr' ? 'HR' : agent.role === 'other' ? 'User' : 'Agent'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={() => { void handleClose() }}
-        aria-hidden="true"
-      />
-
-      {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
-        {/* Header */}
-        <div className="bg-gradient-success px-6 py-4 text-white">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">Edit {roleTitle}</h2>
-            <button
-              onClick={() => { void handleClose() }}
-              className="text-white hover:text-neutral-300 transition-colors"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        {/* Content */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
+    <Modal
+      isOpen
+      onClose={() => void handleClose()}
+      title={<>Edit {roleTitle}</>}
+      size="md"
+      closeOnBackdrop={false}
+      footer={
+          <ModalActions>
+            <Button variant="secondary" onClick={() => void handleClose()}>Cancel</Button>
+            <Button type="submit" form="edit-agent-form" loading={loading}>Update {roleTitle}</Button>
+          </ModalActions>
+      }
+    >
+        <form id="edit-agent-form" onSubmit={handleSubmit} className="space-y-4">
           {isAiAgent && (
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -318,7 +310,7 @@ export default function EditAgentModal({
               <select
                 value={formData.ai_calling_provider}
                 onChange={(e) => setFormData(prev => ({ ...prev, ai_calling_provider: e.target.value as 'vobiz' | 'callerdesk' }))}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="vobiz">VOBIZ</option>
                 <option value="callerdesk">CallerDesk (SIP)</option>
@@ -339,7 +331,7 @@ export default function EditAgentModal({
               maxLength={MAX_NAME_LENGTH}
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.name
                 ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-success'
+                : 'border-neutral-300 focus:ring-primary'
                 }`}
               required
             />
@@ -361,7 +353,7 @@ export default function EditAgentModal({
               maxLength={MAX_EMAIL_LENGTH}
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.email
                 ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-success'
+                : 'border-neutral-300 focus:ring-primary'
                 }`}
               required
             />
@@ -379,7 +371,7 @@ export default function EditAgentModal({
             <select
               value={formData.status}
               onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -390,7 +382,7 @@ export default function EditAgentModal({
           {!agent.reporting_manager_id && (
             <div ref={dropdownRef} className="relative">
               <label className="block text-sm font-medium text-neutral-600 mb-1">
-                <i className="fas fa-user-tie text-success mr-2"></i>
+                <i className="fas fa-user-tie text-primary mr-2"></i>
                 Reporting Supervisor / Manager
               </label>
               <div className="relative">
@@ -403,7 +395,7 @@ export default function EditAgentModal({
                     setShowDropdown(true)
                   }}
                   placeholder="Search to assign supervisor..."
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success pr-8 text-neutral-800 font-medium"
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary pr-8 text-neutral-800 font-medium"
                 />
                 <span className="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
                   <i className="fas fa-chevron-down text-neutral-400 text-xs"></i>
@@ -417,7 +409,7 @@ export default function EditAgentModal({
                         setSearchQuery('None (Reports to Organization)')
                         setShowDropdown(false)
                       }}
-                      className="px-4 py-2 hover:bg-success/10 cursor-pointer text-sm font-medium text-neutral-500 transition-colors text-left"
+                      className="px-4 py-2 hover:bg-primary/5 cursor-pointer text-sm font-medium text-neutral-500 transition-colors text-left"
                     >
                       None (Reports to Organization)
                     </div>
@@ -429,7 +421,7 @@ export default function EditAgentModal({
                           setSearchQuery(m.name)
                           setShowDropdown(false)
                         }}
-                        className="px-4 py-2 hover:bg-success/10 cursor-pointer text-left transition-colors"
+                        className="px-4 py-2 hover:bg-primary/5 cursor-pointer text-left transition-colors"
                       >
                         <div className="text-sm font-semibold text-neutral-700">{m.name}</div>
                         <div className="text-xs text-neutral-500">{m.email}</div>
@@ -515,7 +507,7 @@ export default function EditAgentModal({
                 type="checkbox"
                 checked={!!formData.is_available_for_callerdesk}
                 onChange={(e) => setFormData(prev => ({ ...prev, is_available_for_callerdesk: e.target.checked }))}
-                className="rounded border-neutral-300 text-success focus:ring-success"
+                className="rounded border-neutral-300 text-primary focus:ring-primary"
               />
               <span className="text-sm font-medium text-neutral-600">
                 <i className="fas fa-headset text-primary mr-2"></i>
@@ -552,26 +544,7 @@ export default function EditAgentModal({
               </button>
             </div>
           )}
-
-          {/* Footer */}
-          <div className="flex items-center justify-end space-x-3 pt-4">
-            <button
-              type="button"
-              onClick={() => { void handleClose() }}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
-            >
-              {loading ? "Updating..." : `Update ${roleTitle}`}
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

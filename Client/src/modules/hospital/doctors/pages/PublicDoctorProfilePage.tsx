@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { addDays, format } from 'date-fns';
 import Loader from '@shared/components/Loader';
+import { Alert } from '@shared/components/ui/Alert';
+import { Button } from '@shared/components/ui/Button';
 import {
   buildPublicDoctorUrl,
   publicHospitalDoctorApi,
@@ -16,6 +18,7 @@ import {
   formatTimeOfDay,
   initialsOf,
 } from '@hospital/doctors/components/doctorFormat';
+import { PublicBookingModal } from '@hospital/doctors/components/PublicBookingModal';
 
 const MODE_LABELS: Record<'opd' | 'online' | 'both', { label: string; icon: string; tone: string }> = {
   opd: {
@@ -109,7 +112,7 @@ export default function PublicDoctorProfilePage() {
 
   const dateChoices = useMemo(() => {
     const base = new Date();
-    return Array.from({ length: 7 }, (_, offset) => {
+    return Array.from({ length: 14 }, (_, offset) => {
       const date = addDays(base, offset);
       return {
         value: format(date, 'yyyy-MM-dd'),
@@ -127,6 +130,10 @@ export default function PublicDoctorProfilePage() {
   const [selectedSlot, setSelectedSlot] = useState<PublicDoctorSlot | null>(null);
   const [expandedPeriods, setExpandedPeriods] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
+  const [bookingSlot, setBookingSlot] = useState<PublicDoctorSlot | null>(null);
+  const [slotNotice, setSlotNotice] = useState<string | null>(null);
+  const slotPickerRef = useRef<HTMLElement>(null);
+  const slotRequest = useRef(0);
 
   const loadProfile = useCallback(async () => {
     if (!id) return;
@@ -157,17 +164,21 @@ export default function PublicDoctorProfilePage() {
   const loadSlots = useCallback(
     async (date: string) => {
       if (!id || !profile) return;
+      // Only the latest request may fill the list when dates are tapped quickly.
+      const request = ++slotRequest.current;
       setSlotsLoading(true);
       setSlotsError(null);
+      setSlotNotice(null);
       setSelectedSlot(null);
       try {
         const result = await publicHospitalDoctorApi.getSlots(id, date);
-        setSlots(result);
+        if (request === slotRequest.current) setSlots(result);
       } catch (err) {
+        if (request !== slotRequest.current) return;
         setSlots([]);
         setSlotsError(err instanceof Error ? err.message : 'Could not load slots');
       } finally {
-        setSlotsLoading(false);
+        if (request === slotRequest.current) setSlotsLoading(false);
       }
     },
     [id, profile]
@@ -176,6 +187,11 @@ export default function PublicDoctorProfilePage() {
   useEffect(() => {
     void loadSlots(selectedDate);
   }, [selectedDate, loadSlots]);
+
+  const openBooking = () => {
+    if (selectedSlot) setBookingSlot(selectedSlot);
+    else slotPickerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const publicUrl = buildPublicDoctorUrl(id);
 
@@ -647,19 +663,19 @@ export default function PublicDoctorProfilePage() {
           </div>
 
           {/* Right: Sticky Live Slot Picker & Booking CTA */}
-          <aside className="lg:col-span-5">
-            <div className="sticky top-20 space-y-4">
-              <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+          <aside className="order-first lg:order-none lg:col-span-5">
+            <div className="space-y-4 lg:sticky lg:top-20">
+              <section ref={slotPickerRef} className="scroll-mt-16 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
                 <div className="border-b border-slate-100 bg-primary-50/60 px-5 py-3.5">
                   <h2 className="text-sm font-bold text-slate-900">Book an Appointment</h2>
                   <p className="text-xs text-slate-600">
-                    Pick a date &amp; preferred time slot to confirm with reception.
+                    Pick a date and time, then add the patient details.
                   </p>
                 </div>
 
                 <div className="space-y-4 p-5">
-                  {/* 7-day quick strip */}
-                  <div className="grid grid-cols-7 gap-1 overflow-x-auto pb-1">
+                  {/* Two-week strip; swipes sideways */}
+                  <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1">
                     {dateChoices.map((choice) => {
                       const isSelected = choice.value === selectedDate;
                       return (
@@ -667,20 +683,22 @@ export default function PublicDoctorProfilePage() {
                           key={choice.value}
                           type="button"
                           onClick={() => setSelectedDate(choice.value)}
-                          className={`flex min-w-[44px] cursor-pointer flex-col items-center rounded-lg border px-1 py-1.5 text-center transition ${
+                          className={`flex min-w-[54px] shrink-0 cursor-pointer flex-col items-center rounded-lg border px-1 py-2 text-center transition ${
                             isSelected
                               ? 'border-primary bg-primary text-white shadow-xs'
                               : 'border-slate-200 bg-white text-slate-700 hover:border-primary/50 hover:bg-primary-50/40'
                           }`}
                         >
-                          <span className={`text-[9px] font-bold uppercase ${isSelected ? 'text-white/85' : 'text-slate-400'}`}>
+                          <span className={`text-[10px] font-bold uppercase ${isSelected ? 'text-white/85' : 'text-slate-500'}`}>
                             {choice.dayShort}
                           </span>
-                          <span className="mt-0.5 whitespace-nowrap text-[10px] font-bold">{choice.dayNum}</span>
+                          <span className="mt-0.5 whitespace-nowrap text-xs font-bold">{choice.dayNum}</span>
                         </button>
                       );
                     })}
                   </div>
+
+                  {slotNotice && <Alert tone="warning">{slotNotice}</Alert>}
 
                   {/* Slots Area */}
                   <div className="min-h-[120px]">
@@ -755,7 +773,7 @@ export default function PublicDoctorProfilePage() {
                                         key={slot.start_at}
                                         type="button"
                                         onClick={() => setSelectedSlot(slot)}
-                                        className={`cursor-pointer rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
+                                        className={`min-h-10 cursor-pointer rounded-lg border px-1 text-xs font-semibold transition ${
                                           active
                                             ? 'border-primary bg-primary text-white shadow-xs'
                                             : 'border-slate-200 bg-white text-slate-700 hover:border-primary hover:bg-primary-50/40'
@@ -782,18 +800,17 @@ export default function PublicDoctorProfilePage() {
 
                   {/* Primary Conversion CTAs */}
                   <div className="space-y-2 pt-1">
+                    <Button size="lg" fullWidth disabled={!selectedSlot} onClick={openBooking}>
+                      {selectedSlot ? `Book ${selectedDateLabel}, ${selectedSlotLabel}` : 'Choose a time to book'}
+                    </Button>
                     <a
                       href={whatsappHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold !text-white shadow-xs transition hover:bg-emerald-700"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-50"
                     >
-                      <i className="fa-brands fa-whatsapp text-base" aria-hidden="true" />
-                      <span>
-                        {selectedSlot
-                          ? `Request ${selectedSlotLabel} Slot on WhatsApp`
-                          : 'Book / Enquire on WhatsApp'}
-                      </span>
+                      <i className="fa-brands fa-whatsapp text-base text-emerald-600" aria-hidden="true" />
+                      <span>Ask on WhatsApp</span>
                     </a>
 
                     {telHref && (
@@ -837,17 +854,26 @@ export default function PublicDoctorProfilePage() {
               <i className="fa-solid fa-phone text-sm" aria-hidden="true" />
             </a>
           )}
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2.5 text-xs font-bold !text-white shadow-xs"
-          >
-            <i className="fa-brands fa-whatsapp text-sm" aria-hidden="true" />
-            <span>Book Now</span>
-          </a>
+          <Button size="lg" onClick={openBooking}>
+            {selectedSlotLabel ? `Book ${selectedSlotLabel}` : 'Book now'}
+          </Button>
         </div>
       </div>
+
+      <PublicBookingModal
+        doctorId={id}
+        doctorName={displayName}
+        hospitalName={profile.hospital.name}
+        feeLabel={formatMoney(profile.consultation_fee)}
+        whenLabel={bookingSlot ? `${selectedDateLabel} at ${formatSlotTimeIST(bookingSlot.start_at)}` : ''}
+        slot={bookingSlot}
+        onClose={() => setBookingSlot(null)}
+        onBooked={() => void loadSlots(selectedDate)}
+        onSlotTaken={(message) => {
+          setBookingSlot(null);
+          void loadSlots(selectedDate).then(() => setSlotNotice(message));
+        }}
+      />
 
       {/* Footer */}
       <footer className="mx-auto mt-10 max-w-6xl border-t border-slate-200 px-4 pt-5 text-center text-xs text-slate-400 sm:px-6">

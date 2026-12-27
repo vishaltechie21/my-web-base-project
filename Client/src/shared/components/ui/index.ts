@@ -93,6 +93,8 @@ export { StatusBadge } from './StatusBadge';
 export type { StatusBadgeProps, StatusBadgeVariant } from './StatusBadge';
 
 // Cells
+export { RowActions } from './RowActions';
+export type { RowActionsProps } from './RowActions';
 export { EmployeeCell } from './EmployeeCell';
 export type { EmployeeCellProps } from './EmployeeCell';
 export { DateRangeCell } from './DateRangeCell';

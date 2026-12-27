@@ -1,5 +1,6 @@
 import React from 'react'
 import type { CrmUserProfile } from '@shared/types/user'
+import { Button, Modal, ModalActions } from '@shared/components/ui'
 
 interface ReassignManagerAgentsModalProps {
   manager: CrmUserProfile
@@ -21,38 +22,22 @@ export default function ReassignManagerAgentsModal({
   onReassign
 }: ReassignManagerAgentsModalProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-warning px-6 py-4 text-white">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold">Reassign Agents</h2>
-              <p className="text-warning-light">Delete {manager.name} and reassign {agents.length} agent{agents.length !== 1 ? 's' : ''}</p>
-            </div>
-            <button
-              onClick={onClose}
-              className="text-white hover:text-neutral-300 transition-colors"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[70vh]">
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Reassign Agents"
+      subtitle={<>Delete {manager.name} and reassign {agents.length} agent{agents.length !== 1 ? 's' : ''}</>}
+      size="lg"
+      footer={
+          <ModalActions>
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button variant="danger" icon="fas fa-user-shield" onClick={onReassign} disabled={!selectedManager || managers.length === 0}>
+              Delete and Reassign
+            </Button>
+          </ModalActions>
+      }
+    >
+        <div>
           <div className="mb-6">
             <p className="text-neutral-700 mb-4">
               The manager <span className="font-semibold text-neutral-900">{manager.name}</span> has {agents.length} agent{agents.length !== 1 ? 's' : ''} assigned.
@@ -85,7 +70,7 @@ export default function ReassignManagerAgentsModal({
             {/* Manager Selection */}
             <div>
               <h3 className="text-sm font-semibold text-neutral-700 mb-3">
-                <i className="fas fa-user-tie mr-2 text-success"></i>
+                <i className="fas fa-user-tie mr-2 text-primary"></i>
                 Select New Manager
               </h3>
               {managers.length === 0 ? (
@@ -114,25 +99,6 @@ export default function ReassignManagerAgentsModal({
             </div>
           </div>
         </div>
-
-        {/* Footer */}
-        <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-600 transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={onReassign}
-            disabled={!selectedManager || managers.length === 0}
-            className="px-4 py-2 bg-warning text-white text-sm font-medium rounded-md hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <i className="fas fa-user-shield mr-2"></i>
-            Delete & Reassign
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

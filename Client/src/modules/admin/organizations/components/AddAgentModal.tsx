@@ -13,6 +13,7 @@ import {
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH
 } from '@shared/utils/inputSanitizers'
+import { Button, Modal, ModalActions } from '@shared/components/ui'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024 // 250KB
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
@@ -239,38 +240,21 @@ export default function AddAgentModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={() => { void handleClose() }}
-        aria-hidden="true"
-      />
-
-      {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
-        {/* Header */}
-        <div className="bg-gradient-primary px-6 py-4 text-white sticky top-0 z-10">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold">Add Agent</h2>
-              <p className="text-primary-50">Adding agent under {manager.name}</p>
-            </div>
-            <button
-              onClick={() => { void handleClose() }}
-              className="text-white hover:text-neutral-300 transition-colors"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        {/* Content */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
+    <Modal
+      isOpen
+      onClose={() => void handleClose()}
+      title="Add Agent"
+      subtitle={<>Adding agent under {manager.name}</>}
+      size="md"
+      closeOnBackdrop={false}
+      footer={
+          <ModalActions>
+            <Button variant="secondary" onClick={() => void handleClose()}>Cancel</Button>
+            <Button type="submit" form="add-agent-form" loading={loading}>Create Agent</Button>
+          </ModalActions>
+      }
+    >
+        <form id="add-agent-form" onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-2">
               Agent Type
@@ -480,26 +464,7 @@ export default function AddAgentModal({
               </div>
             </div>
           </div>
-
-          {/* Footer */}
-          <div className="flex items-center justify-end space-x-3 pt-4">
-            <button
-              type="button"
-              onClick={() => { void handleClose() }}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
-            >
-              {loading ? "Creating..." : "Create Agent"}
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

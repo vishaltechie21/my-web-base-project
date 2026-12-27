@@ -38,7 +38,7 @@ const getAuthToken = () => {
 export default function PermissionsPage() {
   const { data: profile, loading: profileLoading } = useProfile();
   const { refreshPermissions } = usePermissions();
-  const { bundle, isAuthEnforced } = useAuthorizationAccess();
+  const { bundle } = useAuthorizationAccess();
   const { refreshAuthorization } = useAuthorization();
   const [rolePermissions, setRolePermissions] = useState<
     OrganizationPermission[]

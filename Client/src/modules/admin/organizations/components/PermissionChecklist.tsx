@@ -3,6 +3,7 @@ import type { OrganizationPermission } from '@shared/types/user'
 import { Checkbox, FormSection, ScrollableTabs } from '@shared/components/ui'
 import { PERMISSION_DESCRIPTIONS } from '@shared/utils/permissions'
 import { moduleLabel } from '@shared/utils/subscriptionUtils'
+import CheckboxCards from './CheckboxCards'
 import type { PermissionTab, PermissionTabContent } from '../utils/permissionGroups'
 
 interface PermissionChecklistProps {
@@ -53,18 +54,15 @@ export default function PermissionChecklist({ tabs, selected, onChange }: Permis
             </span>
           }
         >
-          <div className="grid auto-rows-fr gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {group.permissions.map((permission) => (
-              <Checkbox
-                key={permission}
-                label={moduleLabel(permission)}
-                description={PERMISSION_DESCRIPTIONS[permission]}
-                checked={selected.includes(permission)}
-                onChange={(event) => set([permission], event.target.checked)}
-                className="rounded-lg border border-neutral-200 p-2.5 hover:border-primary/50 has-checked:border-primary/40 has-checked:bg-primary/5"
-              />
-            ))}
-          </div>
+          <CheckboxCards
+            items={group.permissions.map((permission) => ({
+              key: permission,
+              label: moduleLabel(permission),
+              description: PERMISSION_DESCRIPTIONS[permission],
+            }))}
+            selected={selected}
+            onToggle={(permission, on) => set([permission], on)}
+          />
         </FormSection>
       ))}
     </div>

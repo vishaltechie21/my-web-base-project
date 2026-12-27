@@ -10,6 +10,7 @@ import {
   MAX_EMAIL_LENGTH
 } from '@shared/utils/inputSanitizers'
 import OrganizationPasswordReset from './OrganizationPasswordReset'
+import { Button, Modal, ModalActions } from '@shared/components/ui'
 
 interface EditManagerModalProps {
   manager: CrmUserProfile
@@ -150,35 +151,20 @@ export default function EditManagerModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={() => { void handleClose() }}
-        aria-hidden="true"
-      />
-
-      {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
-        {/* Header */}
-        <div className="bg-gradient-primary px-6 py-4 text-white">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">Edit Manager</h2>
-            <button
-              onClick={() => { void handleClose() }}
-              className="text-white hover:text-neutral-300 transition-colors"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        {/* Content */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
+    <Modal
+      isOpen
+      onClose={() => void handleClose()}
+      title="Edit Manager"
+      size="md"
+      closeOnBackdrop={false}
+      footer={
+          <ModalActions>
+            <Button variant="secondary" onClick={() => void handleClose()}>Cancel</Button>
+            <Button type="submit" form="edit-manager-form" loading={loading}>Update Manager</Button>
+          </ModalActions>
+      }
+    >
+        <form id="edit-manager-form" onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
@@ -256,26 +242,7 @@ export default function EditManagerModal({
           </div>
 
           <OrganizationPasswordReset organization={manager} />
-
-          {/* Footer */}
-          <div className="flex items-center justify-end space-x-3 pt-4">
-            <button
-              type="button"
-              onClick={() => { void handleClose() }}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
-            >
-              {loading ? "Updating..." : "Update Manager"}
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

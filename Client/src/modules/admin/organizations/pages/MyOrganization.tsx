@@ -1463,6 +1463,7 @@ export default function MyOrganization() {
     preferences?: Record<string, unknown>
     callerdesk_member_id?: string | number | null
     callerdesk_extension?: string | null
+    reporting_manager_id?: string | null
   }) => {
     if (!selectedAgentForEdit) return
 
@@ -1476,6 +1477,7 @@ export default function MyOrganization() {
         preferences?: Record<string, unknown>
         callerdesk_member_id?: number | null
         callerdesk_extension?: string | null
+        reporting_manager_id?: string
       }> = {
         name: agentData.name,
         email: agentData.email,
@@ -1497,6 +1499,10 @@ export default function MyOrganization() {
       // Add preferences if provided
       if (agentData.preferences !== undefined) {
         updateData.preferences = agentData.preferences;
+      }
+
+      if (agentData.reporting_manager_id) {
+        updateData.reporting_manager_id = agentData.reporting_manager_id;
       }
 
       const { error } = await supabase

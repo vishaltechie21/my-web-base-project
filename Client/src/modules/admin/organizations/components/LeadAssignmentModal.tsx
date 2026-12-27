@@ -1,5 +1,6 @@
 import React from 'react'
 import type { CrmUserProfile } from '@shared/types/user'
+import { Button, Modal, ModalActions } from '@shared/components/ui'
 
 interface Lead {
   id: string
@@ -27,34 +28,19 @@ export default function LeadAssignmentModal({
   onAssignLead
 }: LeadAssignmentModalProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 backdrop-blur-md transition-opacity"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="bg-gradient-warning px-6 py-4 text-white flex-shrink-0">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold">Assign Lead</h2>
-              <p className="text-warning-light">Assigning lead to {user.name}</p>
-            </div>
-            <button
-              onClick={onClose}
-              className="text-white hover:text-neutral-300 transition-colors"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 overflow-y-auto flex-1 min-h-0">
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Assign Lead"
+      subtitle={<>Assigning lead to {user.name}</>}
+      size="lg"
+      footer={
+          <ModalActions>
+            <Button variant="secondary" onClick={onClose}>Close</Button>
+          </ModalActions>
+      }
+    >
+        <div>
           {leads.length === 0 ? (
             <div className="text-center py-12">
               <i className="fas fa-tasks text-neutral-300 text-4xl mb-4"></i>
@@ -83,17 +69,6 @@ export default function LeadAssignmentModal({
             </div>
           )}
         </div>
-
-        {/* Footer */}
-        <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end flex-shrink-0">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
