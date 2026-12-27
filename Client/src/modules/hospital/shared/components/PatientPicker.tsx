@@ -55,6 +55,8 @@ export default function PatientPicker({
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  /** In a filter bar the list is wider than the box, so it opens towards the middle of the page. */
+  const [alignRight, setAlignRight] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const listboxId = useRef(`patient-picker-${Math.random().toString(36).slice(2, 9)}`);
 
@@ -95,6 +97,7 @@ export default function PatientPicker({
           if (cancelled) return;
           setResults(result?.data ?? []);
           setActiveIndex(-1);
+          setAlignRight((containerRef.current?.getBoundingClientRect().left ?? 0) > window.innerWidth / 2);
           setOpen(true);
         })
         .catch((err: unknown) => {
@@ -174,29 +177,34 @@ export default function PatientPicker({
     return (
       <div
         className={cn(
-          'flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-primary-200 bg-primary-50/60',
-          compact ? 'px-2.5 py-1.5' : 'px-3 py-2'
+          'flex items-center rounded-lg border border-primary-200 bg-primary-50/60',
+          compact
+            ? 'h-9 gap-1.5 pl-2 pr-1 max-sm:h-11 pointer-coarse:h-11'
+            : 'flex-wrap gap-x-2.5 gap-y-1 px-3 py-2'
         )}
       >
         <div
           className={cn(
             'flex shrink-0 items-center justify-center rounded-full bg-white text-primary',
-            compact ? 'h-6 w-6' : 'h-8 w-8'
+            compact ? 'hidden' : 'h-8 w-8'
           )}
         >
           <i className="fa-solid fa-user text-[10px]" aria-hidden />
         </div>
         {/* The basis makes the buttons wrap below before the name gets squeezed. */}
-        <div className="min-w-0 flex-[1_1_11rem]">
+        <div
+          className={cn('min-w-0', compact ? 'flex-1' : 'flex-[1_1_11rem]')}
+          title={compact ? [label, detail].filter(Boolean).join(' · ') : undefined}
+        >
           <p
             className={cn(
-              'break-words font-bold text-neutral-900',
-              compact ? 'text-xs' : 'text-sm'
+              'font-bold text-neutral-900',
+              compact ? 'truncate text-xs' : 'break-words text-sm'
             )}
           >
             {label}
           </p>
-          {detail && <p className="break-words text-[11px] text-neutral-600">{detail}</p>}
+          {detail && !compact && <p className="break-words text-[11px] text-neutral-600">{detail}</p>}
         </div>
         {!disabled && (
           <div className="ml-auto flex shrink-0 items-center">
@@ -210,9 +218,21 @@ export default function PatientPicker({
                 Edit
               </Button>
             )}
-            <Button type="button" variant="ghost" size="xs" onClick={clear}>
-              Change
-            </Button>
+            {compact ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                iconOnly
+                icon="fa-solid fa-xmark"
+                aria-label="Clear patient"
+                onClick={clear}
+              />
+            ) : (
+              <Button type="button" variant="ghost" size="xs" onClick={clear}>
+                Change
+              </Button>
+            )}
           </div>
         )}
         {modal}
@@ -247,10 +267,10 @@ export default function PatientPicker({
           placeholder={placeholder}
           autoComplete="off"
           className={cn(
-            'w-full rounded-lg border border-neutral-300 bg-white pl-8 pr-8 text-neutral-800 placeholder-neutral-400 transition-colors',
+            'w-full rounded-lg border border-neutral-300 bg-white pl-8 text-neutral-800 placeholder-neutral-400 transition-colors',
             'focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20',
             'disabled:cursor-not-allowed disabled:bg-neutral-100',
-            compact ? 'h-8 text-xs' : 'h-10 text-sm'
+            compact ? 'h-9 pr-2 text-xs' : 'h-10 pr-8 text-sm'
           )}
         />
         {searching && (
@@ -264,7 +284,11 @@ export default function PatientPicker({
           <div
             id={listboxId.current}
             role="listbox"
-            className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-xl"
+            className={cn(
+              'absolute top-full z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-xl',
+              compact && 'min-w-64',
+              alignRight ? 'right-0' : 'left-0'
+            )}
           >
             {results.length === 0 ? (
               <p className="px-3 py-2.5 text-xs text-neutral-500">
@@ -304,7 +328,7 @@ export default function PatientPicker({
         )}
       </div>
 
-      {tooShort && (
+      {tooShort && !compact && (
         <p className="mt-1 text-[11px] text-neutral-400">
           Type at least {MIN_QUERY} characters to search.
         </p>

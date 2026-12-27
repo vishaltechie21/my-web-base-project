@@ -300,7 +300,7 @@ export default function AppointmentListPage() {
         onEndDateChange={(value) => setFilter('to', value)}
         extraFilters={
           <>
-            <div className="min-w-0 sm:w-48">
+            <div>
               <DoctorSelect
                 size="sm"
                 value={filters.doctorId}
@@ -308,7 +308,7 @@ export default function AppointmentListPage() {
                 emptyLabel="All doctors"
               />
             </div>
-            <div className="min-w-0 sm:w-48">
+            <div>
               <DepartmentSelect
                 size="sm"
                 value={filters.departmentId}

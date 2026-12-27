@@ -55,6 +55,10 @@ const COMMAND_ITEMS: CommandItem[] = [
   { id: 'crm-calls', label: 'Call Logs', path: '/calls', module: 'crm', section: 'Work', icon: 'fa-phone', keywords: 'callerdesk calling' },
   { id: 'crm-ads', label: 'Google Ads Dashboard', path: '/google-ads', module: 'crm', section: 'Marketing', icon: 'fa-bullhorn', keywords: 'campaigns meta ads' },
   { id: 'crm-integrations', label: 'Integrations', path: '/integrations', module: 'crm', section: 'Settings', icon: 'fa-plug', keywords: 'webhook whatsapp api' },
+  { id: 'crm-wa-conv', label: 'WhatsApp Conversations', path: '/integrations/whatsapp/conversations', module: 'crm', section: 'WhatsApp', icon: 'fa-comments', keywords: 'whatsapp chat message inbox' },
+  { id: 'crm-wa-templates', label: 'WhatsApp Templates', path: '/integrations/whatsapp/templates', module: 'crm', section: 'WhatsApp', icon: 'fa-file-lines', keywords: 'whatsapp template message' },
+  { id: 'crm-wa-workflow', label: 'WhatsApp Workflow', path: '/integrations/whatsapp/workflow', module: 'crm', section: 'WhatsApp', icon: 'fa-diagram-project', keywords: 'whatsapp automation bot' },
+  { id: 'crm-wa-demo', label: 'WhatsApp Demo Chat', path: '/integrations/whatsapp/demo-chat', module: 'crm', section: 'WhatsApp', icon: 'fa-vial', keywords: 'whatsapp test sandbox' },
 
   // ── HRMS ──
   { id: 'hrms-dash', label: 'HRMS Dashboard', path: '/hrms', module: 'hrms', section: 'Overview', icon: 'fa-user-tie', keywords: 'hr home workforce' },
@@ -138,9 +142,21 @@ export default function GlobalCommandPalette({
         keywords: item.keywords,
       }))
     )
-    const accessible = [...COMMAND_ITEMS, ...hospitalItems].filter(
-      (item) => allowedModules[item.module]
-    )
+    const sharedItems: CommandItem[] = [
+      {
+        id: 'shared-whatsapp',
+        label: 'WhatsApp',
+        path: '/whatsapp',
+        module: allowedModules.hospital && !allowedModules.crm ? 'hospital' : allowedModules.hrms && !allowedModules.crm ? 'hrms' : allowedModules.accounts && !allowedModules.crm ? 'accounts' : 'crm',
+        section: 'Messaging',
+        icon: 'fa-comments',
+        keywords: 'whatsapp chat message inbox send',
+      },
+    ]
+    const accessible = [
+      ...sharedItems,
+      ...[...COMMAND_ITEMS, ...hospitalItems].filter((item) => allowedModules[item.module]),
+    ]
     if (!q) return accessible.slice(0, 24)
 
     return accessible.filter((item) => {

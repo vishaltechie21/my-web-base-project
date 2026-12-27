@@ -1,6 +1,6 @@
 import { normalizePhone } from './phoneUtils'
 
-export const WHATSAPP_VIEW_PATH = '/integrations/whatsapp/conversations'
+export const WHATSAPP_VIEW_PATH = '/whatsapp'
 const DRAFT_STORAGE_KEY = 'pending_whatsapp_draft'
 
 export interface WhatsAppDraft {

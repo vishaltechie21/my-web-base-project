@@ -31,6 +31,7 @@ const PublicDoctorProfilePage = lazy(
 );
 const NoAccess = lazy(() => import('@app/pages/NoAccess'));
 const Dashboard = lazy(() => import('@crm/dashboard/pages/Dashboard'));
+const WhatsAppWebPage = lazy(() => import('../../modules/whatsapp/pages/WhatsAppWebPage'));
 
 const CrmRoutes = lazy(() => import('./crm.routes'));
 const HrmsRoutes = lazy(() => import('./hrms.routes'));
@@ -113,6 +114,15 @@ function ProtectedModuleDispatcher() {
   // Your own profile belongs to no module, so hospital-only logins open it too.
   if (pathname === '/profile') {
     return <OtherModules pathname={pathname} />;
+  }
+  // Shared in-app WhatsApp Web view (QR Linked Device, no API key required)
+  // available from Hospital, HRMS, Accounts, and CRM without requiring full CRM.
+  if (pathname === '/whatsapp') {
+    return (
+      <Suspense fallback={<Loader embedded />}>
+        <WhatsAppWebPage />
+      </Suspense>
+    );
   }
   return (
     <HospitalOnlyGate>

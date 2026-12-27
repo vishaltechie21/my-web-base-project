@@ -26,6 +26,7 @@
 
 import { round2, roundRate, sanitizeSearch, resolvePage, paginate, ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
+import { toServiceError } from '../utils/databaseErrors.js';
 import { HospitalBillingService } from './hospitalBillingService.js';
 import type {
   HmsInventoryBatch,
@@ -80,17 +81,8 @@ export function resolveHospitalScope(
   return { organizationId: userOrganizationId || userId, actorId: userId };
 }
 
-/** True when the database has not had migration 103 run on it. */
-export function isCounterMissing(error: { code?: string }): boolean {
-  return ['PGRST202', 'PGRST204', 'PGRST205', '42703', '42883', '42P01'].includes(error.code ?? '');
-}
-
-export function counterMissingError(): PharmacyServiceError {
-  return new PharmacyServiceError(
-    'This needs a database update first: run 103_hospital_pharmacy_counter.sql in Supabase.',
-    503
-  );
-}
+/** Where the counter's tables and functions come from. */
+export const COUNTER_MIGRATION = '103_hospital_pharmacy_counter.sql';
 
 export function requireOrganizationId(scope: HospitalScope): string {
   if (!scope.organizationId) {
@@ -377,7 +369,7 @@ function itemWriteError(error: { code?: string; message: string }): unknown {
       409
     );
   }
-  return isCounterMissing(error) ? counterMissingError() : error;
+  return toServiceError(error, COUNTER_MIGRATION);
 }
 
 export class HospitalPharmacyService {

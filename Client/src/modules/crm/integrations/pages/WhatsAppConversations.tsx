@@ -292,6 +292,11 @@ export default function WhatsAppConversations() {
         setConversations((prev) => [draftConv, ...prev]);
         setSelectedLead(draftConv);
       }
+    } else if (mergedDraft.message) {
+      // Short or missing phone number (e.g., test record "12345"): prompt user to enter a valid number
+      setNewChatName(mergedDraft.name?.trim() || '');
+      setNewChatPhone(mergedDraft.phone?.trim() || '');
+      setNewChatOpen(true);
     }
 
     clearWhatsAppDraft();

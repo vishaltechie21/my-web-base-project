@@ -248,13 +248,12 @@ export default function LabOrderListPage() {
         endDate={toDate}
         onEndDateChange={setToDate}
         extraFilters={
-          <div className="w-full min-w-[220px] flex-1 sm:w-64 sm:flex-none">
-            <PatientPicker
-              value={patient}
-              onChange={setPatient}
-              placeholder="Filter by patient..."
-            />
-          </div>
+          <PatientPicker
+            compact
+            value={patient}
+            onChange={setPatient}
+            placeholder="All patients"
+          />
         }
         hasActiveFilters={hasActiveFilters}
         onReset={resetFilters}

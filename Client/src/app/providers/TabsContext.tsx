@@ -283,6 +283,8 @@ if (normalizedPath === '/hrms/me/approvals') return { title: 'Approvals Inbox', 
   if (normalizedPath.startsWith('/hospital/staff')) return { title: 'Staff Logins', icon: 'fas fa-user-shield' }
   if (normalizedPath.startsWith('/hospital')) return { title: 'Hospital', icon: 'fas fa-hospital' }
 
+  if (normalizedPath === '/whatsapp') return { title: 'WhatsApp', icon: 'fab fa-whatsapp text-emerald-500' }
+
   // Accounts Routes
   if (normalizedPath.startsWith('/accounts')) return { title: 'Accounts', icon: 'fas fa-file-invoice-dollar' }
 

@@ -1,34 +1,7 @@
 /** Pharmacy counter, suppliers, purchases and reports: the thin HTTP layer. */
 
-import type { Request, Response } from 'express';
-import type { CustomRequest } from '../middleware/auth.js';
 import { HospitalCounterService as Counter } from '../services/hospitalCounterService.js';
-import { resolveHospitalScope, type HospitalScope } from '../services/hospitalPharmacyService.js';
-import { isServiceError, statusOf } from '../utils/serviceHelpers.js';
-
-type Handler = (scope: HospitalScope, req: Request, id: string) => Promise<unknown>;
-
-/** Finds who is asking and for which organization, then answers or explains. */
-function answer(handler: Handler, status = 200) {
-  return async (req: Request, res: Response): Promise<void> => {
-    const { userId, userRole, organizationId } = req as CustomRequest;
-    if (!userId || !userRole) {
-      res.status(401).json({ success: false, error: 'Unauthorized' });
-      return;
-    }
-    try {
-      const scope = resolveHospitalScope(userRole, userId, organizationId, req.query['organizationId']);
-      const data = await handler(scope, req, String(req.params['id'] ?? ''));
-      res.status(status).json({ success: true, data });
-    } catch (error) {
-      if (!isServiceError(error)) console.error('[HospitalCounter]', req.method, req.path, error);
-      res.status(statusOf(error)).json({
-        success: false,
-        error: isServiceError(error) ? error.message : 'Something went wrong. Please try again.',
-      });
-    }
-  };
-}
+import { answer } from './hospitalAnswer.js';
 
 export const HospitalCounterController = {
   catalog: answer((scope) => Counter.catalog(scope)),

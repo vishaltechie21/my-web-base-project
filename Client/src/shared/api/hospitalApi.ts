@@ -274,23 +274,50 @@ export const hospitalPrescriptionApi = {
 // ---------------------------------------------------------------------------
 // Laboratory
 // ---------------------------------------------------------------------------
+export interface NewLabOrder {
+  /** Made once per order, so a retry after a lost reply gives back the same order. */
+  client_ref?: string;
+  patient_id: string;
+  doctor_id?: string | null;
+  appointment_id?: string | null;
+  prescription_id?: string | null;
+  priority?: HmsLabPriority;
+  notes?: string | null;
+  discount_percent?: number;
+  test_ids: string[];
+}
+
+/** A test from the ready list. A package lists its tests by name. */
+export type ReadyLabTest = Pick<HmsLabTest, 'name' | 'code' | 'category' | 'turnaround_hours'> &
+  Partial<Pick<HmsLabTest, 'sample_type' | 'method' | 'description'>> & {
+    parameters?: Array<Omit<HmsLabParameter, 'id'>>;
+    tests?: string[];
+  };
+
 export const hospitalLabApi = {
-  listTests: (query?: HmsListQuery) =>
-    getPaged<HmsLabTest>(`/lab/tests${toQueryString(query)}`),
+  /** The whole catalogue, without the values of each test. */
+  listTests: () => getPaged<HmsLabTest>('/lab/tests?limit=1000'),
+  getTest: (id: string) => get<HmsLabTest>(`/lab/tests/${id}`),
   createTest: (body: Partial<HmsLabTest>) => post<HmsLabTest>('/lab/tests', body),
   updateTest: (id: string, body: Partial<HmsLabTest>) => put<HmsLabTest>(`/lab/tests/${id}`, body),
-  removeTest: (id: string) => del<{ id: string }>(`/lab/tests/${id}`),
+  addReadyTests: (tests: ReadyLabTest[]) => post<{ added: number }>('/lab/tests/ready', { tests }),
 
   listOrders: (query?: HmsListQuery) =>
     getPaged<HmsLabOrder>(`/lab/orders${toQueryString(query)}`),
-  worklist: (query?: HmsListQuery) =>
-    getPaged<HmsLabOrder>(`/lab/orders/worklist${toQueryString(query)}`),
+  worklist: () => get<HmsLabOrder[]>('/lab/orders/worklist'),
   getOrder: (id: string) => get<HmsLabOrder>(`/lab/orders/${id}`),
-  createOrder: (body: Partial<HmsLabOrder>) => post<HmsLabOrder>('/lab/orders', body),
-  setOrderStatus: (id: string, status: string) =>
-    post<HmsLabOrder>(`/lab/orders/${id}/status`, { status }),
-  enterResult: (itemId: string, body: Record<string, unknown>) =>
-    put<HmsLabOrder>(`/lab/orders/items/${itemId}/result`, body),
+  createOrder: (body: NewLabOrder) => post<HmsLabOrder>('/lab/orders', body),
+  collectSample: (id: string, collected_at?: string) =>
+    post<HmsLabOrder>(`/lab/orders/${id}/sample`, { collected_at }),
+  cancelOrder: (id: string, reason: string) => post<HmsLabOrder>(`/lab/orders/${id}/cancel`, { reason }),
+
+  saveResults: (id: string, items: Array<{ id: string; values: Record<string, string>; notes: string }>) =>
+    put<HmsLabOrder>(`/lab/orders/${id}/results`, { items }),
+  approve: (id: string) => post<HmsLabOrder>(`/lab/orders/${id}/approve`, {}),
+  reopen: (id: string, reason: string) => post<HmsLabOrder>(`/lab/orders/${id}/reopen`, { reason }),
+  getSignatory: () =>
+    get<{ saved: HmsLabSignatory | null; suggested: HmsLabSignatory }>('/lab/signatory'),
+  saveSignatory: (body: HmsLabSignatory) => put<HmsLabSignatory>('/lab/signatory', body),
 };
 
 // ---------------------------------------------------------------------------

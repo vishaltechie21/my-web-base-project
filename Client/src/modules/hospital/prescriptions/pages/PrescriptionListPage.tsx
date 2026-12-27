@@ -243,12 +243,12 @@ export default function PrescriptionListPage() {
         endDate={toDate}
         onEndDateChange={setToDate}
         extraFilters={
-          <div className="min-w-[220px] flex-1 sm:max-w-xs">
+          <div>
             <PatientPicker
               compact
               value={patientId}
               initialLabel={patientLabel}
-              placeholder="Filter by patient"
+              placeholder="All patients"
               onChange={(patient) => {
                 setPatientId(patient?.id ?? '');
                 setPatientLabel(patient ? `${patient.full_name} · ${patient.uhid}` : null);

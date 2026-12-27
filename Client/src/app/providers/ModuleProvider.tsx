@@ -78,9 +78,9 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     const hrmsAllowed = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
     const home = resolveHomeRoute(profile ?? null, hasPermission, hasFeature, can)
 
-    // Everyone has a profile, whatever modules they can open. It stays in the
-    // module it was opened from; after a reload that is the user's home module.
-    if (pathname === '/profile') {
+    // Profile and the shared WhatsApp screen belong to no single module, so
+    // Hospital, HRMS, Accounts, and CRM users all stay inside their active module.
+    if (pathname === '/profile' || pathname === '/whatsapp') {
       setActiveModuleState((current) =>
         current === 'crm' && !crmAllowed ? determineModuleFromRoute(home) : current
       )

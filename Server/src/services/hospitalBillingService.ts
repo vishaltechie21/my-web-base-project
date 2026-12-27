@@ -519,7 +519,7 @@ export class HospitalBillingService {
     return `RCP${day.replace(/-/g, '')}${HospitalBillingService.nextSequence(last, attempt)}`;
   }
 
-  private static nextSequence(lastNumber: string, attempt: number): string {
+  static nextSequence(lastNumber: string, attempt: number): string {
     let sequence = 1;
     if (lastNumber.length >= 4) {
       const parsed = Number(lastNumber.slice(-4));
@@ -800,7 +800,7 @@ export class HospitalBillingService {
       round_off: totals.round_off,
       grand_total: totals.grand_total,
       amount_paid: 0,
-      payment_status: 'unpaid' as HmsPaymentStatus,
+      payment_status: (totals.grand_total > 0 ? 'unpaid' : 'paid') as HmsPaymentStatus,
       notes: input.notes ?? null,
       pdf_url: input.pdf_url ?? null,
       created_by: scope.actorId,
@@ -1019,7 +1019,7 @@ export class HospitalBillingService {
     if (existing.cancelled_at) {
       throw new BillingServiceError('This invoice is already cancelled', 409);
     }
-    if ((await HospitalBillingService.hasPayments(organizationId, invoiceId)) > 0) {
+    if (existing.amount_paid > 0) {
       throw new BillingServiceError(
         'This invoice has payments against it and cannot be cancelled; refund them first',
         409

@@ -7,14 +7,14 @@
  */
 
 import { supabase } from '../config/database.js';
+import { toServiceError as explain, type DatabaseError } from '../utils/databaseErrors.js';
 import { paginate, resolvePage } from '../utils/serviceHelpers.js';
 import type { HmsInvoiceWithItems, HmsPaginatedResult } from '../types/hospital.js';
 import { HospitalBillingService } from './hospitalBillingService.js';
 import {
+  COUNTER_MIGRATION,
   HospitalPharmacyService,
   PharmacyServiceError,
-  counterMissingError,
-  isCounterMissing,
   requireOrganizationId,
   type HospitalScope,
 } from './hospitalPharmacyService.js';
@@ -25,20 +25,7 @@ const SUPPLIER_TEXT = ['phone', 'gstin', 'drug_license_no', 'address'] as const;
 const SUPPLIER_PAYMENT_METHODS = ['cash', 'card', 'upi', 'netbanking', 'cheque', 'other'];
 const MAX_REPORT_DAYS = 400;
 
-interface DatabaseError {
-  code?: string;
-  message: string;
-}
-
-function toServiceError(error: DatabaseError): unknown {
-  // Raised by our own functions, worded for the person at the counter.
-  if (error.code === 'P0001') return new PharmacyServiceError(error.message, 409);
-  if (isCounterMissing(error)) return counterMissingError();
-  if (error.code === '22P02' || error.code === '23514') {
-    return new PharmacyServiceError('One of the values is not valid', 400);
-  }
-  return error;
-}
+const toServiceError = (error: DatabaseError) => explain(error, COUNTER_MIGRATION);
 
 async function callFunction<T>(name: string, args: Json): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {

@@ -1,9 +1,12 @@
 import { ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
+import { toServiceError } from '../utils/databaseErrors.js';
+import { LAB_MIGRATION } from './hospitalLabService.js';
 import type {
   HmsPaginatedResult,
   HmsPrescription,
   HmsPrescriptionItem,
+  HmsPrescriptionLabOrder,
   HmsPrescriptionStatus,
   HmsPrescriptionWithItems,
 } from '../types/hospital.js';
@@ -44,6 +47,8 @@ export class HospitalPrescriptionServiceError extends ServiceError {
     this.name = 'HospitalPrescriptionServiceError';
   }
 }
+
+const EMPTY_PRESCRIPTION = 'Add at least one medicine or lab test';
 
 /** Patients a search may match; their ids travel in the request URL. */
 const MAX_PATIENT_MATCHES = 100;
@@ -102,6 +107,8 @@ export interface CreatePrescriptionInput {
   follow_up_date?: string | null | undefined;
   status?: HmsPrescriptionStatus | undefined;
   items?: PrescriptionItemInput[] | undefined;
+  /** Tests to order when the prescription is finished; a draft keeps them. */
+  lab_test_ids?: string[] | undefined;
 }
 
 export type UpdatePrescriptionInput = CreatePrescriptionInput;
@@ -525,12 +532,15 @@ export class HospitalPrescriptionService {
     // Attach dispensed quantities from hms_stock_movements so UI can display
     // exact "Partially Dispensed (5 / 20)" progress without any new DB column.
     const mapped = mapPrescription(data as unknown as PrescriptionRow);
-    const { data: mvRows } = await supabase
-      .from('hms_stock_movements')
-      .select('item_id, quantity')
-      .eq('organization_id', mapped.organization_id)
-      .eq('reference_id', mapped.id)
-      .in('movement_type', ['dispense', 'return']);
+    const [{ data: mvRows }, labOrders] = await Promise.all([
+      supabase
+        .from('hms_stock_movements')
+        .select('item_id, quantity')
+        .eq('organization_id', mapped.organization_id)
+        .eq('reference_id', mapped.id)
+        .in('movement_type', ['dispense', 'return']),
+      this.listLabOrders(mapped.id, mapped.organization_id),
+    ]);
 
     const dispensedByItemId = new Map<string, number>();
     for (const mv of mvRows ?? []) {
@@ -557,8 +567,26 @@ export class HospitalPrescriptionService {
     return {
       ...mapped,
       items: enrichedItems,
+      lab_orders: labOrders,
       is_partially_dispensed: anyDispensed && !allDispensed,
     } as HmsPrescriptionWithItems;
+  }
+
+  /** Lab orders raised from a prescription. */
+  static async listLabOrders(id: string, organizationId: string): Promise<HmsPrescriptionLabOrder[]> {
+    const { data } = await supabase
+      .from('hms_lab_orders')
+      .select('id, order_no, status, items:hms_lab_order_items(line_no, test_name, package_name)')
+      .eq('organization_id', organizationId)
+      .eq('prescription_id', id)
+      .neq('status', 'cancelled')
+      .order('ordered_at', { ascending: true });
+    // Nothing comes back until the database has migration 104, and the
+    // prescription must still open.
+    return (data ?? []).map(({ items, ...order }) => {
+      const lines = [...items].sort((a, b) => a.line_no - b.line_no);
+      return { ...order, tests: [...new Set(lines.map((line) => line.package_name ?? line.test_name))] };
+    });
   }
 
   /** Insert the header, then every item in ONE batched insert. */
@@ -571,11 +599,10 @@ export class HospitalPrescriptionService {
     if (!patientId) {
       throw new HospitalPrescriptionServiceError('patient_id is required', 400);
     }
-    if (!Array.isArray(input.items) || input.items.length === 0) {
-      throw new HospitalPrescriptionServiceError(
-        'A prescription must have at least one item',
-        400
-      );
+    const labTestIds = input.lab_test_ids ?? [];
+    const pendingItems = input.items ?? [];
+    if (pendingItems.length === 0 && labTestIds.length === 0) {
+      throw new HospitalPrescriptionServiceError(EMPTY_PRESCRIPTION, 400);
     }
     if (input.status !== undefined && !isPrescriptionStatus(input.status)) {
       throw new HospitalPrescriptionServiceError(
@@ -591,10 +618,6 @@ export class HospitalPrescriptionService {
     if (!followUpDate && followUpDays && followUpDays > 0) {
       followUpDate = addDays(prescribedOn, followUpDays);
     }
-
-    // Items can only be built once the header id exists, so a malformed line is
-    // caught after the insert and compensated away below.
-    const pendingItems = input.items;
 
     let header: HmsPrescription | null = null;
 
@@ -618,6 +641,7 @@ export class HospitalPrescriptionService {
           follow_up_days: followUpDays,
           follow_up_date: followUpDate,
           status: input.status || 'active',
+          ...(labTestIds.length > 0 && { lab_test_ids: labTestIds }),
           created_by: userId,
           updated_at: new Date().toISOString(),
         })
@@ -632,6 +656,7 @@ export class HospitalPrescriptionService {
       // 23505 = unique violation on (organization_id, prescription_no): another
       // writer took that number. Recompute and retry rather than pre-check.
       if (error && error.code === '23505' && attempt < NUMBER_ATTEMPTS - 1) continue;
+      if (error && labTestIds.length > 0) throw toServiceError(error, LAB_MIGRATION);
 
       throw new HospitalPrescriptionServiceError(
         `Failed to create prescription: ${error?.message || 'unknown error'}`,
@@ -648,6 +673,8 @@ export class HospitalPrescriptionService {
 
     const created = header;
     const isActiveWrite = (input.status || 'active') !== 'draft';
+    // Items can only be built once the header id exists, so a malformed line is
+    // caught here and the header taken away again.
     let itemRows: Record<string, unknown>[];
     try {
       itemRows = buildItemRows(pendingItems, created.id, organizationId, isActiveWrite);
@@ -660,7 +687,8 @@ export class HospitalPrescriptionService {
       throw validationError;
     }
 
-    const { error: itemsError } = await supabase.from('hms_prescription_items').insert(itemRows);
+    const { error: itemsError } =
+      itemRows.length > 0 ? await supabase.from('hms_prescription_items').insert(itemRows) : { error: null };
 
     if (itemsError) {
       // No transactions in the Supabase JS client, so compensate: delete the
@@ -713,6 +741,9 @@ export class HospitalPrescriptionService {
     if (input.instructions !== undefined) patch.instructions = input.instructions;
     if (input.follow_up_days !== undefined) patch.follow_up_days = input.follow_up_days;
     if (input.status !== undefined) patch.status = input.status;
+    if (input.lab_test_ids?.length || (input.lab_test_ids && existing.lab_test_ids?.length)) {
+      patch.lab_test_ids = input.lab_test_ids;
+    }
 
     // Same derivation as create: follow_up_date wins when sent, otherwise it is
     // computed from follow_up_days.
@@ -730,11 +761,9 @@ export class HospitalPrescriptionService {
       ? buildItemRows(input.items, id, ownerOrganizationId, effectiveStatus !== 'draft')
       : null;
 
-    if (itemRows !== null && itemRows.length === 0) {
-      throw new HospitalPrescriptionServiceError(
-        'A prescription must have at least one item',
-        400
-      );
+    const hasTests = Boolean((input.lab_test_ids ?? existing.lab_test_ids)?.length || existing.lab_orders?.length);
+    if (itemRows !== null && itemRows.length === 0 && !hasTests) {
+      throw new HospitalPrescriptionServiceError(EMPTY_PRESCRIPTION, 400);
     }
 
     let headerQuery = supabase.from('hms_prescriptions').update(patch).eq('id', id);
@@ -742,6 +771,7 @@ export class HospitalPrescriptionService {
 
     const { error: headerError } = await headerQuery;
     if (headerError) {
+      if (patch.lab_test_ids) throw toServiceError(headerError, LAB_MIGRATION);
       throw new HospitalPrescriptionServiceError(
         `Failed to update prescription: ${headerError.message}`,
         500
@@ -764,9 +794,8 @@ export class HospitalPrescriptionService {
         );
       }
 
-      const { error: insertError } = await supabase
-        .from('hms_prescription_items')
-        .insert(itemRows);
+      const { error: insertError } =
+        itemRows.length > 0 ? await supabase.from('hms_prescription_items').insert(itemRows) : { error: null };
 
       if (insertError) {
         // Compensating restore, for the same reason as createPrescription: the

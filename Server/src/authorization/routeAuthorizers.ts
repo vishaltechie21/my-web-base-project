@@ -296,6 +296,7 @@ export const authz = {
     labOrder: hospital('lab.order'),
     labResult: hospital('lab.result'),
     labCatalog: hospital('lab.catalog'),
+    labApprove: hospital('lab.approve'),
 
     pharmacyView: hospital('pharmacy.view'),
     // Names and stock only, for whoever writes the prescription.

@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
+import { AuthorizationService } from '../authorization/AuthorizationService.js';
 import { HospitalDoctorService } from '../services/hospitalDoctorService.js';
+import { HospitalLabService } from '../services/hospitalLabService.js';
 import {
   HospitalPrescriptionService,
-  HospitalPrescriptionServiceError,
   PRESCRIPTION_STATUSES,
   isPrescriptionStatus,
   resolvePrescriptionScope,
@@ -13,6 +14,8 @@ import type {
   PrescriptionListFilters,
   UpdatePrescriptionInput,
 } from '../services/hospitalPrescriptionService.js';
+import type { HmsPrescription, HmsPrescriptionWithItems } from '../types/hospital.js';
+import { isServiceError } from '../utils/serviceHelpers.js';
 
 /**
  * Prescriptions for the Hospital Management module.
@@ -101,7 +104,7 @@ function buildFilters(query: Request['query']): PrescriptionListFilters {
 }
 
 function handleError(res: Response, error: unknown): void {
-  if (error instanceof HospitalPrescriptionServiceError) {
+  if (isServiceError(error)) {
     res.status(error.statusCode).json({ success: false, error: error.message });
     return;
   }
@@ -110,6 +113,47 @@ function handleError(res: Response, error: unknown): void {
     success: false,
     error: error instanceof Error ? error.message : 'Internal server error',
   });
+}
+
+/**
+ * Sends the tests chosen on a finished prescription to the lab, with their
+ * bill. If that fails the prescription stays saved, the tests stay on it, and
+ * `lab_order_error` says why.
+ */
+async function orderTests<T extends HmsPrescription>(
+  req: Request,
+  prescription: T
+): Promise<T & Partial<HmsPrescriptionWithItems>> {
+  const testIds = prescription.lab_test_ids ?? [];
+  if (testIds.length === 0 || !['active', 'completed'].includes(prescription.status)) return prescription;
+
+  const { authContext, userId } = req as CustomRequest;
+  if (!authContext || !(await AuthorizationService.can(authContext, 'hospital', 'lab.order'))) return prescription;
+
+  try {
+    const organizationId = prescription.organization_id;
+    await HospitalLabService.placeOrder(
+      { organizationId, actorId: String(userId) },
+      {
+        patient_id: prescription.patient_id,
+        doctor_id: prescription.doctor_id,
+        appointment_id: prescription.appointment_id,
+        prescription_id: prescription.id,
+        test_ids: testIds,
+      }
+    );
+    return {
+      ...prescription,
+      lab_test_ids: [],
+      lab_orders: await HospitalPrescriptionService.listLabOrders(prescription.id, organizationId),
+    };
+  } catch (error) {
+    if (!isServiceError(error)) console.error('[Hospital] ordering tests from a prescription', error);
+    return {
+      ...prescription,
+      lab_order_error: isServiceError(error) ? error.message : 'The lab tests could not be ordered.',
+    };
+  }
 }
 
 export class HospitalPrescriptionController {
@@ -249,7 +293,7 @@ export class HospitalPrescriptionController {
         identity.userId
       );
 
-      res.status(201).json({ success: true, data: prescription });
+      res.status(201).json({ success: true, data: prescription && (await orderTests(req, prescription)) });
     } catch (error) {
       handleError(res, error);
     }
@@ -289,7 +333,7 @@ export class HospitalPrescriptionController {
         return;
       }
 
-      res.json({ success: true, data: prescription });
+      res.json({ success: true, data: await orderTests(req, prescription) });
     } catch (error) {
       handleError(res, error);
     }
@@ -334,7 +378,7 @@ export class HospitalPrescriptionController {
         return;
       }
 
-      res.json({ success: true, data: prescription });
+      res.json({ success: true, data: await orderTests(req, prescription) });
     } catch (error) {
       handleError(res, error);
     }

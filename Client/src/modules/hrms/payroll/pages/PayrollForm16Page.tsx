@@ -8,6 +8,7 @@ import {
   DataTable,
   EmployeeCell,
   FilterBar,
+  FilterSelect,
   PageHeader,
   RowActions,
   StatusBadge,
@@ -110,18 +111,12 @@ export default function PayrollForm16Page() {
         onSearchChange={setSearch}
         searchPlaceholder="Search name, code or PAN"
         extraFilters={
-          <select
-            aria-label="Financial year"
-            value={year}
-            onChange={(event) => setYear(Number(event.target.value))}
-            className="h-9 rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-700"
-          >
-            {years.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          <FilterSelect
+            label="Financial year"
+            value={String(year)}
+            onChange={(value) => setYear(Number(value))}
+            options={years.map((option) => ({ value: String(option.value), label: option.label }))}
+          />
         }
         statusValue={status}
         onStatusChange={setStatus}

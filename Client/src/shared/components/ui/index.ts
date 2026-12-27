@@ -78,7 +78,7 @@ export { ScrollableTabs } from './ScrollableTabs';
 export type { ScrollableTabsProps, ScrollableTabItem } from './ScrollableTabs';
 
 // Filtering
-export { FilterBar } from './FilterBar';
+export { FilterBar, FilterSelect } from './FilterBar';
 export type { FilterBarProps, FilterOption, FilterSelectConfig } from './FilterBar';
 
 // Data display

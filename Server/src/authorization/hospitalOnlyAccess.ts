@@ -19,6 +19,8 @@ export function isHospitalOnly(features: readonly string[]): boolean {
 /** The Hospital module, and what signing in and using any screen needs. */
 const OPEN_PREFIXES = [
   '/api/hospital',
+  '/api/whatsapp',
+  '/api/whatsapp-web',
   '/api/print-formats',
   '/api/public',
   '/api/auth',

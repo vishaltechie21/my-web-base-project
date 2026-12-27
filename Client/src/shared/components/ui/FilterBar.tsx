@@ -31,6 +31,7 @@ export interface FilterBarProps {
   endDate?: string
   onEndDateChange?: (value: string) => void
 
+  /** Page-specific controls. Each top-level element becomes one column, so it needs no width of its own. */
   extraFilters?: React.ReactNode
   rightSlot?: React.ReactNode
   onReset?: () => void
@@ -39,10 +40,10 @@ export interface FilterBarProps {
 }
 
 const SELECT_CLASS =
-  'w-full min-w-0 sm:w-auto sm:max-w-40 h-9 px-2.5 text-xs bg-white border border-neutral-300 rounded-lg text-neutral-700 font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer'
+  'w-full min-w-0 h-9 px-2.5 text-xs bg-white border border-neutral-300 rounded-lg text-neutral-700 font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer'
 
 const DATE_CLASS =
-  'min-w-0 flex-1 sm:flex-none h-full px-0.5 text-xs bg-transparent text-neutral-700 focus:outline-none'
+  'min-w-0 flex-1 h-full px-0.5 text-xs bg-transparent text-neutral-700 focus:outline-none'
 
 const DEFAULT_STATUS_OPTIONS: FilterOption[] = [
   { value: 'all', label: 'All Statuses' },
@@ -51,6 +52,20 @@ const DEFAULT_STATUS_OPTIONS: FilterOption[] = [
   { value: 'rejected', label: 'Rejected' },
   { value: 'cancelled', label: 'Cancelled' },
 ]
+
+/** The one dropdown for filter bars, for pages that need their own inside `extraFilters`. */
+export function FilterSelect({ label, value, onChange, options, allLabel }: Omit<FilterSelectConfig, 'id'>) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className={SELECT_CLASS}>
+      {allLabel && <option value="all">{allLabel}</option>}
+      {options.map((opt) => (
+        <option key={opt.value} value={opt.value}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
+  )
+}
 
 export function FilterBar({
   searchValue,
@@ -95,9 +110,11 @@ export function FilterBar({
       role="region"
       aria-label="Filter controls"
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-start gap-2">
+        {/* Equal columns, so controls line up under each other however many rows they need. */}
+        <div className="contents sm:grid sm:min-w-[min(100%,20rem)] sm:flex-1 sm:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] sm:pointer-coarse:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:items-center sm:gap-2">
         {onSearchChange && (
-          <div className="relative flex-1 min-w-0 sm:min-w-[200px] sm:max-w-xs">
+          <div className="relative min-w-0 flex-1 sm:col-span-2">
             <i
               className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 text-xs pointer-events-none"
               aria-hidden="true"
@@ -136,38 +153,10 @@ export function FilterBar({
         {/* Folded behind the button on a phone, so the list is not pushed off screen. */}
         <div className={cn(open ? 'grid' : 'hidden', 'w-full grid-cols-2 gap-2 sm:contents')}>
         {onStatusChange && (
-          <select
-            value={statusValue ?? 'all'}
-            onChange={(e) => onStatusChange(e.target.value)}
-            aria-label="Filter by status"
-            className={SELECT_CLASS}
-          >
-            {statusOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          <FilterSelect label="Filter by status" value={statusValue ?? 'all'} onChange={onStatusChange} options={statusOptions} />
         )}
 
-        {selectFilters?.map((filter) => (
-          filter.options.length > 0 && (
-            <select
-              key={filter.id}
-              value={filter.value}
-              onChange={(e) => filter.onChange(e.target.value)}
-              aria-label={filter.label}
-              className={SELECT_CLASS}
-            >
-              {filter.allLabel && <option value="all">{filter.allLabel}</option>}
-              {filter.options.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          )
-        ))}
+        {selectFilters?.map(({ id, ...filter }) => filter.options.length > 0 && <FilterSelect key={id} {...filter} />)}
 
         {showDateRange && (
           <div className="col-span-2 flex h-9 items-center gap-1 rounded-lg border border-neutral-300 bg-white px-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 max-sm:h-11 pointer-coarse:h-11">
@@ -198,7 +187,8 @@ export function FilterBar({
           </div>
         )}
 
-        {extraFilters && <div className="col-span-2 grid min-w-0 gap-2 sm:flex sm:flex-1 sm:[&>div]:w-32 sm:[&>div]:min-w-0 sm:[&>div]:max-w-52 sm:[&>div]:grow">{extraFilters}</div>}
+        {extraFilters && <div className="col-span-2 grid min-w-0 gap-2 sm:contents [&>*]:w-full [&>*]:min-w-0">{extraFilters}</div>}
+        </div>
         </div>
 
         {onReset && inferredActive && (

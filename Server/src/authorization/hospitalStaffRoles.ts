@@ -86,6 +86,19 @@ export const HOSPITAL_STAFF_ROLES: readonly HospitalStaffRole[] = [
     ],
   },
   {
+    key: 'pathologist',
+    label: 'Pathologist',
+    permissions: [
+      ...COMMON,
+      'access_hospital_medical_history',
+      'access_hospital_lab',
+      'manage_hospital_lab',
+      'enter_hospital_lab_results',
+      'manage_hospital_lab_catalog',
+      'approve_hospital_lab_reports',
+    ],
+  },
+  {
     key: 'pharmacist',
     label: 'Pharmacist',
     permissions: [
