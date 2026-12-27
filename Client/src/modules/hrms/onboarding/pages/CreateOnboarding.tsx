@@ -489,7 +489,7 @@ export default function CreateOnboarding() {
 
   if (profile && !['organization', 'hr', 'administrator'].includes(profile.role)) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:p-6">
+      <div className="mx-auto w-full max-w-7xl py-6">
         <div className="py-12 text-center">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-error/10">
             <i className="fas fa-ban text-2xl text-error"></i>
@@ -506,7 +506,7 @@ export default function CreateOnboarding() {
   const canEditReportingManager = ['administrator', 'organization', 'hr'].includes(profile?.role || '')
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+    <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <PageHeader
         title="Create New Onboarding"

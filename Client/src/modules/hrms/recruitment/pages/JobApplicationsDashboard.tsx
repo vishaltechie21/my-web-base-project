@@ -379,7 +379,7 @@ export default function JobApplicationsDashboard() {
         />
       </div>
 
-      <div className="min-w-0 w-full max-w-7xl mx-auto pt-2 sm:p-6">
+      <div className="min-w-0 w-full max-w-7xl mx-auto">
         <div className="space-y-6">
           {/* Header */}
           <PageHeader

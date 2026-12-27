@@ -548,7 +548,7 @@ export default function EmployeeDocuments() {
 
       {/* min-w-0 stops wide content from stretching the page on mobile */}
       <div className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+        <div className="mx-auto w-full max-w-7xl">
           {/* Header */}
           <PageHeader
             title={pageTitle}

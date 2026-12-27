@@ -155,7 +155,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2 space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-6">
       {/* Page Header */}
       <PageHeader
         title="Supervisor Workspace"

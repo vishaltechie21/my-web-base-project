@@ -236,7 +236,7 @@ export default function BiometricIntegration() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="p-12 text-center">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
             <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
@@ -248,7 +248,7 @@ export default function BiometricIntegration() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+    <div className="mx-auto w-full max-w-7xl">
       <PageHeader
         title="Biometric Integration"
         subtitle="Configure and manage biometric attendance devices"

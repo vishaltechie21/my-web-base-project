@@ -284,7 +284,7 @@ export default function EmployeeSalaryPage() {
       effectiveOrgId={effectiveOrgId}
       loadingLabel="Loading Employee Salaries..."
     >
-      <div className="mx-auto w-full max-w-7xl pt-0 pb-6 space-y-4">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
         <PageBanner
           title="Employee Salary Management"
           subtitle={`${organization?.name || 'Organization'} — Assign Structures, Manage Admin Approvals & Track Compensation Revisions`}

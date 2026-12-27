@@ -186,7 +186,7 @@ export default function OnboardingChecklists() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="Onboarding Checklists"
         titleSize="lg"

@@ -336,7 +336,7 @@ export default function OffboardingDashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="Offboarding Management"
         titleSize="lg"

@@ -179,7 +179,9 @@ function ShiftsTab({ canManage }: { canManage: boolean }) {
         message="Employees on this shift will be left without one."
         confirmLabel="Delete"
         loading={remove.isPending}
-        onConfirm={() => deleting && remove.mutate(deleting.id, { onSettled: () => setDeleting(null) })}
+        onConfirm={() => {
+          if (deleting) remove.mutate(deleting.id, { onSettled: () => setDeleting(null) })
+        }}
         onCancel={() => setDeleting(null)}
       />
     </>
@@ -255,7 +257,9 @@ function WorkingDaysTab({ canManage }: { canManage: boolean }) {
         message="Employees on this plan will be left without one."
         confirmLabel="Delete"
         loading={remove.isPending}
-        onConfirm={() => deleting && remove.mutate(deleting.id, { onSettled: () => setDeleting(null) })}
+        onConfirm={() => {
+          if (deleting) remove.mutate(deleting.id, { onSettled: () => setDeleting(null) })
+        }}
         onCancel={() => setDeleting(null)}
       />
     </>

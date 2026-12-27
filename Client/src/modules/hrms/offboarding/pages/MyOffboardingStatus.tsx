@@ -47,7 +47,7 @@ export default function MyOffboardingStatus() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="My Offboarding Status"
         titleSize="lg"

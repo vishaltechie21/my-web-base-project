@@ -1010,7 +1010,7 @@ export default function Tasks() {
 
       {/* min-w-0 stops wide content from stretching the page on mobile */}
       <div className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-7xl pb-6 pt-0">
+        <div className="mx-auto w-full max-w-7xl">
           <PageBanner
             title="Task Management"
             subtitle="Manage employee tasks and track performance"

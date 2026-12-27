@@ -102,7 +102,7 @@ export default function ManageNotices() {
     if (profileLoading || loading) return <Loader />
 
     return (
-        <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+        <div className="mx-auto w-full max-w-7xl">
             {/* Header */}
             <PageHeader
                 title="Notice Management"

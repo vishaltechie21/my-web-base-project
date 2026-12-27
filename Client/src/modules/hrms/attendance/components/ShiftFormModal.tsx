@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'react-toastify'
-import { Form, FormActions, FormField, FormGrid, Input, Modal } from '@shared/components/ui'
+import { Form, FormField, FormGrid, Input, Modal } from '@shared/components/ui'
+import { FormActions } from '@shared/components/ui/FormActions'
 import type { CreateShiftData, WorkingShift } from '@hrms/types'
 
 interface ShiftFormModalProps {

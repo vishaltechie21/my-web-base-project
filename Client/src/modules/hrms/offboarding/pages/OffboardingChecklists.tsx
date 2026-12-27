@@ -189,7 +189,7 @@ export default function OffboardingChecklists() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="Offboarding Checklists"
         titleSize="lg"

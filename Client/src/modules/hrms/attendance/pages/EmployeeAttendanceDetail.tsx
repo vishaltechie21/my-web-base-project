@@ -602,7 +602,7 @@ export default function EmployeeAttendanceDetail() {
 
   if (!canView) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="text-center py-12">
           <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <i className="fas fa-lock text-error text-2xl"></i>

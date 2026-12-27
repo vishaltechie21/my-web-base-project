@@ -317,7 +317,7 @@ export default function EmployeePerformancePage() {
 
   if (error) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="bg-error/10 border border-error rounded-lg p-8 text-center">
           <i className="fas fa-exclamation-triangle text-error text-3xl mb-4"></i>
           <p className="text-error font-semibold text-lg">{error}</p>
@@ -332,7 +332,7 @@ export default function EmployeePerformancePage() {
   }
 
   return (
-    <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+    <div className="space-y-6 mx-auto w-full max-w-7xl">
       {/* Header */}
       <PageHeader
         title={employee?.name || 'Employee'}

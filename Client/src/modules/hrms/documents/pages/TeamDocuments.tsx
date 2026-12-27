@@ -437,7 +437,7 @@ export default function TeamDocuments() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+    <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <PageHeader
         title="My Team Documents"

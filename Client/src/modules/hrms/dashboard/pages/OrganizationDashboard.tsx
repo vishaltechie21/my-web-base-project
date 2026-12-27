@@ -211,7 +211,7 @@ export default function OrganizationDashboard() {
 
   if (profile?.role === 'administrator' && !organizationId) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="bg-white rounded-2xl shadow-lg border border-neutral-200 p-12 text-center">
           <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
             <i className="fas fa-building text-primary text-3xl" />
@@ -227,7 +227,7 @@ export default function OrganizationDashboard() {
 
   if (!stats) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="bg-error/10 border border-error rounded-lg p-6 text-center">
           <p className="text-error font-semibold">{error || 'Unable to load dashboard data'}</p>
         </div>
@@ -257,7 +257,7 @@ export default function OrganizationDashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-3.5 sm:space-y-4 pb-6">
+    <div className="mx-auto w-full max-w-7xl space-y-3.5 sm:space-y-4">
 
       {/* Page header */}
       <PageHeader

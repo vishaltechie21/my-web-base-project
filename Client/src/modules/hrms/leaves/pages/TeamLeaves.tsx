@@ -694,7 +694,7 @@ export default function TeamLeaves() {
 
   if (profile && !canViewTeamLeaves) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="flex flex-col items-center justify-center py-24">
           <div className="w-20 h-20 bg-rose-50 rounded-full flex items-center justify-center mb-6 border border-rose-200">
             <i className="fas fa-lock text-rose-600 text-3xl" aria-hidden="true"></i>
@@ -718,7 +718,7 @@ export default function TeamLeaves() {
     activeZohoFilterCount > 0
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <div className="flex flex-1 gap-4 items-start">
         {showFilters && (
           <div className="w-80 shrink-0 overflow-hidden border border-neutral-200 shadow-md rounded-xl bg-white sticky top-4 z-10">

@@ -210,7 +210,7 @@ export default function PayrollReportsPage() {
       effectiveOrgId={effectiveOrgId}
       loadingLabel="Loading Payroll Reports..."
     >
-      <div className="mx-auto w-full max-w-7xl pt-0 pb-6 space-y-4">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
         <PageBanner
           title={`Payroll Reports — ${MONTH_NAMES[month - 1]} ${year}`}
           subtitle={`${organization?.name || 'Organization'} — PF ECR, ESIC Return, State PT, Bank Advice NEFT & Immutable Audit Trail`}

@@ -133,7 +133,7 @@ export default function NativePayrollDashboard() {
       effectiveOrgId={effectiveOrgId}
       loadingLabel="Loading Payroll Dashboard..."
     >
-      <div className="mx-auto w-full max-w-7xl pt-0 pb-6 space-y-4">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
         <PageBanner
           title="Payroll Dashboard"
           subtitle={`${organization?.name || 'Organization'} — Monthly Payout Health, Approval Queue & Compliance Overview`}

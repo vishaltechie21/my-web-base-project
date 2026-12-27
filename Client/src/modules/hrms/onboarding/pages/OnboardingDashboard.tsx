@@ -407,7 +407,7 @@ export default function OnboardingDashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="Boarding Dashboard"
         titleSize="lg"

@@ -749,7 +749,7 @@ export default function LeaveBalance() {
   const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - i)
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title={viewMode === 'team' ? 'Employee Leave Balances' : 'My Leave Balance'}
         titleSize="lg"

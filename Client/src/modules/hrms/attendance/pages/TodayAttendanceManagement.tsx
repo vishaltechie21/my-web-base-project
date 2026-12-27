@@ -328,7 +328,7 @@ export default function TodayAttendanceManagement() {
 
   if (!canManage) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="rounded-2xl border border-neutral-200 bg-white p-10 text-center shadow-sm">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-error/10">
             <i className="fas fa-lock text-2xl text-error"></i>
@@ -361,7 +361,7 @@ export default function TodayAttendanceManagement() {
   }, 0)
 
   return (
-    <div className="mx-auto w-full max-w-7xl pt-0 pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="Monthly Attendance Summary"
         subtitle={`Employee attendance, leaves, and task submission for ${selectedMonthLabel}`}

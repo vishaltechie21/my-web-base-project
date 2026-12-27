@@ -171,7 +171,7 @@ export default function HrDashboard() {
 
   if (!stats) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="bg-error/10 border border-error rounded-lg p-6 text-center">
           <p className="text-error font-semibold">{error || 'Unable to load dashboard data'}</p>
         </div>
@@ -180,7 +180,7 @@ export default function HrDashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+    <div className="mx-auto w-full max-w-7xl">
       <PageHeader
         title="HR Dashboard"
         subtitle="Monitor only the employees assigned to you"

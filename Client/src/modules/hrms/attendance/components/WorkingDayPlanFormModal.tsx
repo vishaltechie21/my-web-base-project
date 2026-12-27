@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Form, FormActions, FormField, Input, Modal } from '@shared/components/ui'
+import { Form, FormField, Input, Modal } from '@shared/components/ui'
+import { FormActions } from '@shared/components/ui/FormActions'
 import { ALL_WEEK_DAYS, DAY_LABELS } from '@hrms/attendance/api/workingDayPlanService'
 import type { CreateWorkingDayPlanData, WeekDay, WorkingDayPlan } from '@hrms/types'
 

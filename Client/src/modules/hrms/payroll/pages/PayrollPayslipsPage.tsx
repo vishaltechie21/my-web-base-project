@@ -141,7 +141,7 @@ export default function PayrollPayslipsPage() {
       effectiveOrgId={effectiveOrgId}
       loadingLabel="Loading Payslips..."
     >
-      <div className="mx-auto w-full max-w-7xl pt-0 pb-6 space-y-4">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
         <PageBanner
           title={`Payslips — ${MONTH_NAMES[month - 1]} ${year}`}
           subtitle={`${organization?.name || 'Organization'} — Preview, Trace Calculation Breakdowns & Download PDF Payslips`}

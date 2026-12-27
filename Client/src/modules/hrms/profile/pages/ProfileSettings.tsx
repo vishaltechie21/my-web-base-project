@@ -421,7 +421,7 @@ export default function HrmsProfileSettings() {
 
   if (!profile) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center">
           <p className="text-error font-semibold">Unable to load profile data.</p>
         </div>
@@ -430,7 +430,7 @@ export default function HrmsProfileSettings() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+    <div className="mx-auto w-full max-w-7xl">
       <PageHeader
         title="Profile Settings"
         subtitle="Manage your account settings and preferences"

@@ -216,7 +216,7 @@ export default function CreateOffboarding() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+    <div className="mx-auto w-full max-w-7xl">
       <PageHeader
         title="Create Offboarding"
         subtitle="Plan exit workflow and assign ownership"

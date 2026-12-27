@@ -634,7 +634,7 @@ export default function ManageDocuments() {
 
   if (profile && !hasAccess) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:p-6">
+      <div className="mx-auto w-full max-w-7xl py-6">
         <div className="py-12 text-center">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-error/10">
             <i className="fas fa-ban text-2xl text-error"></i>
@@ -685,7 +685,7 @@ export default function ManageDocuments() {
 
       {/* min-w-0 stops wide content from stretching the page on mobile */}
       <div className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:p-6">
+        <div className="mx-auto w-full max-w-7xl py-4">
           {/* Header */}
           <PageHeader
             title="Manage Documents"

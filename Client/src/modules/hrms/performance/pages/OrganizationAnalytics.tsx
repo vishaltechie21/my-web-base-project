@@ -90,7 +90,7 @@ export default function OrganizationAnalytics() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="p-12 text-center">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
             <i className="fas fa-spinner fa-spin text-primary text-2xl" />
@@ -103,7 +103,7 @@ export default function OrganizationAnalytics() {
 
   if (error) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="bg-error/10 border border-error rounded-lg p-6 text-center">
           <p className="text-error font-semibold">{error}</p>
         </div>
@@ -112,7 +112,7 @@ export default function OrganizationAnalytics() {
   }
 
   return (
-    <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+    <div className="space-y-6 mx-auto w-full max-w-7xl">
       <PageHeader
         title="Organization Analytics"
         subtitle="Company-wide KPI performance comparison"

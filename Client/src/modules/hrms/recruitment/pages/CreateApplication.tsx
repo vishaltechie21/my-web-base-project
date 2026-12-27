@@ -216,7 +216,7 @@ export default function CreateApplication() {
 
   if (!['organization', 'hr', 'administrator'].includes(profile.role)) {
     return (
-      <div className="w-full max-w-7xl mx-auto p-6">
+      <div className="w-full max-w-7xl mx-auto">
         <div className="text-center py-12">
           <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <i className="fas fa-ban text-error text-2xl"></i>
@@ -232,7 +232,7 @@ export default function CreateApplication() {
   const canAssignHr = profile.role === 'organization' || profile.role === 'administrator'
 
   return (
-    <div className="w-full max-w-7xl mx-auto pb-6 pt-2">
+    <div className="w-full max-w-7xl mx-auto">
       {/* Header */}
       <PageHeader
         title="Create Application"
