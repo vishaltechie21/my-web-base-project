@@ -10,6 +10,7 @@ import PageHeader from '@shared/components/ui/PageHeader';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import EmptyState from '@shared/components/ui/EmptyState';
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
+import { WhatsAppButton } from '@shared/components/ui';
 import Loader from '@shared/components/Loader';
 import ClinicalProfileFields from '@hospital/doctors/components/ClinicalProfileFields';
 import {
@@ -127,9 +128,7 @@ export default function DoctorDetailPage() {
   const publicUrl = buildPublicDoctorUrl(doctor.id);
   const qualifications = doctor.qualifications ?? [];
   const languages = doctor.languages ?? [];
-  const shareWhatsAppUrl = `https://wa.me/?text=${encodeURIComponent(
-    `View Dr. ${identity.name}'s profile & consultation timings: ${publicUrl}`
-  )}`;
+  const shareWhatsAppMessage = `View Dr. ${identity.name}'s profile & consultation timings: ${publicUrl}`;
 
   const handleCopyPublicLink = async () => {
     try {
@@ -279,15 +278,13 @@ export default function DoctorDetailPage() {
                 />
                 <span>{linkCopied ? 'Copied!' : 'Copy'}</span>
               </button>
-              <a
-                href={shareWhatsAppUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
-              >
-                <i className="fa-brands fa-whatsapp text-[11px]" aria-hidden="true" />
-                <span>WhatsApp</span>
-              </a>
+              <WhatsAppButton
+                size="sm"
+                label="WhatsApp"
+                name={`Dr. ${identity.name}`}
+                source="hospital"
+                message={() => shareWhatsAppMessage}
+              />
               <a
                 href={publicUrl}
                 target="_blank"

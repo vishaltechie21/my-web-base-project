@@ -1955,6 +1955,38 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
   }
 }
 
+/* Columns PhoneTableCards leaves off so the rest fit; the switch brings them back. */
+@media screen and (min-width: 768px) {
+  table[data-fit-hide~='1']:not([data-phone-all]) > * > tr > :nth-child(1):not([colspan]),
+  table[data-fit-hide~='2']:not([data-phone-all]) > * > tr > :nth-child(2):not([colspan]),
+  table[data-fit-hide~='3']:not([data-phone-all]) > * > tr > :nth-child(3):not([colspan]),
+  table[data-fit-hide~='4']:not([data-phone-all]) > * > tr > :nth-child(4):not([colspan]),
+  table[data-fit-hide~='5']:not([data-phone-all]) > * > tr > :nth-child(5):not([colspan]),
+  table[data-fit-hide~='6']:not([data-phone-all]) > * > tr > :nth-child(6):not([colspan]),
+  table[data-fit-hide~='7']:not([data-phone-all]) > * > tr > :nth-child(7):not([colspan]),
+  table[data-fit-hide~='8']:not([data-phone-all]) > * > tr > :nth-child(8):not([colspan]),
+  table[data-fit-hide~='9']:not([data-phone-all]) > * > tr > :nth-child(9):not([colspan]),
+  table[data-fit-hide~='10']:not([data-phone-all]) > * > tr > :nth-child(10):not([colspan]),
+  table[data-fit-hide~='11']:not([data-phone-all]) > * > tr > :nth-child(11):not([colspan]),
+  table[data-fit-hide~='12']:not([data-phone-all]) > * > tr > :nth-child(12):not([colspan]),
+  table[data-fit-hide~='13']:not([data-phone-all]) > * > tr > :nth-child(13):not([colspan]),
+  table[data-fit-hide~='14']:not([data-phone-all]) > * > tr > :nth-child(14):not([colspan]),
+  table[data-fit-hide~='15']:not([data-phone-all]) > * > tr > :nth-child(15):not([colspan]),
+  table[data-fit-hide~='16']:not([data-phone-all]) > * > tr > :nth-child(16):not([colspan]) {
+    display: none;
+  }
+  table[data-fit-hide]:not([data-phone-all]) {
+    min-width: var(--fit-min, 0) !important;
+  }
+  :has(> table[data-fit-hide][data-phone-all]) {
+    scrollbar-width: thin;
+  }
+  :has(> table[data-fit-hide][data-phone-all])::-webkit-scrollbar {
+    display: block;
+    height: 8px;
+  }
+}
+
 /* Cards show the key columns; the switch above them brings back the rest. */
 [data-phone-more] {
   display: none;
@@ -1963,6 +1995,8 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
   table[data-phone-cards]:not([data-phone-all]) > tbody > tr > [data-extra] {
     display: none !important;
   }
+}
+@media screen {
   [data-phone-more] {
     display: block;
     min-height: 2rem;

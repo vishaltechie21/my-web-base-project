@@ -169,8 +169,8 @@ export default function InventoryListPage() {
             >
               {formatCount(quantity)}
             </span>
-            <p className="text-[10px] text-neutral-500">
-              {item.batch_count ? `${formatCount(item.batch_count)} batch(es)` : 'No batches'}
+            <p className="whitespace-nowrap text-[10px] text-neutral-500">
+              {item.batch_count ? `${formatCount(item.batch_count)} ${item.batch_count === 1 ? 'batch' : 'batches'}` : 'No batches'}
             </p>
           </div>
         );

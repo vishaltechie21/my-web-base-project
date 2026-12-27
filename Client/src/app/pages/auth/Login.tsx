@@ -31,6 +31,11 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const isNewTabLogin = searchParams.get('new') === '1'
+  const rawRedirect = searchParams.get('redirect')
+  const safeRedirect =
+    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+      ? rawRedirect
+      : '/'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -73,7 +78,7 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
       setError(error)
       return
     }
-    setTimeout(() => navigate('/', { replace: true }), 100)
+    setTimeout(() => navigate(safeRedirect, { replace: true }), 100)
   }
 
   const currentYear = new Date().getFullYear()

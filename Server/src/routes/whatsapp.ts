@@ -12,7 +12,11 @@ router.post('/send-template', whatsappController.sendTemplateMessage.bind(whatsa
 // Get WhatsApp service status
 router.get('/status', whatsappController.getStatus.bind(whatsappController));
 
-import { extractUserFromHeaders } from '../middleware/auth.js';
+import { extractUserFromHeaders, authenticateJWT } from '../middleware/auth.js';
+
+// Authenticated, org-scoped inbox & thread history (reused across CRM & other modules)
+router.get('/conversations', authenticateJWT, whatsappController.getConversations.bind(whatsappController));
+router.get('/messages', authenticateJWT, whatsappController.getMessages.bind(whatsappController));
 
 // AI Assistant sandbox endpoint
 router.post('/ai-assistant', whatsappController.generateAiAssistantReply.bind(whatsappController));

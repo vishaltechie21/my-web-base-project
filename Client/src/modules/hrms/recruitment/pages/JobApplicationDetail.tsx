@@ -14,6 +14,7 @@ import {
 import React from 'react'
 import JobAppStatusModal from './JobAppStatusModal'
 import { PageHeader } from '@shared/components/ui/PageHeader'
+import { useInAppWhatsApp } from '@shared/hooks/useInAppWhatsApp'
 
 const STATUS_OPTIONS: { value: JobApplicationStatus; label: string; color: string; bg: string; border: string; order: number }[] = [
   { value: 'new', label: 'New', color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-300', order: 0 },
@@ -70,6 +71,7 @@ export default function JobApplicationDetail() {
   const { id } = useParams<{ id: string }>()
   const { data: profile } = useProfile()
   const navigate = useNavigate()
+  const { openInAppWhatsApp, gateModal } = useInAppWhatsApp()
   const [loading, setLoading] = useState(true)
   const [application, setApplication] = useState<JobApplication | null>(null)
   const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
@@ -168,8 +170,12 @@ export default function JobApplicationDetail() {
       Swal.fire('No Phone', 'No phone number available for this candidate.', 'warning')
       return
     }
-    const digits = application.candidate_phone.replace(/\D/g, '')
-    window.open(`https://wa.me/${digits}`, '_blank')
+    openInAppWhatsApp({
+      phone: application.candidate_phone,
+      name: application.candidate_name,
+      source: 'hrms',
+      message: `Hello ${application.candidate_name || ''}, regarding your job application.`,
+    })
   }
 
   const handleEmailClick = () => {
@@ -761,6 +767,7 @@ export default function JobApplicationDetail() {
           candidateName={application.candidate_name}
         />
       )}
+      {gateModal}
     </>
   )
 }

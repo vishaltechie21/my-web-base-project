@@ -24,7 +24,7 @@ export class WhatsAppController {
   async sendMessage(req: Request, res: Response): Promise<void> {
     try {
 
-      const { phoneNumber, message } = req.body;
+      const { phoneNumber, message, contactName } = req.body;
 
       if (!phoneNumber || !message) {
         res.status(400).json({
@@ -35,14 +35,16 @@ export class WhatsAppController {
       }
 
       if (!whatsappService.isConfigured()) {
-        res.status(500).json({
+        res.status(503).json({
           success: false,
+          errorCode: 'NOT_CONFIGURED',
           error: 'WhatsApp service not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID environment variables.'
         });
         return;
       }
 
       const validatedPhoneNumber = whatsappService.validatePhoneNumber(phoneNumber, '91');
+      const authReq = req as CustomRequest;
 
       // Send as regular text message
       const response = await whatsappService.sendTextMessage(
@@ -61,13 +63,14 @@ export class WhatsAppController {
           .limit(1);
 
         const lead = leads && leads.length > 0 ? leads[0] : null;
+        const resolvedOrgId = authReq.organizationId || (req.headers['x-organization-id'] as string | undefined) || lead?.organization_id;
 
         // Fetch existing metadata to append to history
         const { data: existingData } = await supabase
           .from('whatsapp_data')
           .select('metadata')
           .eq('phone_number', validatedPhoneNumber)
-          .single();
+          .maybeSingle();
 
         const existingMetadata = existingData?.metadata || {};
         const existingMessages = Array.isArray(existingMetadata.messages) ? existingMetadata.messages : [];
@@ -91,9 +94,12 @@ export class WhatsAppController {
             is_chat_added: true,
             last_message_sent_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
-            organization_id: lead?.organization_id,
+            organization_id: resolvedOrgId,
             metadata: {
               ...existingMetadata,
+              ...(typeof contactName === 'string' && contactName.trim()
+                ? { contact_name: contactName.trim() }
+                : {}),
               last_message: message,
               last_message_at: new Date().toISOString(),
               direction: 'outgoing',
@@ -156,7 +162,7 @@ export class WhatsAppController {
   async sendTemplateMessage(req: Request, res: Response): Promise<void> {
     try {
 
-      const { phoneNumber, templateName, templateParams = [] } = req.body;
+      const { phoneNumber, templateName, templateParams = [], contactName } = req.body;
 
       if (!phoneNumber || !templateName) {
         res.status(400).json({
@@ -167,14 +173,16 @@ export class WhatsAppController {
       }
 
       if (!whatsappService.isConfigured()) {
-        res.status(500).json({
+        res.status(503).json({
           success: false,
+          errorCode: 'NOT_CONFIGURED',
           error: 'WhatsApp service not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID environment variables.'
         });
         return;
       }
 
       const validatedPhoneNumber = whatsappService.validatePhoneNumber(phoneNumber, '91');
+      const authReq = req as CustomRequest;
 
       // Send template message
       const response = await whatsappService.sendTemplateMessage(
@@ -194,13 +202,14 @@ export class WhatsAppController {
           .limit(1);
 
         const lead = leads && leads.length > 0 ? leads[0] : null;
+        const resolvedOrgId = authReq.organizationId || (req.headers['x-organization-id'] as string | undefined) || lead?.organization_id;
 
         // Fetch existing metadata to append to history
         const { data: existingData } = await supabase
           .from('whatsapp_data')
           .select('metadata')
           .eq('phone_number', validatedPhoneNumber)
-          .single();
+          .maybeSingle();
 
         const existingMetadata = existingData?.metadata || {};
         const existingMessages = Array.isArray(existingMetadata.messages) ? existingMetadata.messages : [];
@@ -227,9 +236,12 @@ export class WhatsAppController {
             is_chat_added: true,
             last_message_sent_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
-            organization_id: lead?.organization_id,
+            organization_id: resolvedOrgId,
             metadata: {
               ...existingMetadata,
+              ...(typeof contactName === 'string' && contactName.trim()
+                ? { contact_name: contactName.trim() }
+                : {}),
               last_template: templateName,
               last_message_at: new Date().toISOString(),
               direction: 'outgoing',
@@ -667,6 +679,165 @@ You are Vishray CRM Bot on WhatsApp. Reply warmly in concise Hinglish or English
       res.status(500).json({
         success: false,
         error: error instanceof Error ? error.message : 'Failed to save workflow steps'
+      });
+    }
+  }
+
+  /**
+   * GET /api/whatsapp/conversations
+   * Authenticated, org-scoped list of conversations enriched with CRM leads
+   * and (best-effort) Hospital patients / suppliers so every module shares one inbox.
+   */
+  async getConversations(req: CustomRequest, res: Response): Promise<void> {
+    try {
+      const orgId = req.organizationId;
+      let waQuery = supabase
+        .from('whatsapp_data')
+        .select('phone_number, updated_at, last_message_sent_at, metadata, organization_id')
+        .order('updated_at', { ascending: false })
+        .limit(200);
+
+      if (orgId && req.userRole !== 'administrator') {
+        waQuery = waQuery.eq('organization_id', orgId);
+      }
+
+      const { data: items, error } = await waQuery;
+      if (error) throw error;
+
+      const rows = items ?? [];
+      if (rows.length === 0) {
+        res.json({ success: true, data: [] });
+        return;
+      }
+
+      const phoneByLast10 = new Map<string, string>();
+      for (const row of rows) {
+        const digits = String(row.phone_number ?? '').replace(/\D/g, '');
+        if (digits.length >= 10) phoneByLast10.set(digits.slice(-10), row.phone_number);
+      }
+      const last10List = Array.from(phoneByLast10.keys());
+
+      const matchMap = new Map<string, { lead_id?: string; name: string; source: 'crm' | 'hospital' | 'other' }>();
+
+      if (last10List.length > 0) {
+        try {
+          let leadQuery = supabase
+            .from('leads')
+            .select('id, full_name, phone, mobile')
+            .or(last10List.slice(0, 60).map((d) => `phone.ilike.%${d}%,mobile.ilike.%${d}%`).join(','));
+          if (orgId && req.userRole !== 'administrator') {
+            leadQuery = leadQuery.eq('organization_id', orgId);
+          }
+          const { data: leads } = await leadQuery;
+          for (const lead of leads ?? []) {
+            for (const raw of [lead.phone, lead.mobile]) {
+              const digits = String(raw ?? '').replace(/\D/g, '');
+              if (digits.length >= 10) {
+                const key = digits.slice(-10);
+                if (phoneByLast10.has(key) && lead.full_name) {
+                  matchMap.set(key, { lead_id: lead.id, name: lead.full_name, source: 'crm' });
+                }
+              }
+            }
+          }
+        } catch {
+          // Non-fatal: CRM leads enrichment optional
+        }
+
+        try {
+          let patientQuery = supabase
+            .from('hms_patients')
+            .select('id, full_name, mobile, whatsapp_number')
+            .or(last10List.slice(0, 60).map((d) => `mobile.ilike.%${d}%,whatsapp_number.ilike.%${d}%`).join(','));
+          if (orgId && req.userRole !== 'administrator') {
+            patientQuery = patientQuery.eq('organization_id', orgId);
+          }
+          const { data: patients } = await patientQuery;
+          for (const patient of patients ?? []) {
+            for (const raw of [patient.whatsapp_number, patient.mobile]) {
+              const digits = String(raw ?? '').replace(/\D/g, '');
+              if (digits.length >= 10) {
+                const key = digits.slice(-10);
+                if (phoneByLast10.has(key) && !matchMap.has(key) && patient.full_name) {
+                  matchMap.set(key, { name: patient.full_name, source: 'hospital' });
+                }
+              }
+            }
+          }
+        } catch {
+          // Non-fatal: Hospital module may not be migrated in every deployment
+        }
+      }
+
+      const data = rows.map((row) => {
+        const meta = (row.metadata && typeof row.metadata === 'object' ? row.metadata : {}) as Record<string, unknown>;
+        const digits = String(row.phone_number ?? '').replace(/\D/g, '');
+        const key = digits.length >= 10 ? digits.slice(-10) : '';
+        const match = key ? matchMap.get(key) : undefined;
+        const metaName = typeof meta['contact_name'] === 'string' && meta['contact_name'].trim() ? meta['contact_name'].trim() : undefined;
+        const lastMsg = typeof meta['last_message'] === 'string' && meta['last_message']
+          ? meta['last_message']
+          : typeof meta['last_template'] === 'string' && meta['last_template']
+            ? `Template: ${meta['last_template']}`
+            : 'View chat history';
+
+        return {
+          lead_id: match?.lead_id || `contact-${row.phone_number}`,
+          name: match?.name || metaName || `Unknown (${row.phone_number})`,
+          phoneNumber: row.phone_number,
+          lastMessage: lastMsg,
+          lastMessageTime: (typeof meta['last_message_at'] === 'string' && meta['last_message_at']) || row.updated_at || row.last_message_sent_at || new Date().toISOString(),
+          unreadCount: 0,
+          source: match?.source || 'other',
+        };
+      });
+
+      res.json({ success: true, data });
+    } catch (error: unknown) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch conversations'
+      });
+    }
+  }
+
+  /**
+   * GET /api/whatsapp/messages?phone=...
+   * Authenticated, org-scoped message history for a single phone number.
+   */
+  async getMessages(req: CustomRequest, res: Response): Promise<void> {
+    try {
+      const rawPhone = typeof req.query['phone'] === 'string' ? req.query['phone'].trim() : '';
+      const digits = rawPhone.replace(/\D/g, '');
+      if (digits.length < 7) {
+        res.status(400).json({ success: false, error: 'Valid phone number is required' });
+        return;
+      }
+
+      const last10 = digits.slice(-10);
+      const orgId = req.organizationId;
+
+      let query = supabase
+        .from('whatsapp_data')
+        .select('phone_number, metadata, organization_id')
+        .ilike('phone_number', `%${last10}%`)
+        .limit(1);
+
+      if (orgId && req.userRole !== 'administrator') {
+        query = query.eq('organization_id', orgId);
+      }
+
+      const { data: row, error } = await query.maybeSingle();
+      if (error) throw error;
+
+      const meta = (row?.metadata && typeof row.metadata === 'object' ? row.metadata : {}) as Record<string, unknown>;
+      const messages = Array.isArray(meta['messages']) ? meta['messages'] : [];
+
+      res.json({ success: true, data: messages });
+    } catch (error: unknown) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch messages'
       });
     }
   }

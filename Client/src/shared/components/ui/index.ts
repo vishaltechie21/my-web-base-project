@@ -24,6 +24,8 @@ export type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
 
 export { WhatsAppButton } from './WhatsAppButton';
 export type { WhatsAppButtonProps } from './WhatsAppButton';
+export { WhatsAppCrmGateModal } from './WhatsAppCrmGateModal';
+export type { WhatsAppCrmGateModalProps } from './WhatsAppCrmGateModal';
 
 // Overlays and menus
 export { CompactTablesToggle } from './CompactTablesToggle';

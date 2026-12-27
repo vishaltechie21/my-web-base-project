@@ -7,6 +7,7 @@ import TimelineView from '@shared/components/TimelineView'
 import StageCompletionModal from './StageCompletionModal'
 import StageFeedbackPanel from './StageFeedbackPanel'
 import { PageHeader } from '@shared/components/ui/PageHeader'
+import { useInAppWhatsApp } from '@shared/hooks/useInAppWhatsApp'
 import {
   fetchRecruitmentById,
   updateRecruitmentStage,
@@ -52,6 +53,7 @@ export default function RecruitmentDetail() {
   const { id } = useParams<{ id: string }>()
   const { data: profile } = useProfile()
   const navigate = useNavigate()
+  const { openInAppWhatsApp, gateModal } = useInAppWhatsApp()
   const [loading, setLoading] = useState(true)
   const [recruitment, setRecruitment] = useState<RecruitmentApplication | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
@@ -80,8 +82,14 @@ export default function RecruitmentDetail() {
 
   const handleWhatsAppClick = () => {
     const phone = recruitment?.job_application?.candidate_phone
+    const name = recruitment?.job_application?.candidate_name
     if (!phone) { Swal.fire('No Phone', 'No phone number available.', 'warning'); return }
-    window.open(`https://wa.me/${phone.replace(/\D/g, '')}`, '_blank')
+    openInAppWhatsApp({
+      phone,
+      name,
+      source: 'hrms',
+      message: `Hello ${name || ''}, regarding your recruitment process.`,
+    })
   }
 
   const handleEmailClick = () => {
@@ -627,6 +635,7 @@ export default function RecruitmentDetail() {
           assignedHrName={recruitment.assigned_hr?.name}
         />
       )}
+      {gateModal}
     </div>
   )
 }

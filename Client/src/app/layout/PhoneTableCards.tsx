@@ -13,7 +13,7 @@ const STATUS = /^(status|state)$/i
 const ACTIONS = /^(actions?|options?|manage)$/i
 
 /** Worth seeing before the other plain columns. */
-const KEY = /date|time|amount|total|balance|due|phone|mobile|quantity|qty|stock/i
+const KEY = /date|time|amount|total|balance|due|phone|mobile|quantity|qty|stock|expir/i
 
 /** Plain columns a card shows before the rest go behind "All details". */
 const CARD_FIELDS = 4
@@ -79,8 +79,8 @@ function extraColumns(table: HTMLTableElement, headers: HTMLTableCellElement[], 
   return new Set(ordered.filter((index, place) => place >= room || rank(index) === 2))
 }
 
-/** The switch above the cards. It goes in only when something is left off. */
-function syncMoreButton(table: HTMLTableElement, count: number) {
+/** The switch above a table. It goes in only when something is left off. */
+function syncMoreButton(table: HTMLTableElement, count: number, phone: boolean) {
   const previous = table.previousElementSibling
   let button = previous?.hasAttribute('data-phone-more') ? (previous as HTMLButtonElement) : null
   if (!count) {
@@ -90,17 +90,86 @@ function syncMoreButton(table: HTMLTableElement, count: number) {
   if (!button) {
     button = document.createElement('button')
     button.type = 'button'
-    button.setAttribute('data-phone-more', '')
-    button.addEventListener('click', () => {
+    button.addEventListener('click', (event) => {
+      const [left, onPhone] = (event.currentTarget as HTMLElement).getAttribute('data-phone-more')!.split(' ')
       table.toggleAttribute('data-phone-all')
-      syncMoreButton(table, count)
+      syncMoreButton(table, Number(left), onPhone === 'phone')
     })
     table.before(button)
   }
+  setAttr(button, 'data-phone-more', `${count} ${phone ? 'phone' : 'wide'}`)
   const open = table.hasAttribute('data-phone-all')
-  const text = open ? 'Fewer details' : 'All details'
+  const more = phone ? 'All details' : `Show ${count} more column${count === 1 ? '' : 's'}`
+  const text = open ? (phone ? 'Fewer details' : 'Fewer columns') : more
   if (button.textContent !== text) button.textContent = text
   setAttr(button, 'aria-pressed', String(open))
+}
+
+const BLANK = /^[-\u2013\u2014\s]*$/
+
+/** The columns a narrow table can do without, the least useful first. */
+function sparableColumns(table: HTMLTableElement, headers: HTMLTableCellElement[], rows: HTMLTableRowElement[]): number[] {
+  const labels = headers.map((cell) => (cell.textContent ?? '').trim())
+  const roles = columnRoles(headers, labels)
+  const rank = (index: number) => {
+    const cells = rows.map((row) => row.cells[index]).filter(Boolean)
+    if (cells.some((cell) => cell.querySelector('input, select, textarea'))) return null
+    if (cells.every((cell) => BLANK.test(cell.textContent ?? '') && !cell.querySelector('img, svg, button, a'))) return 0
+    const declared = headers[index].getAttribute('data-phone')
+    if (declared) return declared === 'hide' ? 1 : null
+    return roles[index] === 'serial' ? 2 : KEY.test(labels[index]) ? 4 : 3
+  }
+  return roles
+    .flatMap((role, index) => {
+      const place = role === null || role === 'serial' ? rank(index) : null
+      return place === null ? [] : [{ index, place }]
+    })
+    .sort((a, b) => a.place - b.place || b.index - a.index)
+    .map(({ index }) => index)
+}
+
+function scrollerOf(table: HTMLTableElement): HTMLElement | null {
+  let el = table.parentElement
+  while (el && el !== document.body && getComputedStyle(el).overflowX === 'visible') el = el.parentElement
+  return el === document.body ? null : el
+}
+
+/** What each table looked like when it was last fitted, so an unchanged one is not measured again. */
+const fitted = new WeakMap<HTMLTableElement, { key: string; full: boolean }>()
+
+/** Leaves off as many columns as it takes for the table to fit its card. */
+function fitTable(table: HTMLTableElement, watch: (el: Element) => void) {
+  if (table.hasAttribute('data-no-phone-cards') || !isEligibleTable(table)) return
+  const headers = readHeaders(table)
+  const scroller = headers && scrollerOf(table)
+  if (!headers || !scroller) return
+  watch(scroller)
+  watch(table)
+
+  const overflows = () => scroller.scrollWidth > scroller.clientWidth + 1
+  const key = [scroller.clientWidth, headers.map((cell) => cell.textContent).join(), table.textContent?.length].join('|')
+  const last = fitted.get(table)
+  if (last?.key === key && (last.full || table.hasAttribute('data-phone-all') || !overflows())) return
+
+  table.removeAttribute('data-fit-hide')
+  table.style.removeProperty('--fit-min')
+  table.removeAttribute('data-phone-all')
+  const hidden: number[] = []
+  const rows = [...Array.from(table.tBodies), ...(table.tFoot ? [table.tFoot] : [])].flatMap((part) => Array.from(part.rows))
+  // Totals under merged cells would slide below the wrong column.
+  const merged = rows.some((row) => row.cells.length > 1 && Array.from(row.cells).some((cell) => cell.colSpan > 1 || cell.rowSpan > 1))
+  if (!merged && overflows()) {
+    const minWidth = parseFloat(getComputedStyle(table).minWidth) || 0
+    for (const index of sparableColumns(table, headers, rows)) {
+      hidden.push(index)
+      // A width set for all the columns shrinks with them.
+      table.style.setProperty('--fit-min', `${Math.round((minWidth * (headers.length - hidden.length)) / headers.length)}px`)
+      table.setAttribute('data-fit-hide', hidden.map((item) => item + 1).join(' '))
+      if (!overflows()) break
+    }
+  }
+  syncMoreButton(table, hidden.length, false)
+  fitted.set(table, { key, full: overflows() })
 }
 
 function labelTable(table: HTMLTableElement) {
@@ -108,7 +177,7 @@ function labelTable(table: HTMLTableElement) {
   const headers = readHeaders(table)
   if (!headers) {
     setAttr(table, 'data-phone-cards', null)
-    syncMoreButton(table, 0)
+    syncMoreButton(table, 0, true)
     return
   }
 
@@ -134,13 +203,14 @@ function labelTable(table: HTMLTableElement) {
     }
   }
   setAttr(table, 'data-phone-cards', 'true')
-  syncMoreButton(table, extras.size)
+  syncMoreButton(table, extras.size, true)
 }
 
 /**
- * Shows every table in the app as a list of cards on a phone.
+ * Shows every table in the app as a list of cards on a phone, and on a wider
+ * screen leaves off the least useful columns of a table that does not fit.
  *
- * It only copies each column's header onto its cells; the layout is CSS. That
+ * It only marks tables, headers and cells; the layout is CSS. That
  * reaches the many hand-written tables as well as `DataTable` and
  * `RecordTable`, so no page carries a second, phone-only version of its rows.
  * Opt a table out with `data-no-phone-cards`.
@@ -149,10 +219,12 @@ export default function PhoneTableCards() {
   useEffect(() => {
     const phone = window.matchMedia(PHONE)
     let frame = 0
+    const resized = new ResizeObserver(() => schedule())
+    const watch = (el: Element) => resized.observe(el)
 
     const scan = () => {
       frame = 0
-      if (phone.matches) document.querySelectorAll('table').forEach(labelTable)
+      document.querySelectorAll('table').forEach((table) => (phone.matches ? labelTable(table) : fitTable(table, watch)))
     }
     const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(scan)
@@ -165,6 +237,7 @@ export default function PhoneTableCards() {
 
     return () => {
       observer.disconnect()
+      resized.disconnect()
       phone.removeEventListener('change', schedule)
       if (frame) window.cancelAnimationFrame(frame)
     }
