@@ -1,5 +1,5 @@
 /** The test catalogue: what the lab offers, what it costs and how long it takes. */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
@@ -8,49 +8,30 @@ import { useEntrySearch } from '@shared/hooks/useEntrySearch';
 import { usePermissions } from '@core/auth/permissions-context';
 import EmptyState from '@shared/components/ui/EmptyState';
 import StatusBadge from '@shared/components/ui/StatusBadge';
-import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
+import { Button } from '@shared/components/ui/Button';
+import { RowActions } from '@shared/components/ui/RowActions';
+import { Alert } from '@shared/components/ui/Alert';
 import FilterBar from '@shared/components/ui/FilterBar';
 import { hospitalLabApi } from '@shared/api/hospitalApi';
 import type { HmsLabTest } from '@hospital/types';
 import LabTestFormModal from '@hospital/lab/components/LabTestFormModal';
+import ReadyTestsModal from '@hospital/lab/components/ReadyTestsModal';
+import { isPackage, useLabTests } from '@hospital/lab/useLabTests';
 import {
   errorMessage,
   formatMoney,
 } from '@hospital/lab/components/labFormat';
 
 export default function LabTestCatalogPage() {
-  const [tests, setTests] = useState<HmsLabTest[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { tests, isLoading, error, refresh } = useLabTests();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [activeFilter, setActiveFilter] = useState('all');
 
   const entry = useEntrySearch<HmsLabTest>();
   const canManage = usePermissions().hasPermission('manage_hospital_lab_catalog');
-  const [deleteTarget, setDeleteTarget] = useState<HmsLabTest | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [addingReady, setAddingReady] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await hospitalLabApi.listTests({
-        limit: 500,
-        sortBy: 'name',
-        sortOrder: 'asc',
-      });
-      setTests(result?.data ?? []);
-    } catch (err) {
-      toast.error(errorMessage(err));
-      setTests([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const categories = useMemo(() => {
     const unique = new Set<string>();
@@ -64,10 +45,11 @@ export default function LabTestCatalogPage() {
     const query = search.trim().toLowerCase();
     return tests.filter((test) => {
       if (category !== 'all' && test.category !== category) return false;
-      if (activeFilter === 'active' && test.is_active === false) return false;
+      if (activeFilter === 'review' && !test.needs_review) return false;
+      if (activeFilter === 'active' && (test.is_active === false || test.needs_review)) return false;
       if (activeFilter === 'inactive' && test.is_active !== false) return false;
       if (!query) return true;
-      return [test.name, test.code, test.category, test.sample_type, test.unit]
+      return [test.name, test.code, test.category, test.sample_type]
         .filter(Boolean)
         .some((field) => String(field).toLowerCase().includes(query));
     });
@@ -77,11 +59,7 @@ export default function LabTestCatalogPage() {
     setTogglingId(test.id);
     try {
       await hospitalLabApi.updateTest(test.id, { is_active: test.is_active === false });
-      setTests((current) =>
-        current.map((row) =>
-          row.id === test.id ? { ...row, is_active: row.is_active === false } : row,
-        ),
-      );
+      await refresh();
       toast.success(`${test.name} ${test.is_active === false ? 'activated' : 'deactivated'}`);
     } catch (err) {
       toast.error(errorMessage(err));
@@ -90,20 +68,7 @@ export default function LabTestCatalogPage() {
     }
   };
 
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      await hospitalLabApi.removeTest(deleteTarget.id);
-      setTests((current) => current.filter((row) => row.id !== deleteTarget.id));
-      toast.success(`${deleteTarget.name} removed from the catalogue`);
-      setDeleteTarget(null);
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setDeleting(false);
-    }
-  };
+  const waiting = tests.filter((test) => test.needs_review).length;
 
   const columns: DataTableColumn<HmsLabTest>[] = [
     {
@@ -113,8 +78,8 @@ export default function LabTestCatalogPage() {
       cell: (test) => (
         <div className="min-w-0">
           <p className="truncate font-semibold text-neutral-900">{test.name}</p>
-          {test.description && (
-            <p className="truncate text-[11px] text-neutral-500">{test.description}</p>
+          {isPackage(test) && (
+            <p className="text-[11px] text-neutral-500">Package of {test.package_test_ids.length} tests</p>
           )}
         </div>
       ),
@@ -150,22 +115,11 @@ export default function LabTestCatalogPage() {
       cell: (test) => <span className="text-neutral-700">{test.sample_type || '--'}</span>,
     },
     {
-      key: 'reference_range',
-      header: 'Reference',
-      icon: 'fa-ruler-horizontal',
-      cell: (test) => (
-        <span className="whitespace-nowrap text-[11px] text-neutral-600">
-          {test.reference_range || '--'}
-          {test.unit ? ` ${test.unit}` : ''}
-        </span>
-      ),
-    },
-    {
       key: 'turnaround_hours',
-      header: 'TAT',
+      header: 'Ready in',
       icon: 'fa-stopwatch',
       align: 'center',
-      widthClassName: 'w-[80px]',
+      widthClassName: 'w-[100px]',
       cell: (test) => (
         <span className="whitespace-nowrap text-[11px] font-semibold text-neutral-700">
           {Number.isFinite(Number(test.turnaround_hours)) ? `${test.turnaround_hours}h` : '--'}
@@ -179,7 +133,9 @@ export default function LabTestCatalogPage() {
       align: 'right',
       widthClassName: 'w-[110px]',
       cell: (test) => (
-        <span className="font-bold text-neutral-900">{formatMoney(test.price)}</span>
+        <span className="font-bold text-neutral-900">
+          {test.needs_review && Number(test.price) === 0 ? 'Not set' : formatMoney(test.price)}
+        </span>
       ),
     },
     {
@@ -187,56 +143,28 @@ export default function LabTestCatalogPage() {
       header: 'Status',
       icon: 'fa-toggle-on',
       widthClassName: 'w-[110px]',
-      cell: (test) => (
-        <StatusBadge status={test.is_active === false ? 'inactive' : 'active'} />
-      ),
+      cell: (test) =>
+        test.needs_review ? (
+          <StatusBadge tone="amber" label="To check" />
+        ) : (
+          <StatusBadge status={test.is_active === false ? 'inactive' : 'active'} />
+        ),
     },
   ];
 
   const renderRowActions = (test: HmsLabTest) => (
-    <div className="flex items-center justify-end gap-1.5">
-      <button
-        type="button"
-        onClick={() => {
-          entry.open(test);
-        }}
-        title="Edit test"
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-primary"
-      >
-        <i className="fa-solid fa-pen text-[11px]" aria-hidden />
-        <span className="sr-only">Edit {test.name}</span>
-      </button>
-      <button
-        type="button"
+    <RowActions label={test.name} onEdit={() => entry.open(test)}>
+      <Button
+        variant="secondary"
+        size="xs"
+        icon={`fa-solid ${test.is_active === false ? 'fa-toggle-off' : 'fa-toggle-on'}`}
+        loading={togglingId === test.id}
+        aria-label={`${test.is_active === false ? 'Activate' : 'Stop'} ${test.name}`}
         onClick={() => void toggleActive(test)}
-        disabled={togglingId === test.id}
-        title={test.is_active === false ? 'Activate' : 'Deactivate'}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-amber-600 disabled:opacity-50"
       >
-        <i
-          className={`fa-solid ${
-            togglingId === test.id
-              ? 'fa-circle-notch fa-spin'
-              : test.is_active === false
-                ? 'fa-toggle-off'
-                : 'fa-toggle-on'
-          } text-[11px]`}
-          aria-hidden
-        />
-        <span className="sr-only">
-          {test.is_active === false ? 'Activate' : 'Deactivate'} {test.name}
-        </span>
-      </button>
-      <button
-        type="button"
-        onClick={() => setDeleteTarget(test)}
-        title="Delete test"
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-500 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600"
-      >
-        <i className="fa-solid fa-trash text-[11px]" aria-hidden />
-        <span className="sr-only">Delete {test.name}</span>
-      </button>
-    </div>
+        {test.is_active === false ? 'Activate' : 'Stop'}
+      </Button>
+    </RowActions>
   );
 
   const hasActiveFilters = Boolean(search || category !== 'all' || activeFilter !== 'all');
@@ -245,23 +173,33 @@ export default function LabTestCatalogPage() {
     <div className="mx-auto w-full max-w-7xl space-y-4 pb-6 pt-2">
       <PageHeader
         title="Lab Tests"
-        subtitle="Tests the lab offers, with prices, turnaround and reference ranges"
+        subtitle="Tests and packages the lab offers, with prices, values and normal ranges"
         icon="fa-solid fa-microscope"
+        actions={
+          canManage && (
+            <Button variant="secondary" size="sm" icon="fa-solid fa-list-check" onClick={() => setAddingReady(true)}>
+              Add common tests
+            </Button>
+          )
+        }
       />
 
       <EntrySearch
         state={entry}
         canCreate={canManage}
         newLabel="New test"
-        entry={
-          <LabTestFormModal
-            open
-            test={entry.record}
-            onClose={entry.close}
-            onSaved={() => void load()}
-          />
-        }
+        entry={<LabTestFormModal test={entry.record} onClose={entry.close} />}
       >
+      {waiting > 0 && activeFilter !== 'review' && (
+        <Alert tone="warning">
+          {waiting} {waiting === 1 ? 'test waits' : 'tests wait'} for a price and a check of the normal ranges, and cannot be
+          ordered until then.{' '}
+          <button type="button" className="font-bold underline" onClick={() => setActiveFilter('review')}>
+            Show them
+          </button>
+        </Alert>
+      )}
+
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
@@ -270,6 +208,7 @@ export default function LabTestCatalogPage() {
         onStatusChange={setActiveFilter}
         statusOptions={[
           { value: 'all', label: 'All Tests' },
+          { value: 'review', label: 'To Check' },
           { value: 'active', label: 'Active Only' },
           { value: 'inactive', label: 'Inactive Only' },
         ]}
@@ -295,10 +234,8 @@ export default function LabTestCatalogPage() {
         title="Catalogue"
         data={filtered}
         columns={columns}
-        loading={loading}
+        loading={isLoading}
         rowActions={canManage ? renderRowActions : undefined}
-        rowActionsHeader="Actions"
-        rowActionsClassName="text-right"
         showSearch={false}
         defaultItemsPerPage={25}
         itemsPerPageOptions={[10, 25, 50, 100]}
@@ -307,13 +244,17 @@ export default function LabTestCatalogPage() {
         emptyState={
           <EmptyState
             icon="fa-microscope"
-            title={hasActiveFilters ? 'No tests match these filters' : 'The catalogue is empty'}
-            description={
-              hasActiveFilters
-                ? 'Clear a filter to see the rest of the catalogue.'
-                : 'Add the tests your lab offers so they can be ordered and billed.'
+            title={
+              error ? 'Tests could not be loaded' : hasActiveFilters ? 'No tests match these filters' : 'No tests yet'
             }
-            actionLabel={hasActiveFilters ? 'Clear filters' : canManage ? 'Add the first test' : undefined}
+            description={
+              error
+                ? errorMessage(error)
+                : hasActiveFilters
+                  ? 'Clear a filter to see the rest.'
+                  : 'Start from the list of common tests, then set your prices.'
+            }
+            actionLabel={error ? undefined : hasActiveFilters ? 'Clear filters' : canManage ? 'Add common tests' : undefined}
             onAction={() => {
               if (hasActiveFilters) {
                 setSearch('');
@@ -321,28 +262,14 @@ export default function LabTestCatalogPage() {
                 setActiveFilter('all');
                 return;
               }
-              entry.openNew();
+              setAddingReady(true);
             }}
           />
         }
       />
       </EntrySearch>
 
-      <ConfirmDialog
-        isOpen={Boolean(deleteTarget)}
-        title="Delete this test?"
-        message={
-          <span>
-            <strong>{deleteTarget?.name}</strong> will be removed from the catalogue. Orders that
-            already include it keep their recorded line items. This cannot be undone.
-          </span>
-        }
-        confirmLabel="Delete test"
-        variant="danger"
-        loading={deleting}
-        onConfirm={() => void confirmDelete()}
-        onCancel={() => setDeleteTarget(null)}
-      />
+      {addingReady && <ReadyTestsModal onClose={() => setAddingReady(false)} />}
     </div>
   );
 }

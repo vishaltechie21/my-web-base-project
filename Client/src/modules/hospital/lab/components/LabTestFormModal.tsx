@@ -1,92 +1,74 @@
-/** Create / edit a catalogue test. */
-import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+/** Create / edit a test with the values it reports, or a package of tests. */
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
+import { usePermissions } from '@core/auth/permissions-context';
 import { Modal } from '@shared/components/ui/Modal';
 import { FormActions } from '@shared/components/ui/FormActions';
 import FormField from '@shared/components/ui/FormField';
-import { hospitalLabApi } from '@shared/api/hospitalApi';
-import type { HmsLabTest } from '@hospital/types';
-import { errorMessage, toNumber } from './labFormat';
 import { Form } from '@shared/components/ui/FormLayout';
+import { Checkbox, Input, Select, Textarea } from '@shared/components/ui/Input';
+import { FormSurfaceContext } from '@shared/components/ui/form-surface';
+import { hospitalLabApi } from '@shared/api/hospitalApi';
 import { useFormValidation } from '@shared/validation/useFormValidation';
 import { labTestSchema } from '@hospital/shared/validation/schemas';
+import type { HmsLabTest } from '@hospital/types';
+import { draftOf, draftProblem, emptyParameter, parameterFrom } from '../parameterDraft';
+import { isPackage, useLabTests } from '../useLabTests';
+import { errorMessage, toNumber } from './labFormat';
+import LabTestPicker from './LabTestPicker';
+import ParameterRows from './ParameterRows';
 
 export interface LabTestFormModalProps {
-  open: boolean;
   /** Null creates a new test. */
   test: HmsLabTest | null;
   onClose: () => void;
-  onSaved: () => void;
 }
 
-interface TestFormState {
-  name: string;
-  code: string;
-  category: string;
-  sample_type: string;
-  description: string;
-  price: string;
-  turnaround_hours: string;
-  reference_range: string;
-  unit: string;
-  is_active: boolean;
-}
+const FORM_ID = 'lab-test-form';
 
-const EMPTY_FORM: TestFormState = {
-  name: '',
-  code: '',
-  category: '',
-  sample_type: '',
-  description: '',
-  price: '',
-  turnaround_hours: '24',
-  reference_range: '',
-  unit: '',
-  is_active: true,
-};
-
-const INPUT_CLASS =
-  'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 placeholder-neutral-400 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20';
-
-export default function LabTestFormModal({
-  open,
-  test,
-  onClose,
-  onSaved,
-}: LabTestFormModalProps) {
-  const [form, setForm] = useState<TestFormState>(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setError(null);
-    setForm(
-      test
-        ? {
-            name: test.name ?? '',
-            code: test.code ?? '',
-            category: test.category ?? '',
-            sample_type: test.sample_type ?? '',
-            description: test.description ?? '',
-            price: test.price === null || test.price === undefined ? '' : String(test.price),
-            turnaround_hours:
-              test.turnaround_hours === null || test.turnaround_hours === undefined
-                ? ''
-                : String(test.turnaround_hours),
-            reference_range: test.reference_range ?? '',
-            unit: test.unit ?? '',
-            is_active: test.is_active !== false,
-          }
-        : EMPTY_FORM,
+/** The list does not carry the values of each test, so an edit loads them first. */
+export default function LabTestFormModal({ test, onClose }: LabTestFormModalProps) {
+  const { data, error } = useQuery({
+    queryKey: ['hms-lab-test', test?.id],
+    queryFn: () => hospitalLabApi.getTest(test!.id),
+    enabled: Boolean(test),
+    gcTime: 0,
+  });
+  if (test && !data) {
+    return (
+      <Modal isOpen onClose={onClose} title={test.name} icon="fa-solid fa-microscope">
+        <p className="py-6 text-center text-xs text-neutral-500">{error ? errorMessage(error) : 'Loading...'}</p>
+      </Modal>
     );
-  }, [open, test]);
+  }
+  return <LabTestForm test={data ?? null} onClose={onClose} />;
+}
 
-  const update = <K extends keyof TestFormState>(key: K, value: TestFormState[K]) => {
-    setForm((current) => ({ ...current, [key]: value }));
-  };
+function LabTestForm({ test, onClose }: LabTestFormModalProps) {
+  const { tests, refresh } = useLabTests();
+  const mayReview = usePermissions().hasPermission('approve_hospital_lab_reports');
+  const [form, setForm] = useState({
+    name: test?.name ?? '',
+    code: test?.code ?? '',
+    category: test?.category ?? '',
+    sample_type: test?.sample_type ?? '',
+    method: test?.method ?? '',
+    description: test?.description ?? '',
+    // The ready list has no prices, so 0 there means nobody has set one.
+    price: test && !(test.needs_review && Number(test.price) === 0) ? String(test.price) : '',
+    turnaround_hours: String(test?.turnaround_hours ?? 24),
+    is_active: test?.is_active !== false,
+  });
+  const [asPackage, setAsPackage] = useState(test ? isPackage(test) : false);
+  const [members, setMembers] = useState<string[]>(test?.package_test_ids ?? []);
+  const [parameters, setParameters] = useState(
+    () => (test?.parameters?.length ? test.parameters.map(draftOf) : [emptyParameter()]),
+  );
+  const [checked, setChecked] = useState(false);
+  const [saving, setSaving] = useState(false);
 
+  const update = (changes: Partial<typeof form>) => setForm((current) => ({ ...current, ...changes }));
   const validation = useFormValidation(labTestSchema, {
     'test-name': form.name,
     'test-code': form.code,
@@ -94,196 +76,119 @@ export default function LabTestFormModal({
     'test-turnaround': form.turnaround_hours,
   });
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!validation.validate()) return;
-    const price = toNumber(form.price);
-    const turnaround = toNumber(form.turnaround_hours);
+  const save = async () => {
+    if (saving || !validation.validate()) return;
+    // A test with one value is usually named after it.
+    const values = parameters.map((row) =>
+      parameters.length === 1 && !row.name.trim() ? { ...row, name: form.name.trim() } : row,
+    );
+    const problem = asPackage
+      ? members.length === 0
+        ? 'Add the tests of this package'
+        : null
+      : draftProblem(values);
+    if (problem) {
+      toast.error(problem, { toastId: 'form-invalid' });
+      return;
+    }
 
-    const payload: Partial<HmsLabTest> = {
-      name: form.name.trim(),
-      code: form.code.trim() || null,
-      category: form.category.trim() || null,
-      sample_type: form.sample_type.trim() || null,
-      description: form.description.trim() || null,
-      price,
-      turnaround_hours: turnaround,
-      reference_range: form.reference_range.trim() || null,
-      unit: form.unit.trim() || null,
-      is_active: form.is_active,
+    const body: Partial<HmsLabTest> = {
+      ...form,
+      price: toNumber(form.price),
+      turnaround_hours: toNumber(form.turnaround_hours),
+      package_test_ids: asPackage ? members : [],
+      parameters: asPackage ? [] : values.map(parameterFrom),
+      ...(checked && { needs_review: false }),
     };
-
     setSaving(true);
-    setError(null);
     try {
-      if (test) {
-        await hospitalLabApi.updateTest(test.id, payload);
-        toast.success(`${payload.name} updated`);
-      } else {
-        await hospitalLabApi.createTest(payload);
-        toast.success(`${payload.name} added to the catalogue`);
-      }
-      onSaved();
+      await (test ? hospitalLabApi.updateTest(test.id, body) : hospitalLabApi.createTest(body));
+      toast.success(`${form.name.trim()} saved`);
+      void refresh();
       onClose();
     } catch (err) {
-      const message = errorMessage(err);
-      setError(message);
-      toast.error(message);
-    } finally {
+      toast.error(errorMessage(err));
       setSaving(false);
     }
   };
 
-  if (!open) return null;
+  const known = (key: 'category' | 'sample_type') =>
+    [...new Set(tests.flatMap((entry) => entry[key] ?? []))].sort();
 
   return (
     <Modal
-      isOpen={open}
+      isOpen
       onClose={onClose}
-      title={test ? 'Edit test' : 'New test'}
+      title={test ? test.name : asPackage ? 'New package' : 'New test'}
       icon="fa-solid fa-microscope"
-      size="lg"
+      size="xl"
       disableDismiss={saving}
-      footer={
-        <FormActions
-          formId="lab-test-form"
-          submitLabel={test ? 'Save changes' : 'Add test'}
-          onCancel={onClose}
-          saving={saving}
-        />
-      }
+      closeOnBackdrop={false}
+      footer={<FormActions formId={FORM_ID} submitLabel="Save" onCancel={onClose} saving={saving} />}
     >
-      <Form unstyled errors={validation.errors} id="lab-test-form" onSubmit={handleSubmit} className="space-y-3">
-            {error && (
-              <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
-                <i className="fa-solid fa-circle-exclamation mt-0.5 text-[11px]" aria-hidden />
-                <span>{error}</span>
-              </div>
+      <Form unstyled id={FORM_ID} errors={validation.errors} onSubmit={() => void save()} className="space-y-3">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+          <FormField label="Name" required htmlFor="test-name">
+            <Input id="test-name" value={form.name} onChange={(e) => update({ name: e.target.value })} placeholder="e.g. Complete Blood Count" autoFocus />
+          </FormField>
+          <FormField label="This is a" htmlFor="test-kind">
+            <Select id="test-kind" value={asPackage ? 'package' : 'test'} onChange={(e) => setAsPackage(e.target.value === 'package')}>
+              <option value="test">Test</option>
+              <option value="package">Package of tests</option>
+            </Select>
+          </FormField>
+          <FormField label="Price (₹)" required htmlFor="test-price">
+            <Input id="test-price" inputMode="decimal" value={form.price} onChange={(e) => update({ price: e.target.value })} placeholder="0.00" />
+          </FormField>
+          <FormField label="Code" htmlFor="test-code">
+            <Input id="test-code" value={form.code} onChange={(e) => update({ code: e.target.value })} placeholder="e.g. CBC" />
+          </FormField>
+          <FormField label="Category" htmlFor="test-category">
+            <Input id="test-category" list="lab-categories" value={form.category} onChange={(e) => update({ category: e.target.value })} placeholder="e.g. Haematology" />
+          </FormField>
+          <FormField label="Report ready in (hours)" required htmlFor="test-turnaround">
+            <Input id="test-turnaround" inputMode="numeric" value={form.turnaround_hours} onChange={(e) => update({ turnaround_hours: e.target.value })} />
+          </FormField>
+          {!asPackage && (
+            <>
+              <FormField label="Sample" htmlFor="test-sample">
+                <Input id="test-sample" list="lab-samples" value={form.sample_type} onChange={(e) => update({ sample_type: e.target.value })} placeholder="e.g. Whole blood (EDTA)" />
+              </FormField>
+              <FormField label="Method" htmlFor="test-method">
+                <Input id="test-method" value={form.method} onChange={(e) => update({ method: e.target.value })} placeholder="Printed on the report" />
+              </FormField>
+            </>
+          )}
+          <FormField label="Note for the lab" htmlFor="test-description" className="sm:col-span-2">
+            <Textarea id="test-description" rows={1} value={form.description} onChange={(e) => update({ description: e.target.value })} placeholder="e.g. Fasting sample" />
+          </FormField>
+        </div>
+        <datalist id="lab-categories">{known('category').map((value) => <option key={value} value={value} />)}</datalist>
+        <datalist id="lab-samples">{known('sample_type').map((value) => <option key={value} value={value} />)}</datalist>
+
+        <FormSurfaceContext.Provider value="dialog">
+          <section className="space-y-2 border-t border-neutral-200 pt-3">
+            <h3 className="text-xs font-bold text-neutral-800">{asPackage ? 'Tests in this package' : 'Values on the report'}</h3>
+            {asPackage ? (
+              <LabTestPicker id="package-tests" value={members} onChange={setMembers} singlesOnly />
+            ) : (
+              <ParameterRows rows={parameters} onChange={setParameters} disabled={saving} />
             )}
+          </section>
+        </FormSurfaceContext.Provider>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField label="Test Name" required htmlFor="test-name" className="sm:col-span-2">
-                <input
-                  id="test-name"
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => update('name', e.target.value)}
-                  placeholder="e.g. Complete Blood Count"
-                  className={INPUT_CLASS}
-                  required
-                />
-              </FormField>
-
-              <FormField label="Code" htmlFor="test-code">
-                <input
-                  id="test-code"
-                  type="text"
-                  value={form.code}
-                  onChange={(e) => update('code', e.target.value)}
-                  placeholder="CBC"
-                  className={INPUT_CLASS}
-                />
-              </FormField>
-
-              <FormField label="Category" htmlFor="test-category">
-                <input
-                  id="test-category"
-                  type="text"
-                  value={form.category}
-                  onChange={(e) => update('category', e.target.value)}
-                  placeholder="Haematology"
-                  className={INPUT_CLASS}
-                />
-              </FormField>
-
-              <FormField label="Sample Type" htmlFor="test-sample">
-                <input
-                  id="test-sample"
-                  type="text"
-                  value={form.sample_type}
-                  onChange={(e) => update('sample_type', e.target.value)}
-                  placeholder="Whole blood (EDTA)"
-                  className={INPUT_CLASS}
-                />
-              </FormField>
-
-              <FormField label="Unit" htmlFor="test-unit" hint="Default unit for results">
-                <input
-                  id="test-unit"
-                  type="text"
-                  value={form.unit}
-                  onChange={(e) => update('unit', e.target.value)}
-                  placeholder="g/dL"
-                  className={INPUT_CLASS}
-                />
-              </FormField>
-
-              <FormField label="Price (₹)" required htmlFor="test-price">
-                <input
-                  id="test-price"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={form.price}
-                  onChange={(e) => update('price', e.target.value)}
-                  placeholder="0.00"
-                  className={INPUT_CLASS}
-                  required
-                />
-              </FormField>
-
-              <FormField label="Turnaround (hours)" htmlFor="test-turnaround">
-                <input
-                  id="test-turnaround"
-                  type="number"
-                  min={0}
-                  step="1"
-                  value={form.turnaround_hours}
-                  onChange={(e) => update('turnaround_hours', e.target.value)}
-                  placeholder="24"
-                  className={INPUT_CLASS}
-                />
-              </FormField>
-
-              <FormField
-                label="Reference Range"
-                htmlFor="test-range"
-                className="sm:col-span-2"
-                hint="Shown next to the result during entry and on the printed report"
-              >
-                <input
-                  id="test-range"
-                  type="text"
-                  value={form.reference_range}
-                  onChange={(e) => update('reference_range', e.target.value)}
-                  placeholder="13.0 - 17.0"
-                  className={INPUT_CLASS}
-                />
-              </FormField>
-
-              <FormField label="Description" htmlFor="test-description" className="sm:col-span-2">
-                <textarea
-                  id="test-description"
-                  value={form.description}
-                  onChange={(e) => update('description', e.target.value)}
-                  rows={2}
-                  placeholder="Preparation, clinical use..."
-                  className={`${INPUT_CLASS} resize-y`}
-                />
-              </FormField>
-            </div>
-
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5">
-              <input
-                type="checkbox"
-                checked={form.is_active}
-                onChange={(e) => update('is_active', e.target.checked)}
-                className="h-4 w-4 cursor-pointer rounded border-neutral-300 text-primary focus:ring-primary/30"
-              />
-              <span className="text-xs font-semibold text-neutral-700">
-                Active -- available when raising new lab orders
-              </span>
-            </label>
+        <div className="space-y-2 border-t border-neutral-200 pt-3">
+          <Checkbox checked={form.is_active} onChange={(e) => update({ is_active: e.target.checked })} label="Active: can be ordered" />
+          {test?.needs_review && (
+            <Checkbox
+              checked={checked}
+              onChange={(e) => setChecked(e.target.checked)}
+              disabled={!mayReview}
+              label="I have checked the values and normal ranges for our lab"
+              description={mayReview ? 'The test can be ordered once this is ticked and saved.' : 'Only the pathologist can tick this. You can still set the price.'}
+            />
+          )}
+        </div>
       </Form>
     </Modal>
   );

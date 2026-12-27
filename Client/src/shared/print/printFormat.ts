@@ -140,6 +140,7 @@ export const PRINT_DOCUMENTS: PrintDocument[] = [
       { id: 'alerts', label: 'Allergy and safety alerts' },
       { id: 'doctor', label: 'Doctor name, degrees and registration' },
       { id: 'clinical', label: 'Diagnosis and symptoms' },
+      { id: 'tests', label: 'Lab tests advised' },
       { id: 'advice', label: 'Advice and instructions' },
       { id: 'follow_up', label: 'Follow-up date' },
     ],
@@ -192,6 +193,8 @@ export const PRINT_DOCUMENTS: PrintDocument[] = [
     sections: [
       { id: 'timings', label: 'Ordered, collected and reported times' },
       { id: 'result_notes', label: 'Notes under each test' },
+      { id: 'method', label: 'Method of each test' },
+      { id: 'qr', label: 'QR code to check the report is real' },
     ],
     sampleColumns: ['Test', 'Result', 'Unit', 'Reference range'],
   },

@@ -14,10 +14,11 @@ import EmptyState from '@shared/components/ui/EmptyState';
 import FilterBar from '@shared/components/ui/FilterBar';
 import { hospitalLabApi } from '@shared/api/hospitalApi';
 import type { HmsLabOrder, HmsListQuery, HmsPatient } from '@hospital/types';
-import { LabStatusChip, PriorityBadge } from '@hospital/lab/components/LabChips';
+import { LabBillChip, LabStatusChip, PriorityBadge } from '@hospital/lab/components/LabChips';
 import { Pagination } from '@shared/components/ui';
 import PatientPicker from '@hospital/shared/components/PatientPicker';
 import NewLabOrderModal from '@hospital/lab/components/NewLabOrderModal';
+import { useKeepLabOrder } from '@hospital/lab/useLabOrder';
 import {
   LAB_ORDER_STATUSES,
   LAB_PRIORITIES,
@@ -25,8 +26,9 @@ import {
   formatCount,
   formatDateTime,
   formatMoney,
-  labStatusLabel,
+  LAB_STATUS_META,
   priorityMeta,
+  testNames,
 } from '@hospital/lab/components/labFormat';
 
 const PAGE_SIZE = 20;
@@ -34,6 +36,7 @@ const SEARCH_DEBOUNCE_MS = 350;
 
 export default function LabOrderListPage() {
   const navigate = useNavigate();
+  const keep = useKeepLabOrder();
 
   const [orders, setOrders] = useState<HmsLabOrder[]>([]);
   const [total, setTotal] = useState(0);
@@ -147,12 +150,9 @@ export default function LabOrderListPage() {
       key: 'items',
       header: 'Tests',
       icon: 'fa-vials',
-      align: 'center',
-      widthClassName: 'w-[80px]',
+      phone: true,
       cell: (order) => (
-        <span className="inline-flex min-w-7 items-center justify-center rounded-md bg-neutral-100 px-2 py-0.5 text-[11px] font-bold text-neutral-700">
-          {order.items ? formatCount(order.items.length) : '--'}
-        </span>
+        <span className="line-clamp-2 min-w-[140px] text-neutral-800" title={testNames(order)}>{testNames(order)}</span>
       ),
     },
     {
@@ -167,7 +167,7 @@ export default function LabOrderListPage() {
       header: 'Status',
       icon: 'fa-circle-half-stroke',
       widthClassName: 'w-[150px]',
-      cell: (order) => <LabStatusChip status={order.status} />,
+      cell: (order) => <LabStatusChip order={order} />,
     },
     {
       key: 'total_amount',
@@ -178,6 +178,14 @@ export default function LabOrderListPage() {
       cell: (order) => (
         <span className="font-bold text-neutral-900">{formatMoney(order.total_amount)}</span>
       ),
+    },
+    {
+      key: 'bill',
+      header: 'Bill',
+      icon: 'fa-receipt',
+      widthClassName: 'w-[100px]',
+      phone: true,
+      cell: (order) => <LabBillChip order={order} />,
     },
   ];
 
@@ -207,15 +215,12 @@ export default function LabOrderListPage() {
         newLabel="New lab order"
         entry={
           <NewLabOrderModal
-            open
             onClose={entry.close}
             onCreated={(order) => {
               entry.close();
-              if (order?.id) {
-                navigate(`/hospital/lab/orders/${order.id}`);
-                return;
-              }
-              void load();
+              keep(order);
+              // The order page asks for the money straight away.
+              navigate(`/hospital/lab/orders/${order.id}`, { state: { collect: true } });
             }}
           />
         }
@@ -228,7 +233,8 @@ export default function LabOrderListPage() {
         onStatusChange={setStatus}
         statusOptions={[
           { value: 'all', label: 'All Statuses' },
-          ...LAB_ORDER_STATUSES.map((value) => ({ value, label: labStatusLabel(value) })),
+          { value: 'ready', label: 'Ready to Approve' },
+          ...LAB_ORDER_STATUSES.map((value) => ({ value, label: LAB_STATUS_META[value].label })),
         ]}
         selectFilters={[
           {

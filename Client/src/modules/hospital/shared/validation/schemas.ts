@@ -71,6 +71,7 @@ export const labTestSchema = z.object({
 export const labOrderSchema = z.object({
   'lab-order-patient': r.chosen('Pick the patient this order is for'),
   'lab-order-tests': r.chosen('Add at least one test to the order'),
+  'lab-order-discount': r.percent('Discount'),
 });
 
 export const inventoryItemSchema = z.object({

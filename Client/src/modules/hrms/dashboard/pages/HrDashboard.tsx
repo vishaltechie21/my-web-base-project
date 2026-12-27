@@ -18,6 +18,7 @@ export default function HrDashboard() {
   const [assignedEmployeeIds, setAssignedEmployeeIds] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [retryKey, setRetryKey] = useState(0)
   const loadedProfileIdRef = useRef<string | undefined>(undefined)
 
   // Drag and drop states for metrics cards
@@ -110,7 +111,7 @@ export default function HrDashboard() {
     }
 
     // If we've already loaded for this profile ID, skip
-    if (loadedProfileIdRef.current === profile.id && stats !== null) {
+    if (loadedProfileIdRef.current === profile.id && stats !== null && retryKey === 0) {
       return
     }
 
@@ -118,9 +119,10 @@ export default function HrDashboard() {
 
     const loadData = async () => {
       // Mark as loading only if this is the initial load
-      if (loadedProfileIdRef.current === undefined) {
+      if (loadedProfileIdRef.current === undefined || retryKey > 0) {
         setLoading(true)
       }
+      setError(null)
 
       try {
         // Load assigned employee IDs for HR (server-validated)
@@ -162,21 +164,23 @@ export default function HrDashboard() {
     return () => {
       isMounted = false
     }
-  }, [profile?.id, profileLoading, profile, stats])
+  }, [profile?.id, profileLoading, profile, stats, retryKey])
 
   // Show loader only during initial load
   if ((loading || profileLoading) && !stats) {
     return <Loader />
   }
 
-  if (!stats) {
-    return (
-      <div className="mx-auto w-full max-w-7xl">
-        <div className="bg-error/10 border border-error rounded-lg p-6 text-center">
-          <p className="text-error font-semibold">{error || 'Unable to load dashboard data'}</p>
-        </div>
-      </div>
-    )
+  const safeStats: HrDashboardStats = stats ?? {
+    totalAssignedEmployees: 0,
+    presentToday: 0,
+    onLeave: 0,
+    pendingLeaveRequests: 0,
+    upcomingAppraisals: 0,
+    activeOnboarding: 0,
+    activeOffboarding: 0,
+    birthdaysThisMonth: 0,
+    contractsExpiring: 0,
   }
 
   return (
@@ -186,6 +190,26 @@ export default function HrDashboard() {
         subtitle="Monitor only the employees assigned to you"
         icon="fa-solid fa-user-tie"
       />
+
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+          <div className="flex items-center gap-2 min-w-0">
+            <i className="fa-solid fa-triangle-exclamation text-amber-600 shrink-0" aria-hidden />
+            <span className="truncate">
+              Could not reach the backend server ({error}). Showing dashboard layout with placeholder values.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRetryKey((k) => k + 1)}
+            disabled={loading}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+          >
+            <i className={`fa-solid fa-rotate-right text-[10px] ${loading ? 'animate-spin' : ''}`} aria-hidden />
+            Retry
+          </button>
+        </div>
+      )}
 
       {profile && <NoticeBoard profile={profile} />}
 
@@ -198,7 +222,7 @@ export default function HrDashboard() {
                   minimal
                   key={key}
                   title="Employees"
-                  value={stats.totalAssignedEmployees}
+                  value={safeStats.totalAssignedEmployees}
                   icon="fas fa-users"
                   variant="primary"
                   onClick={() => navigate('/hrms/employees')}
@@ -217,7 +241,7 @@ export default function HrDashboard() {
                   minimal
                   key={key}
                   title="Present Today"
-                  value={stats.presentToday}
+                  value={safeStats.presentToday}
                   icon="fas fa-check-circle"
                   variant="success"
                   onClick={() => navigate('/hrms/attendance?status=present')}
@@ -236,7 +260,7 @@ export default function HrDashboard() {
                   minimal
                   key={key}
                   title="On Leave"
-                  value={stats.onLeave}
+                  value={safeStats.onLeave}
                   icon="fas fa-calendar-minus"
                   variant="warning"
                   onClick={() => navigate('/hrms/leaves?mode=control&tab=todayLeaves')}
@@ -255,7 +279,7 @@ export default function HrDashboard() {
                   minimal
                   key={key}
                   title="Pending Leaves"
-                  value={stats.pendingLeaveRequests}
+                  value={safeStats.pendingLeaveRequests}
                   icon="fas fa-clock"
                   variant="warning"
                   onClick={() => navigate('/hrms/leaves?status=pending')}
@@ -274,7 +298,7 @@ export default function HrDashboard() {
                   minimal
                   key={key}
                   title="Appraisals"
-                  value={stats.upcomingAppraisals}
+                  value={safeStats.upcomingAppraisals}
                   icon="fas fa-star"
                   variant="primary"
                   onClick={() => navigate('/hrms/performance')}
@@ -293,7 +317,7 @@ export default function HrDashboard() {
                   minimal
                   key={key}
                   title="Active Onboarding"
-                  value={stats.activeOnboarding}
+                  value={safeStats.activeOnboarding}
                   icon="fas fa-user-plus"
                   variant="success"
                   onClick={() => navigate('/hrms/onboarding')}
@@ -312,7 +336,7 @@ export default function HrDashboard() {
                   minimal
                   key={key}
                   title="Active Offboarding"
-                  value={stats.activeOffboarding}
+                  value={safeStats.activeOffboarding}
                   icon="fas fa-user-minus"
                   variant="error"
                   onClick={() => navigate('/hrms/offboarding')}
@@ -331,7 +355,7 @@ export default function HrDashboard() {
                   minimal
                   key={key}
                   title="Birthdays"
-                  value={stats.birthdaysThisMonth}
+                  value={safeStats.birthdaysThisMonth}
                   icon="fas fa-birthday-cake"
                   variant="warning"
                   onClick={() => navigate('/hrms/employees?highlight=birthdays')}

@@ -18,6 +18,8 @@ import type {
   HmsPrescriptionStatus,
 } from '@hospital/types';
 import PatientPicker from '@hospital/shared/components/PatientPicker';
+import LabTestPicker from '@hospital/lab/components/LabTestPicker';
+import { usePermissions } from '@core/auth/permissions-context';
 import MedicationRowsEditor from './MedicationRowsEditor';
 import {
   FOLLOW_UP_PRESETS,
@@ -76,6 +78,7 @@ interface PrescriptionWritePayload {
   follow_up_days: number | null;
   status: HmsPrescriptionStatus;
   items: PrescriptionItemInput[];
+  lab_test_ids?: string[];
 }
 
 const INPUT_CLASS =
@@ -161,6 +164,9 @@ export default function PrescriptionFormModal({
 }: PrescriptionFormModalProps) {
   const [header, setHeader] = useState<HeaderFormState>(emptyHeader);
   const [rows, setRows] = useState<MedicationRow[]>([emptyMedicationRow()]);
+  /** Tests still to be ordered. Ordered ones are on their lab order. */
+  const [labTestIds, setLabTestIds] = useState<string[]>([]);
+  const canSeeLab = usePermissions().hasPermission('access_hospital_lab');
   const [patientLabel, setPatientLabel] = useState<string | null>(null);
   const [selectedPatient, setSelectedPatient] = useState<HmsPatient | null>(null);
   const [inventoryItems, setInventoryItems] = useState<HmsPrescribableMedicine[]>([]);
@@ -208,6 +214,7 @@ export default function PrescriptionFormModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    setLabTestIds(prescription?.lab_test_ids ?? []);
 
     if (prescription) {
       setHeader(headerFromPrescription(prescription));
@@ -288,6 +295,7 @@ export default function PrescriptionFormModal({
       follow_up_days: followUpDays,
       status: effectiveStatus,
       items: itemsResult.items,
+      ...(canSeeLab && { lab_test_ids: labTestIds }),
     };
 
     setSaving(true);
@@ -303,6 +311,7 @@ export default function PrescriptionFormModal({
             ? 'Draft saved'
             : 'Prescription created',
       );
+      if (saved.lab_order_error) toast.warning(`Lab tests are not ordered yet: ${saved.lab_order_error}`);
       void queryClient.invalidateQueries({ queryKey: [...CLINICAL_TERMS_KEY, 'used'] });
       onSaved(saved);
     } catch (err) {
@@ -584,6 +593,19 @@ export default function PrescriptionFormModal({
           />
         </section>
 
+        {canSeeLab && (
+          <section className="border-t border-neutral-200/80 pt-3">
+            <RxField label="Lab tests" htmlFor="prescription-tests">
+              <LabTestPicker id="prescription-tests" value={labTestIds} onChange={setLabTestIds} disabled={saving} />
+              <p className="text-[11px] text-neutral-500">
+                {prescription?.lab_orders?.length
+                  ? `Already ordered: ${prescription.lab_orders.flatMap((order) => order.tests).join(', ')}`
+                  : 'The lab gets the order when you save. A draft only keeps them.'}
+              </p>
+            </RxField>
+          </section>
+        )}
+
         {/* ── 5. Advice & General Instructions (2-col Desktop / Stacked Mobile) ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 border-t border-neutral-200/80 pt-3">
           <RxField label="Advice" htmlFor="prescription-advice">
@@ -593,7 +615,7 @@ export default function PrescriptionFormModal({
               value={header.advice}
               disabled={saving}
               onChange={(e) => patch({ advice: e.target.value })}
-              placeholder="Diet, rest, hydration, tests to run..."
+              placeholder="Diet, rest, hydration..."
               className={TEXTAREA_CLASS}
             />
           </RxField>

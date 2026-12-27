@@ -1,357 +1,136 @@
-/**
- * "New lab order" composer: pick a patient, tick tests off the catalogue and
- * send the header plus its line items in one POST.
- */
-import { useEffect, useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
+/** New lab order: patient, tests and priority. Its bill is made with it. */
+import { useState } from 'react';
 import { toast } from 'react-toastify';
 import { Modal } from '@shared/components/ui/Modal';
 import { FormActions } from '@shared/components/ui/FormActions';
 import FormField from '@shared/components/ui/FormField';
-import { hospitalLabApi } from '@shared/api/hospitalApi';
-import type { HmsLabOrder, HmsLabPriority, HmsLabTest, HmsPatient } from '@hospital/types';
-import PatientPicker from '@hospital/shared/components/PatientPicker';
-import { LAB_PRIORITIES, errorMessage, formatMoney, priorityMeta } from './labFormat';
-import { useDefaultOwnDoctor } from '@hospital/shared/hooks/useDefaultOwnDoctor';
-import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
 import { Form } from '@shared/components/ui/FormLayout';
+import { Input } from '@shared/components/ui/Input';
+import { hospitalLabApi } from '@shared/api/hospitalApi';
 import { useFormValidation } from '@shared/validation/useFormValidation';
+import type { HmsLabOrder, HmsLabPriority, HmsPatient } from '@hospital/types';
+import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import PatientPicker from '@hospital/shared/components/PatientPicker';
+import { useDefaultOwnDoctor } from '@hospital/shared/hooks/useDefaultOwnDoctor';
 import { labOrderSchema } from '@hospital/shared/validation/schemas';
+import { useLabTests } from '../useLabTests';
+import { LAB_PRIORITIES, errorMessage, formatMoney, priorityMeta, toNumber } from './labFormat';
+import LabTestPicker from './LabTestPicker';
 
 export interface NewLabOrderModalProps {
-  open: boolean;
   onClose: () => void;
   onCreated: (order: HmsLabOrder) => void;
-  /** Pre-selected patient, when the order is raised from a patient screen. */
-  initialPatient?: HmsPatient | null;
 }
 
-/** Line item shape the create endpoint accepts. The API client types
- *  `createOrder` against the read model, so the payload is narrowed on send. */
-interface NewLabOrderLine {
-  lab_test_id: string;
-  line_no: number;
-  test_name: string;
-  price: number;
-}
-
-export default function NewLabOrderModal({
-  open,
-  onClose,
-  onCreated,
-  initialPatient = null,
-}: NewLabOrderModalProps) {
-  const [patient, setPatient] = useState<HmsPatient | null>(initialPatient);
+export default function NewLabOrderModal({ onClose, onCreated }: NewLabOrderModalProps) {
+  const { byId } = useLabTests();
+  const [clientRef] = useState(() => crypto.randomUUID());
+  const [patient, setPatient] = useState<HmsPatient | null>(null);
   const [doctorId, setDoctorId] = useState('');
   const [priority, setPriority] = useState<HmsLabPriority>('routine');
+  const [testIds, setTestIds] = useState<string[]>([]);
+  const [discount, setDiscount] = useState('');
   const [notes, setNotes] = useState('');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
 
-  const [tests, setTests] = useState<HmsLabTest[]>([]);
-  const [catalogLoading, setCatalogLoading] = useState(false);
-  const [testQuery, setTestQuery] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  useDefaultOwnDoctor(true, (ownDoctorId) => setDoctorId((current) => current || ownDoctorId));
 
-  useEffect(() => {
-    if (!open) return;
-    setPatient(initialPatient);
-    setDoctorId('');
-    setPriority('routine');
-    setNotes('');
-    setSelectedIds([]);
-    setTestQuery('');
-    setError(null);
-
-    let cancelled = false;
-    setCatalogLoading(true);
-    hospitalLabApi
-      .listTests({ limit: 300, sortBy: 'name', sortOrder: 'asc' })
-      .then((testResult) => {
-        if (cancelled) return;
-        setTests((testResult?.data ?? []).filter((test) => test.is_active !== false));
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) toast.error(errorMessage(err));
-      })
-      .finally(() => {
-        if (!cancelled) setCatalogLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open, initialPatient]);
-
-  useDefaultOwnDoctor(open, (ownDoctorId) => setDoctorId((current) => current || ownDoctorId));
-
-  const selectedTests = useMemo(
-    () =>
-      selectedIds
-        .map((id) => tests.find((test) => test.id === id))
-        .filter((test): test is HmsLabTest => Boolean(test)),
-    [selectedIds, tests],
-  );
-
-  const runningTotal = useMemo(
-    () => selectedTests.reduce((sum, test) => sum + (Number(test.price) || 0), 0),
-    [selectedTests],
-  );
-
-  const visibleTests = useMemo(() => {
-    const query = testQuery.trim().toLowerCase();
-    if (!query) return tests;
-    return tests.filter((test) =>
-      [test.name, test.code, test.category, test.sample_type]
-        .filter(Boolean)
-        .some((field) => String(field).toLowerCase().includes(query)),
-    );
-  }, [tests, testQuery]);
-
-  const toggleTest = (id: string) => {
-    setSelectedIds((current) =>
-      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
-    );
-  };
+  const sum = testIds.reduce((total, id) => total + toNumber(byId.get(id)?.price), 0);
+  const total = Math.round(sum - (sum * toNumber(discount)) / 100);
 
   const validation = useFormValidation(labOrderSchema, {
     'lab-order-patient': patient?.id ?? '',
-    'lab-order-tests': selectedTests.length ? 'yes' : '',
-  }, open);
+    'lab-order-tests': testIds.length ? 'yes' : '',
+    'lab-order-discount': discount,
+  });
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!validation.validate() || !patient) return;
-
-    const items: NewLabOrderLine[] = selectedTests.map((test, index) => ({
-      lab_test_id: test.id,
-      line_no: index + 1,
-      test_name: test.name,
-      price: Number(test.price) || 0,
-    }));
-
-    const payload = {
-      patient_id: patient.id,
-      doctor_id: doctorId || null,
-      priority,
-      notes: notes.trim() || null,
-      total_amount: runningTotal,
-      items,
-    } as Partial<HmsLabOrder>;
-
-    setSubmitting(true);
-    setError(null);
+  const save = async () => {
+    if (saving || !validation.validate() || !patient) return;
+    setSaving(true);
     try {
-      const created = await hospitalLabApi.createOrder(payload);
-      toast.success(`Lab order ${created?.order_no ?? ''} created`.trim());
-      onCreated(created);
-      onClose();
+      const order = await hospitalLabApi.createOrder({
+        client_ref: clientRef,
+        patient_id: patient.id,
+        doctor_id: doctorId || null,
+        priority,
+        notes,
+        discount_percent: toNumber(discount),
+        test_ids: testIds,
+      });
+      toast.success(`Order ${order.order_no} made${order.bill ? ` with bill ${order.bill.invoice_no}` : ''}`);
+      onCreated(order);
     } catch (err) {
-      const message = errorMessage(err);
-      setError(message);
-      toast.error(message);
-    } finally {
-      setSubmitting(false);
+      toast.error(errorMessage(err));
+      setSaving(false);
     }
   };
 
-  if (!open) return null;
-
   return (
     <Modal
-      isOpen={open}
+      isOpen
       onClose={onClose}
-      title={'New lab order'}
-      subtitle={'Patient, tests and priority -- billed at catalogue prices'}
+      title="New lab order"
       icon="fa-solid fa-vials"
       size="xl"
-      disableDismiss={submitting}
+      disableDismiss={saving}
+      closeOnBackdrop={false}
       footer={
         <FormActions
           formId="lab-order-form"
-          submitLabel={'Create order'}
+          submitLabel="Order and bill"
           onCancel={onClose}
-          saving={submitting}
-          disabled={!patient || selectedTests.length === 0}
+          saving={saving}
           summary={
             <>
-              Running total <strong className="text-sm">{formatMoney(runningTotal)}</strong>
+              To pay <strong className="text-sm tabular-nums text-neutral-900">{formatMoney(total)}</strong>
+              {testIds.length > 0 && ` for ${testIds.length} ${testIds.length === 1 ? 'item' : 'items'}`}
             </>
           }
         />
       }
     >
-      <Form unstyled errors={validation.errors} id="lab-order-form" onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
-                <i className="fa-solid fa-circle-exclamation mt-0.5 text-[11px]" aria-hidden />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField label="Patient" required htmlFor="lab-order-patient">
-                <PatientPicker
-                  inputId="lab-order-patient"
-                  value={patient}
-                  onChange={setPatient}
-                  disabled={submitting}
-                />
-              </FormField>
-
-              <FormField label="Ordering Doctor" htmlFor="lab-order-doctor">
-                <DoctorSelect
-                  id="lab-order-doctor"
-                  value={doctorId}
-                  onChange={setDoctorId}
-                  disabled={submitting}
-                  emptyLabel="Not specified"
-                />
-              </FormField>
+      <Form unstyled errors={validation.errors} id="lab-order-form" onSubmit={() => void save()} className="space-y-3">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+          <FormField label="Patient" required htmlFor="lab-order-patient">
+            <PatientPicker inputId="lab-order-patient" value={patient} onChange={setPatient} disabled={saving} />
+          </FormField>
+          <FormField label="Doctor" htmlFor="lab-order-doctor">
+            <DoctorSelect id="lab-order-doctor" value={doctorId} onChange={setDoctorId} disabled={saving} emptyLabel="Not specified" />
+          </FormField>
+          <FormField label="Priority" className="sm:col-span-2">
+            <div className="flex flex-wrap gap-2">
+              {[...LAB_PRIORITIES].reverse().map((value) => {
+                const meta = priorityMeta(value);
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={priority === value}
+                    onClick={() => setPriority(value)}
+                    disabled={saving}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold ${
+                      priority === value
+                        ? `${meta.chipClass} ring-2 ring-primary/20`
+                        : 'border-neutral-300 bg-white text-neutral-600 hover:bg-neutral-50'
+                    }`}
+                  >
+                    <i className={`fa-solid ${meta.icon} text-[10px]`} aria-hidden />
+                    {meta.label}
+                  </button>
+                );
+              })}
             </div>
-
-            <FormField label="Priority" required>
-              <div className="flex flex-wrap gap-2">
-                {LAB_PRIORITIES.map((value) => {
-                  const meta = priorityMeta(value);
-                  const active = priority === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setPriority(value)}
-                      disabled={submitting}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-all ${
-                        active
-                          ? `${meta.chipClass} ring-2 ring-primary/20`
-                          : 'border-neutral-300 bg-white text-neutral-600 hover:bg-neutral-50'
-                      }`}
-                    >
-                      <i className={`fa-solid ${meta.icon} text-[10px]`} aria-hidden />
-                      {meta.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </FormField>
-
-            <div>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-neutral-700">
-                  Tests <span className="text-error">*</span>
-                </span>
-                <div className="relative w-full sm:w-64">
-                  <i
-                    className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-neutral-400"
-                    aria-hidden
-                  />
-                  <input
-                    type="search"
-                    value={testQuery}
-                    onChange={(e) => setTestQuery(e.target.value)}
-                    placeholder="Filter catalogue..."
-                    className="w-full rounded-lg border border-neutral-300 bg-neutral-50 py-1.5 pl-8 pr-3 text-xs text-neutral-800 transition-all focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  />
-                </div>
-              </div>
-
-              <div className="max-h-64 overflow-y-auto rounded-lg border border-neutral-200">
-                {catalogLoading ? (
-                  <p className="flex items-center justify-center gap-2 px-3 py-8 text-xs text-neutral-500">
-                    <i className="fa-solid fa-circle-notch fa-spin text-primary" aria-hidden />
-                    Loading the test catalogue...
-                  </p>
-                ) : visibleTests.length === 0 ? (
-                  <p className="px-3 py-8 text-center text-xs text-neutral-500">
-                    {tests.length === 0
-                      ? 'No active tests in the catalogue yet.'
-                      : 'No tests matched that filter.'}
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-neutral-100">
-                    {visibleTests.map((test) => {
-                      const checked = selectedIds.includes(test.id);
-                      return (
-                        <li key={test.id}>
-                          <label
-                            className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors ${
-                              checked ? 'bg-primary-50/60' : 'hover:bg-neutral-50'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleTest(test.id)}
-                              disabled={submitting}
-                              className="h-4 w-4 shrink-0 cursor-pointer rounded border-neutral-300 text-primary focus:ring-primary/30"
-                            />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-xs font-semibold text-neutral-900">
-                                {test.name}
-                              </span>
-                              <span className="block truncate text-[11px] text-neutral-500">
-                                {[test.code, test.category, test.sample_type]
-                                  .filter(Boolean)
-                                  .join(' · ') || 'No catalogue details'}
-                              </span>
-                            </span>
-                            <span className="shrink-0 text-xs font-bold text-neutral-800">
-                              {formatMoney(test.price)}
-                            </span>
-                          </label>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            </div>
-
-            {selectedTests.length > 0 && (
-              <div className="rounded-lg border border-primary-200 bg-primary-50/50 p-3">
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-neutral-600">
-                  {selectedTests.length} test{selectedTests.length === 1 ? '' : 's'} on this order
-                </p>
-                <ul className="space-y-1">
-                  {selectedTests.map((test, index) => (
-                    <li
-                      key={test.id}
-                      className="flex items-center justify-between gap-2 text-xs text-neutral-700"
-                    >
-                      <span className="min-w-0 truncate">
-                        <span className="mr-1.5 font-mono text-[10px] text-neutral-400">
-                          {index + 1}.
-                        </span>
-                        {test.name}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-2">
-                        <span className="font-semibold">{formatMoney(test.price)}</span>
-                        <button
-                          type="button"
-                          onClick={() => toggleTest(test.id)}
-                          aria-label={`Remove ${test.name}`}
-                          className="rounded p-0.5 text-neutral-400 transition-colors hover:text-rose-600"
-                        >
-                          <i className="fa-solid fa-xmark text-[11px]" aria-hidden />
-                        </button>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <FormField label="Notes" htmlFor="lab-order-notes">
-              <textarea
-                id="lab-order-notes"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={2}
-                disabled={submitting}
-                placeholder="Sample handling, clinical history, fasting status..."
-                className="w-full resize-y rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 placeholder-neutral-400 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-            </FormField>
+          </FormField>
+          <FormField label="Tests" required htmlFor="lab-order-tests" className="sm:col-span-2">
+            <LabTestPicker id="lab-order-tests" value={testIds} onChange={setTestIds} disabled={saving} browse />
+          </FormField>
+          <FormField label="Discount" htmlFor="lab-order-discount">
+            <Input id="lab-order-discount" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" trailing="%" disabled={saving} />
+          </FormField>
+          <FormField label="Notes" htmlFor="lab-order-notes">
+            <Input id="lab-order-notes" value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Fasting, on blood thinners" disabled={saving} />
+          </FormField>
+        </div>
       </Form>
     </Modal>
   );

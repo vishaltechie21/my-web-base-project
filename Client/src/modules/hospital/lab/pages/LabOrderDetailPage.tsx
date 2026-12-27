@@ -1,553 +1,303 @@
 /**
- * One lab order: header details, per-test result entry (saved a row at a time)
- * and a printable report that hides the app chrome.
+ * One lab order from start to end: sample, results, approval and the report.
+ * An approved report is locked; the pathologist can reopen it with a reason.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
-import PageHeader from '@shared/components/ui/PageHeader';
-import EmptyState from '@shared/components/ui/EmptyState';
+import { usePermissions } from '@core/auth/permissions-context';
 import Loader from '@shared/components/Loader';
 import { hospitalLabApi } from '@shared/api/hospitalApi';
-import type { HmsLabOrder, HmsLabOrderItem } from '@hospital/types';
-import { LabStatusChip, PriorityBadge } from '@hospital/lab/components/LabChips';
+import { Alert } from '@shared/components/ui/Alert';
+import { Button } from '@shared/components/ui/Button';
+import EmptyState from '@shared/components/ui/EmptyState';
+import { Input, Select } from '@shared/components/ui/Input';
+import PageHeader from '@shared/components/ui/PageHeader';
+import { usePrintFormat } from '@shared/print';
+import PaymentModal from '@hospital/billing/components/PaymentModal';
+import ApproveDialog from '@hospital/lab/components/ApproveDialog';
+import { LabBillChip, LabStatusChip, PriorityBadge } from '@hospital/lab/components/LabChips';
+import LabReport from '@hospital/lab/components/LabReport';
+import ReasonDialog from '@hospital/lab/components/ReasonDialog';
+import ResultEntry from '@hospital/lab/components/ResultEntry';
 import {
-  LAB_NEXT_STEP,
   errorMessage,
-  formatCount,
   formatDateTime,
   formatMoney,
-  priorityMeta,
+  isBeingRevised,
+  isReadyToApprove,
 } from '@hospital/lab/components/labFormat';
-import { Button } from '@shared/components/ui/Button';
-import { PrintSheet, sectionClass, usePrintFormat } from '@shared/print';
+import { useKeepLabOrder, useLabOrder } from '@hospital/lab/useLabOrder';
+import type { HmsLabOrder } from '@hospital/types';
 
-interface ResultDraft {
-  result_value: string;
-  result_unit: string;
-  is_abnormal: boolean;
-  result_notes: string;
-}
-
-function baselineOf(item: HmsLabOrderItem): ResultDraft {
-  return {
-    result_value: item.result_value ?? '',
-    result_unit: item.result_unit ?? '',
-    is_abnormal: item.is_abnormal ?? false,
-    result_notes: item.result_notes ?? '',
-  };
-}
-
-function sameDraft(a: ResultDraft, b: ResultDraft): boolean {
-  return (
-    a.result_value === b.result_value &&
-    a.result_unit === b.result_unit &&
-    a.is_abnormal === b.is_abnormal &&
-    a.result_notes === b.result_notes
-  );
-}
+type OpenDialog = 'approve' | 'cancel' | 'reopen' | 'pay' | null;
 
 export default function LabOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { data: order, error, isLoading, refetch } = useLabOrder(id);
+
+  if (isLoading) return <Loader embedded label="Loading lab order..." />;
+  if (!order) {
+    return (
+      <EmptyState
+        icon="fa-circle-question"
+        title="Lab order not found"
+        description={error ? errorMessage(error) : 'The link may be out of date.'}
+        actionLabel="Back to lab orders"
+        onAction={() => navigate('/hospital/lab/orders')}
+      />
+    );
+  }
+  return <OrderView key={order.id} order={order} onRefresh={refetch} />;
+}
+
+function OrderView({ order, onRefresh }: { order: HmsLabOrder; onRefresh: () => Promise<unknown> }) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const format = usePrintFormat('hospital_lab_report');
+  const keep = useKeepLabOrder();
+  const { hasPermission } = usePermissions();
+  const canManage = hasPermission('manage_hospital_lab');
+  const canEnter = hasPermission('enter_hospital_lab_results');
+  const canApprove = hasPermission('approve_hospital_lab_reports');
+  const isOpen = order.status !== 'completed' && order.status !== 'cancelled';
+  const due = Number(order.bill?.amount_due ?? 0);
+  const canCollect = due > 0 && hasPermission('collect_hospital_payment');
 
-  const [order, setOrder] = useState<HmsLabOrder | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
-  const [drafts, setDrafts] = useState<Record<string, ResultDraft>>({});
-  const [savingId, setSavingId] = useState<string | null>(null);
-  const [statusBusy, setStatusBusy] = useState(false);
-
-  const load = useCallback(
-    async (silent = false) => {
-      if (!id) {
-        setNotFound(true);
-        setLoading(false);
-        return;
-      }
-      if (!silent) setLoading(true);
-      try {
-        const result = await hospitalLabApi.getOrder(id);
-        if (!result) {
-          setNotFound(true);
-          return;
-        }
-        setOrder(result);
-        setNotFound(false);
-      } catch (err) {
-        toast.error(errorMessage(err));
-        setNotFound(true);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [id],
+  const [dialog, setDialog] = useState<OpenDialog>(
+    canCollect && (location.state as { collect?: boolean } | null)?.collect ? 'pay' : null,
   );
+  const [collecting, setCollecting] = useState(false);
+  const versions = order.versions ?? [];
+  /** The newest approved version, unless an older one was picked. */
+  const [versionNo, setVersionNo] = useState<number | null>(null);
+  const version = versions.find((entry) => entry.version_no === versionNo) ?? versions[0];
+  const [showReport, setShowReport] = useState(false);
+  const reportShown = version && (!isOpen || showReport);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const items = useMemo(() => order?.items ?? [], [order]);
-
-  const draftFor = useCallback(
-    (item: HmsLabOrderItem): ResultDraft => drafts[item.id] ?? baselineOf(item),
-    [drafts],
-  );
-
-  const isDirty = useCallback(
-    (item: HmsLabOrderItem) => !sameDraft(draftFor(item), baselineOf(item)),
-    [draftFor],
-  );
-
-  const patchDraft = (item: HmsLabOrderItem, patch: Partial<ResultDraft>) => {
-    setDrafts((current) => ({
-      ...current,
-      [item.id]: { ...(current[item.id] ?? baselineOf(item)), ...patch },
-    }));
+  const closeDialog = () => {
+    setDialog(null);
+    // So that Back and Forward do not ask for the money again.
+    if (location.state) navigate(location.pathname, { replace: true });
   };
 
-  const progress = useMemo(() => {
-    const resulted = items.filter((item) => Boolean(item.result_value)).length;
-    const abnormal = items.filter((item) => item.is_abnormal).length;
-    const pendingEdits = items.filter((item) => isDirty(item)).length;
-    return { resulted, abnormal, pendingEdits, total: items.length };
-  }, [items, isDirty]);
-
-  const saveResult = async (item: HmsLabOrderItem) => {
-    const draft = draftFor(item);
-    if (!draft.result_value.trim()) {
-      toast.error('Enter a result value before saving this row.');
-      return;
-    }
-
-    setSavingId(item.id);
+  const collectSample = async (at?: string) => {
+    setCollecting(true);
     try {
-      const updated = await hospitalLabApi.enterResult(item.id, {
-        result_value: draft.result_value.trim(),
-        result_unit: draft.result_unit.trim() || null,
-        is_abnormal: draft.is_abnormal,
-        result_notes: draft.result_notes.trim() || null,
-      });
-      if (updated?.items) {
-        setOrder(updated);
-      } else {
-        await load(true);
-      }
-      toast.success(`${item.test_name} result saved`);
+      keep(await hospitalLabApi.collectSample(order.id, at));
+      toast.success(at ? 'Sample time changed' : 'Sample collected');
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
-      setSavingId(null);
+      setCollecting(false);
     }
   };
-
-  const advanceStatus = async () => {
-    if (!order) return;
-    const step = LAB_NEXT_STEP[order.status];
-    if (!step) return;
-    setStatusBusy(true);
-    try {
-      const updated = await hospitalLabApi.setOrderStatus(order.id, step.status);
-      setOrder((current) =>
-        current ? { ...current, ...(updated ?? {}), status: updated?.status ?? step.status } : current,
-      );
-      toast.success(`Order moved to ${step.label.toLowerCase()}`);
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setStatusBusy(false);
-    }
-  };
-
-  const columns: DataTableColumn<HmsLabOrderItem>[] = [
-    {
-      key: 'test_name',
-      header: 'Test',
-      icon: 'fa-vial',
-      widthClassName: 'w-[22%]',
-      cell: (item) => (
-        <div className="min-w-[140px]">
-          <p className="font-semibold text-neutral-900">{item.test_name}</p>
-          <p className="text-[11px] text-neutral-500">
-            {item.resulted_at ? `Resulted ${formatDateTime(item.resulted_at)}` : 'Awaiting result'}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'reference_range',
-      header: 'Reference',
-      icon: 'fa-ruler-horizontal',
-      widthClassName: 'w-[12%]',
-      cell: (item) => (
-        <span className="whitespace-nowrap text-[11px] text-neutral-600">
-          {item.reference_range || '--'}
-        </span>
-      ),
-    },
-    {
-      key: 'result_value',
-      header: 'Result',
-      icon: 'fa-pen-to-square',
-      widthClassName: 'w-[16%]',
-      cell: (item) => (
-        <input
-          type="text"
-          value={draftFor(item).result_value}
-          onChange={(e) => patchDraft(item, { result_value: e.target.value })}
-          placeholder="Value"
-          aria-label={`Result for ${item.test_name}`}
-          className={`w-full min-w-[90px] rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-primary/20 ${
-            draftFor(item).is_abnormal
-              ? 'border-rose-300 bg-rose-50 text-rose-700'
-              : 'border-neutral-300 bg-white text-neutral-800 focus:border-primary'
-          }`}
-        />
-      ),
-    },
-    {
-      key: 'result_unit',
-      header: 'Unit',
-      icon: 'fa-flask',
-      widthClassName: 'w-[10%]',
-      cell: (item) => (
-        <input
-          type="text"
-          value={draftFor(item).result_unit}
-          onChange={(e) => patchDraft(item, { result_unit: e.target.value })}
-          placeholder="--"
-          aria-label={`Unit for ${item.test_name}`}
-          className="w-full min-w-[64px] rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-800 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-        />
-      ),
-    },
-    {
-      key: 'is_abnormal',
-      header: 'Flag',
-      icon: 'fa-triangle-exclamation',
-      align: 'center',
-      widthClassName: 'w-[10%]',
-      cell: (item) => {
-        const abnormal = draftFor(item).is_abnormal;
-        return (
-          <button
-            type="button"
-            onClick={() => patchDraft(item, { is_abnormal: !abnormal })}
-            aria-pressed={abnormal}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
-              abnormal
-                ? 'border-rose-300 bg-rose-50 text-rose-700'
-                : 'border-neutral-300 bg-white text-neutral-500 hover:bg-neutral-50'
-            }`}
-          >
-            <i
-              className={`fa-solid ${abnormal ? 'fa-triangle-exclamation' : 'fa-check'} text-[10px]`}
-              aria-hidden
-            />
-            {abnormal ? 'Abnormal' : 'Normal'}
-          </button>
-        );
-      },
-    },
-    {
-      key: 'result_notes',
-      header: 'Notes',
-      icon: 'fa-note-sticky',
-      cell: (item) => (
-        <input
-          type="text"
-          value={draftFor(item).result_notes}
-          onChange={(e) => patchDraft(item, { result_notes: e.target.value })}
-          placeholder="Optional remark"
-          aria-label={`Notes for ${item.test_name}`}
-          className="w-full min-w-[120px] rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-800 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-        />
-      ),
-    },
-  ];
-
-  const renderRowActions = (item: HmsLabOrderItem) => {
-    const dirty = isDirty(item);
-    const saving = savingId === item.id;
-    return (
-      <button
-        type="button"
-        onClick={() => void saveResult(item)}
-        disabled={!dirty || saving}
-        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-bold transition-colors ${
-          dirty
-            ? 'bg-primary text-white shadow-2xs hover:bg-primary-dark'
-            : 'border border-neutral-300 bg-white text-neutral-400'
-        } disabled:cursor-not-allowed`}
-      >
-        <i
-          className={`fa-solid ${saving ? 'fa-circle-notch fa-spin' : 'fa-floppy-disk'} text-[10px]`}
-          aria-hidden
-        />
-        {saving ? 'Saving' : dirty ? 'Save' : 'Saved'}
-      </button>
-    );
-  };
-
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl pt-10">
-        <Loader embedded label="Loading lab order..." />
-      </div>
-    );
-  }
-
-  if (notFound || !order) {
-    return (
-      <div className="mx-auto w-full max-w-7xl pt-6">
-        <EmptyState
-          icon="fa-circle-question"
-          title="Lab order not found"
-          description="This order may have been removed, or the link is out of date."
-          actionLabel="Back to lab orders"
-          onAction={() => navigate('/hospital/lab/orders')}
-        />
-      </div>
-    );
-  }
-
-  const nextStep = LAB_NEXT_STEP[order.status];
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4 pb-6 pt-2">
-      <div className="print:hidden">
-        <PageHeader
-          title={`Lab Order ${order.order_no}`}
-          subtitle={`${order.patient_name || 'Patient'} · ordered ${formatDateTime(order.ordered_at)}`}
-          icon="fa-solid fa-file-waveform"
-          onBack={() => navigate('/hospital/lab/orders')}
+    <div className="mx-auto w-full max-w-7xl space-y-3 pb-6 pt-2">
+      <PageHeader
+        title={order.patient_name || 'Patient'}
+        subtitle={[order.patient_age, order.patient_gender, order.patient_uhid, order.order_no].filter(Boolean).join(' · ')}
+        icon="fa-solid fa-file-waveform"
+        onBack={() => navigate('/hospital/lab/orders')}
         actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                iconOnly
-                icon="fa-solid fa-print"
-                aria-label="Print Report"
-                onClick={() => window.print()}
-              />
-              {nextStep && (
-                <button
-                  type="button"
-                  onClick={() => void advanceStatus()}
-                  disabled={statusBusy}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-dark disabled:opacity-60"
-                >
-                  <i
-                    className={`fa-solid ${statusBusy ? 'fa-circle-notch fa-spin' : nextStep.icon} text-[11px]`}
-                    aria-hidden
-                  />
-                  {nextStep.label}
-                </button>
-              )}
-            </div>
-          }
-        />
-
-        <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
-          <div className="rounded-xl border border-neutral-200/80 bg-white p-4 shadow-2xs lg:col-span-2">
-            <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
-                  Patient
-                </p>
-                <p className="truncate text-sm font-bold text-neutral-900">
-                  {order.patient_name || '--'}
-                </p>
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
-                  Ordered By
-                </p>
-                <p className="truncate text-sm font-semibold text-neutral-800">
-                  {order.doctor_name || '--'}
-                </p>
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
-                  Ordered At
-                </p>
-                <p className="truncate text-sm font-semibold text-neutral-800">
-                  {formatDateTime(order.ordered_at)}
-                </p>
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
-                  Sample Collected
-                </p>
-                <p className="truncate text-sm font-semibold text-neutral-800">
-                  {formatDateTime(order.sample_collected_at)}
-                </p>
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
-                  Completed
-                </p>
-                <p className="truncate text-sm font-semibold text-neutral-800">
-                  {formatDateTime(order.completed_at)}
-                </p>
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
-                  Amount
-                </p>
-                <p className="truncate text-sm font-bold text-neutral-900">
-                  {formatMoney(order.total_amount)}
-                </p>
-              </div>
-            </div>
-            {order.notes && (
-              <p className="mt-3 rounded-lg bg-neutral-50 px-3 py-2 text-xs text-neutral-600">
-                <i className="fa-solid fa-note-sticky mr-1.5 text-[10px]" aria-hidden />
-                {order.notes}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-3 rounded-xl border border-neutral-200/80 bg-white p-4 shadow-2xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <LabStatusChip status={order.status} size="md" />
-              <PriorityBadge priority={order.priority} size="lg" />
-            </div>
-            <div>
-              <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-neutral-600">
-                <span>Results entered</span>
-                <span>
-                  {formatCount(progress.resulted)} / {formatCount(progress.total)}
-                </span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-100">
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{
-                    width: `${progress.total === 0 ? 0 : (progress.resulted / progress.total) * 100}%`,
-                  }}
-                />
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-rose-700">
-                <i className="fa-solid fa-triangle-exclamation text-[10px]" aria-hidden />
-                {formatCount(progress.abnormal)} abnormal
-              </span>
-              {progress.pendingEdits > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-amber-800">
-                  <i className="fa-solid fa-pen text-[10px]" aria-hidden />
-                  {formatCount(progress.pendingEdits)} unsaved
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <DataTable<HmsLabOrderItem>
-          title="Result Entry"
-          subtitle="Each row saves on its own, so partial results are safe to record"
-          data={items}
-          columns={columns}
-          rowActions={renderRowActions}
-          rowActionsHeader="Save"
-          rowActionsClassName="text-right"
-          rowClassName={(item) => (draftFor(item).is_abnormal ? 'bg-rose-50/50' : '')}
-          showSearch={false}
-          showItemsPerPageSelector={false}
-          defaultItemsPerPage={100}
-          stickyHeader
-          emptyState={
-            <EmptyState
-              icon="fa-vial"
-              title="This order has no tests"
-              description="Line items are added when the order is raised."
-            />
-          }
-        />
-      </div>
-
-      {/* Printable report -- hidden on screen, the only thing visible on paper. */}
-      <PrintSheet
-        format={format}
-        screen="hidden"
-        reference={
           <>
-            <p className="font-mono font-bold text-neutral-800">{order.order_no}</p>
-            <p className="uppercase">{priorityMeta(order.priority).label} priority</p>
+            {isOpen && canManage && !order.report_version && (
+              <Button variant="secondary" size="sm" icon="fa-solid fa-ban" onClick={() => setDialog('cancel')}>Cancel order</Button>
+            )}
+            {order.status === 'completed' && canApprove && (
+              <Button variant="secondary" size="sm" icon="fa-solid fa-lock-open" onClick={() => setDialog('reopen')}>Correct report</Button>
+            )}
+            {canCollect && order.status !== 'cancelled' && (
+              <Button variant="secondary" size="sm" icon="fa-solid fa-indian-rupee-sign" onClick={() => setDialog('pay')}>
+                Collect {formatMoney(due)}
+              </Button>
+            )}
+            {order.status === 'ordered' && canManage && (
+              <Button size="sm" icon="fa-solid fa-vial" loading={collecting} onClick={() => void collectSample()}>Collect sample</Button>
+            )}
+            {reportShown && (
+              <Button size="sm" icon="fa-solid fa-print" onClick={() => window.print()}>Print report</Button>
+            )}
           </>
         }
-        className="bg-white text-neutral-900"
-      >
-        <div className="grid grid-cols-2 gap-x-8 gap-y-1 border-b border-neutral-300 py-3 text-xs">
-          <p>
-            <span className="font-semibold">Patient: </span>
-            {order.patient_name || '--'}
-          </p>
-          <p>
-            <span className="font-semibold">Referred by: </span>
-            {order.doctor_name || '--'}
-          </p>
-          <p className={sectionClass(format, 'timings')}>
-            <span className="font-semibold">Ordered: </span>
-            {formatDateTime(order.ordered_at)}
-          </p>
-          <p className={sectionClass(format, 'timings')}>
-            <span className="font-semibold">Sample collected: </span>
-            {formatDateTime(order.sample_collected_at)}
-          </p>
-          <p className={sectionClass(format, 'timings')}>
-            <span className="font-semibold">Reported: </span>
-            {formatDateTime(order.completed_at) === '--'
-              ? formatDateTime(new Date().toISOString())
-              : formatDateTime(order.completed_at)}
-          </p>
-          <p>
-            <span className="font-semibold">Status: </span>
-            {order.status.replace(/_/g, ' ')}
-          </p>
-        </div>
+      />
 
-        <table className="mt-4 w-full border-collapse text-xs">
-          <thead>
-            <tr className="border-b border-neutral-400 text-left uppercase">
-              <th className="py-1.5 pr-2 font-bold">Test</th>
-              <th className="py-1.5 pr-2 font-bold">Result</th>
-              <th className="py-1.5 pr-2 font-bold">Unit</th>
-              <th className="py-1.5 pr-2 font-bold">Reference Range</th>
-              <th className="py-1.5 font-bold">Flag</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.id} className="border-b border-neutral-200 align-top">
-                <td className="py-1.5 pr-2 font-semibold">
-                  {item.test_name}
-                  {item.result_notes && (
-                    <span className={`block text-[10px] font-normal italic ${sectionClass(format, 'result_notes')}`}>
-                      {item.result_notes}
-                    </span>
-                  )}
-                </td>
-                <td
-                  className={`py-1.5 pr-2 font-bold ${item.is_abnormal ? 'text-rose-700' : ''}`}
-                >
-                  {item.result_value || '--'}
-                </td>
-                <td className="py-1.5 pr-2">{item.result_unit || '--'}</td>
-                <td className="py-1.5 pr-2">{item.reference_range || '--'}</td>
-                <td className="py-1.5 font-bold">
-                  {item.result_value ? (item.is_abnormal ? 'ABNORMAL' : 'Normal') : 'Pending'}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </PrintSheet>
+      <OrderFacts order={order} canEditSample={isOpen && canManage && order.status !== 'ordered'} busy={collecting} onSampleTime={collectSample} />
+
+      {order.status === 'cancelled' && (
+        <Alert tone="error">This order was cancelled. Reason: {order.cancelled_reason ?? 'not written'}</Alert>
+      )}
+      {isBeingRevised(order) && (
+        <Alert
+          tone="warning"
+          action={
+            <Button variant="secondary" size="xs" onClick={() => setShowReport((shown) => !shown)}>
+              {showReport ? 'Back to results' : 'See approved report'}
+            </Button>
+          }
+        >
+          The approved report is being corrected. Reason: {order.revision_reason}. It is replaced when the pathologist approves again.
+        </Alert>
+      )}
+
+      {isOpen && !showReport && (
+        <>
+          {isReadyToApprove(order) && !canApprove && (
+            <Alert tone="info">Every result is in. The pathologist has to approve the report before it can be printed.</Alert>
+          )}
+          <ResultEntry
+            order={order}
+            canEnter={canEnter}
+            onSaved={keep}
+            onReview={canApprove ? () => setDialog('approve') : undefined}
+          />
+        </>
+      )}
+
+      {versions.length > 1 && reportShown && (
+        <Select
+          aria-label="Version of the report"
+          value={String(version.version_no)}
+          onChange={(event) => setVersionNo(Number(event.target.value))}
+          options={versions.map((entry, index) => ({
+            value: String(entry.version_no),
+            label: `Version ${entry.version_no}${index === 0 ? ' (latest)' : ''}, approved ${formatDateTime(entry.approved_at)}`,
+          }))}
+          className="sm:w-96"
+        />
+      )}
+      {reportShown && <LabReport order={order} version={version} format={format} />}
+
+      {dialog === 'approve' && (
+        <ApproveDialog
+          order={order}
+          onApproved={(approved) => {
+            setVersionNo(null);
+            setShowReport(false);
+            keep(approved);
+          }}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog === 'cancel' && (
+        <ReasonDialog
+          danger
+          title={`Cancel ${order.order_no}?`}
+          message="The order and its bill will be cancelled. Both stay on record."
+          confirmLabel="Cancel order"
+          placeholder="e.g. Patient left"
+          onConfirm={async (reason) => {
+            keep(await hospitalLabApi.cancelOrder(order.id, reason));
+            toast.success('Order cancelled');
+          }}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog === 'reopen' && (
+        <ReasonDialog
+          title="Correct this report?"
+          message="The results open again for changes. The approved report is kept, and the new one is marked as revised with this reason printed on it."
+          confirmLabel="Open for correction"
+          placeholder="e.g. Haemoglobin repeated on a fresh sample"
+          onConfirm={async (reason) => keep(await hospitalLabApi.reopen(order.id, reason))}
+          onClose={closeDialog}
+        />
+      )}
+      {order.bill && (
+        <PaymentModal
+          open={dialog === 'pay'}
+          mode="payment"
+          invoice={order.bill}
+          onClose={closeDialog}
+          onSaved={async () => {
+            await onRefresh();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** What `<input type="datetime-local">` takes, in the time of this computer. */
+function localInputValue(value: string): string {
+  const time = new Date(value);
+  return new Date(time.getTime() - time.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+interface OrderFactsProps {
+  order: HmsLabOrder;
+  canEditSample: boolean;
+  busy: boolean;
+  onSampleTime: (at: string) => Promise<void>;
+}
+
+/** The order in one compact strip. The sample time can be corrected here. */
+function OrderFacts({ order, canEditSample, busy, onSampleTime }: OrderFactsProps) {
+  const [sampleTime, setSampleTime] = useState<string | null>(null);
+
+  const saveSampleTime = async () => {
+    if (sampleTime) await onSampleTime(new Date(sampleTime).toISOString());
+    setSampleTime(null);
+  };
+
+  return (
+    <dl className="flex flex-wrap gap-x-6 gap-y-2 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-xs [&_dd]:mt-0.5 [&_dd]:font-semibold [&_dd]:text-neutral-900 [&_dt]:text-[11px] [&_dt]:text-neutral-500">
+      <div>
+        <dt>Status</dt>
+        <dd className="flex gap-1.5">
+          <LabStatusChip order={order} />
+          {order.priority !== 'routine' && <PriorityBadge priority={order.priority} />}
+        </dd>
+      </div>
+      <div>
+        <dt>Bill</dt>
+        <dd className="flex flex-wrap items-center gap-1.5">
+          <LabBillChip order={order} />
+          {order.bill && (
+            <span>
+              {formatMoney(order.bill.grand_total)}, {order.bill.invoice_no}
+            </span>
+          )}
+        </dd>
+      </div>
+      <div><dt>Doctor</dt><dd>{order.doctor_name || '--'}</dd></div>
+      <div><dt>Mobile</dt><dd>{order.patient_mobile || '--'}</dd></div>
+      <div><dt>Ordered</dt><dd>{formatDateTime(order.ordered_at)}</dd></div>
+      <div>
+        <dt>Sample collected</dt>
+        <dd>
+          {sampleTime === null ? (
+            <>
+              {formatDateTime(order.sample_collected_at)}
+              {canEditSample && order.sample_collected_at && (
+                <button
+                  type="button"
+                  onClick={() => setSampleTime(localInputValue(order.sample_collected_at!))}
+                  className="ml-2 font-semibold text-primary hover:underline"
+                >
+                  Change
+                </button>
+              )}
+            </>
+          ) : (
+            <span className="flex items-center gap-1.5">
+              <Input
+                type="datetime-local"
+                aria-label="Sample collected at"
+                value={sampleTime}
+                max={localInputValue(new Date().toISOString())}
+                onChange={(event) => setSampleTime(event.target.value)}
+              />
+              <Button size="xs" loading={busy} disabled={!sampleTime} onClick={() => void saveSampleTime()}>Save</Button>
+              <Button size="xs" variant="ghost" onClick={() => setSampleTime(null)}>Go back</Button>
+            </span>
+          )}
+        </dd>
+      </div>
+      {order.completed_at && <div><dt>Approved</dt><dd>{formatDateTime(order.completed_at)}</dd></div>}
+      {order.notes && <div className="w-full"><dt>Notes</dt><dd>{order.notes}</dd></div>}
+    </dl>
   );
 }

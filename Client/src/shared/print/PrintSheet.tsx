@@ -97,12 +97,13 @@ function Letterhead({ format, title, reference }: { format: PrintFormat; title: 
   )
 }
 
-function SheetFooter({ format, signedBy }: { format: PrintFormat; signedBy?: ReactNode }) {
+function SheetFooter({ format, signedBy, signature }: Pick<PrintSheetProps, 'format' | 'signedBy' | 'signature'>) {
   if (!format.footerText && !format.showPrintedOn && !format.showSignature) return null
   return (
     <footer className="print-block mt-6 space-y-3">
       {format.showSignature && (
-        <div className="ml-auto w-48 pt-10 text-right">
+        <div className={cn('ml-auto w-48 text-right', !signature && 'pt-10')}>
+          {signature && <img src={signature} alt="Signature" className="ml-auto h-12 max-w-full object-contain object-right" />}
           <div className="border-t border-neutral-400 pt-1">
             {signedBy && <p className="text-xs font-semibold text-neutral-900">{signedBy}</p>}
             <p className="text-[11px] text-neutral-500">{format.signatureLabel}</p>
@@ -126,6 +127,8 @@ export interface PrintSheetProps {
   /** Number, date and the like, beside the title. */
   reference?: ReactNode
   signedBy?: ReactNode
+  /** Picture of the signature, above the name. Without it there is room to sign by hand. */
+  signature?: string | null
   /**
    * What the screen shows. `sheet`: the page as printed. `content`: the
    * children alone, with the letterhead added on paper. `hidden`: nothing.
@@ -144,6 +147,7 @@ export function PrintSheet({
   title = '',
   reference,
   signedBy,
+  signature,
   screen = 'sheet',
   className,
   children,
@@ -169,7 +173,7 @@ export function PrintSheet({
       </div>
       {children}
       <div className={paperOnly} style={screen === 'content' ? paper : undefined}>
-        <SheetFooter format={format} signedBy={signedBy} />
+        <SheetFooter format={format} signedBy={signedBy} signature={signature} />
       </div>
     </div>
   )

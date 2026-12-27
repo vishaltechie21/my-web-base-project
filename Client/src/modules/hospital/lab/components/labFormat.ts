@@ -7,14 +7,7 @@ export { formatMoney, formatCount, formatDate, formatDateTime, toDate, toNumber,
  * hospital module ships its lab and pharmacy areas as self-contained folders.
  */
 import { differenceInMinutes } from 'date-fns';
-import type { HmsLabOrderStatus, HmsLabPriority } from '@hospital/types';
-
-/** `₹1,23,456.00` with Indian digit grouping. Negatives render as `-₹1,000.00`. */
-
-/** Plain grouped number, used for counts. */
-
-
-
+import type { HmsLabFlag, HmsLabOrder, HmsLabOrderStatus, HmsLabPriority } from '@hospital/types';
 
 /** How long an order has been waiting on the bench, e.g. `2h 15m`. */
 export function waitingFor(value: string | null | undefined): string {
@@ -34,9 +27,6 @@ export function waitingMinutes(value: string | null | undefined): number {
   if (!parsed) return 0;
   return Math.max(0, differenceInMinutes(new Date(), parsed));
 }
-
-
-/** Parses a controlled numeric text input. Blank / junk reads as 0. */
 
 // ---------------------------------------------------------------------------
 // Priority
@@ -109,40 +99,51 @@ export const LAB_STATUS_META: Record<HmsLabOrderStatus, LabStatusMeta> = {
   ordered: { label: 'Ordered', tone: 'blue', icon: 'fa-file-circle-plus' },
   sample_collected: { label: 'Sample Collected', tone: 'purple', icon: 'fa-vial' },
   in_progress: { label: 'In Progress', tone: 'amber', icon: 'fa-flask' },
-  completed: { label: 'Completed', tone: 'teal', icon: 'fa-circle-check' },
+  completed: { label: 'Approved', tone: 'teal', icon: 'fa-circle-check' },
   cancelled: { label: 'Cancelled', tone: 'neutral', icon: 'fa-ban' },
 };
 
-export function statusMeta(value: HmsLabOrderStatus | string | null | undefined): LabStatusMeta {
-  if (!value) return LAB_STATUS_META.ordered;
-  return LAB_STATUS_META[value as HmsLabOrderStatus] ?? LAB_STATUS_META.ordered;
+type OrderProgress = Pick<HmsLabOrder, 'status'> & Partial<Pick<HmsLabOrder, 'results_ready_at' | 'report_version'>>;
+
+/** Every result is in, waiting for the pathologist. */
+export function isReadyToApprove(order: OrderProgress): boolean {
+  return order.status === 'in_progress' && Boolean(order.results_ready_at);
 }
+
+/** An approved report that was opened again to correct it. */
+export function isBeingRevised(order: OrderProgress): boolean {
+  return order.status === 'in_progress' && (order.report_version ?? 0) > 0;
+}
+
+export function statusMeta(order: OrderProgress): LabStatusMeta {
+  if (isBeingRevised(order)) return { label: 'Being Revised', tone: 'rose', icon: 'fa-pen' };
+  if (isReadyToApprove(order)) return { label: 'Ready to Approve', tone: 'purple', icon: 'fa-file-signature' };
+  return LAB_STATUS_META[order.status] ?? LAB_STATUS_META.ordered;
+}
+
+/** What the next person has to do, as shown on the worklist. */
+export function nextStep(order: OrderProgress): { label: string; icon: string } {
+  if (order.status === 'ordered') return { label: 'Collect Sample', icon: 'fa-vial' };
+  if (isReadyToApprove(order)) return { label: 'Review', icon: 'fa-file-signature' };
+  return { label: 'Enter Results', icon: 'fa-pen-to-square' };
+}
+
+export const FLAG_LABELS: Record<HmsLabFlag, string> = {
+  L: 'Low',
+  H: 'High',
+  LL: 'Critical low',
+  HH: 'Critical high',
+  A: 'Abnormal',
+};
+
+export const isCritical = (flag: HmsLabFlag | undefined) => flag === 'LL' || flag === 'HH';
 
 export function labStatusLabel(value: HmsLabOrderStatus | string | null | undefined): string {
   if (!value) return '--';
   return LAB_STATUS_META[value as HmsLabOrderStatus]?.label ?? String(value);
 }
 
-export interface LabStatusStep {
-  status: HmsLabOrderStatus;
-  label: string;
-  icon: string;
-}
-
-/** The one forward step the bench can take from each open status. */
-export const LAB_NEXT_STEP: Partial<Record<HmsLabOrderStatus, LabStatusStep>> = {
-  ordered: { status: 'sample_collected', label: 'Collect Sample', icon: 'fa-vial' },
-  sample_collected: { status: 'in_progress', label: 'Start Testing', icon: 'fa-flask' },
-  in_progress: { status: 'completed', label: 'Mark Completed', icon: 'fa-circle-check' },
-};
-
-/** Statuses the worklist screen is responsible for. */
-export const LAB_OPEN_STATUSES: HmsLabOrderStatus[] = [
-  'ordered',
-  'sample_collected',
-  'in_progress',
-];
-
-export function isOpenLabStatus(value: HmsLabOrderStatus | string | null | undefined): boolean {
-  return LAB_OPEN_STATUSES.includes(value as HmsLabOrderStatus);
+/** What was ordered: a package by its own name, not test by test. */
+export function testNames(order: Pick<HmsLabOrder, 'items'>): string {
+  return [...new Set(order.items?.map((item) => item.package_name ?? item.test_name))].join(', ') || '--';
 }

@@ -1,7 +1,8 @@
 /** Small presentational pieces shared by the laboratory pages. */
 import StatusBadge from '@shared/components/ui/StatusBadge';
-import type { HmsLabOrderStatus, HmsLabPriority } from '@hospital/types';
-import { priorityMeta, statusMeta } from './labFormat';
+import InvoiceStatusBadge from '@hospital/billing/components/InvoiceStatusBadge';
+import type { HmsLabFlag, HmsLabOrder, HmsLabPriority } from '@hospital/types';
+import { FLAG_LABELS, isCritical, priorityMeta, statusMeta } from './labFormat';
 
 export interface PriorityBadgeProps {
   priority: HmsLabPriority | string | null | undefined;
@@ -27,13 +28,27 @@ export function PriorityBadge({ priority, size = 'sm', className = '' }: Priorit
   );
 }
 
-export interface LabStatusChipProps {
-  status: HmsLabOrderStatus | string | null | undefined;
-  size?: 'sm' | 'md';
-}
-
-export function LabStatusChip({ status, size = 'sm' }: LabStatusChipProps) {
-  const meta = statusMeta(status);
+export function LabStatusChip({ order, size = 'sm' }: { order: HmsLabOrder; size?: 'sm' | 'md' }) {
+  const meta = statusMeta(order);
   return <StatusBadge tone={meta.tone} label={meta.label} size={size} />;
 }
 
+/** Paid or not, from the order's own bill. */
+export function LabBillChip({ order, size }: { order: HmsLabOrder; size?: 'sm' | 'md' }) {
+  if (!order.bill) return <span className="text-[11px] text-neutral-400">{order.status === 'cancelled' ? '--' : 'No bill'}</span>;
+  return <InvoiceStatusBadge status={order.bill.payment_status} size={size} />;
+}
+
+/** Low, High and the like, in words. Critical values are filled, so they stand out. */
+export function FlagChip({ flag }: { flag: HmsLabFlag | undefined }) {
+  if (!flag) return null;
+  return (
+    <span
+      className={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold ${
+        isCritical(flag) ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'
+      }`}
+    >
+      {FLAG_LABELS[flag]}
+    </span>
+  );
+}

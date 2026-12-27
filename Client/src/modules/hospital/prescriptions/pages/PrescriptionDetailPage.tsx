@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   hospitalDoctorApi,
+  hospitalLabApi,
   hospitalPatientApi,
   hospitalPrescriptionApi,
 } from '@shared/api/hospitalApi';
@@ -25,6 +26,8 @@ import {
   statusBadgeVariant,
 } from '@hospital/prescriptions/components/prescriptionFormat';
 import { doctorIdentity } from '@hospital/doctors/components/doctorFormat';
+import { useLabTests } from '@hospital/lab/useLabTests';
+import { Alert } from '@shared/components/ui/Alert';
 import { Button } from '@shared/components/ui/Button';
 import { WhatsAppButton } from '@shared/components/ui';
 import { usePermissions } from '@core/auth/permissions-context';
@@ -48,7 +51,8 @@ export default function PrescriptionDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const format = usePrintFormat('hospital_prescription');
-  const canBill = usePermissions().hasPermission('dispense_hospital_pharmacy');
+  const { hasPermission } = usePermissions();
+  const canBill = hasPermission('dispense_hospital_pharmacy');
 
   const [prescription, setPrescription] = useState<HmsPrescription | null>(null);
   const [patient, setPatient] = useState<HmsPatient | null>(null);
@@ -56,6 +60,10 @@ export default function PrescriptionDetailPage() {
   const [doctors, setDoctors] = useState<HmsDoctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+
+  const labTestIds = prescription?.lab_test_ids ?? [];
+  const { byId: labTests } = useLabTests(labTestIds.length > 0);
+  const [orderingTests, setOrderingTests] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<HmsPrescriptionStatus | null>(null);
@@ -132,12 +140,34 @@ export default function PrescriptionDetailPage() {
     try {
       const updated = await hospitalPrescriptionApi.setStatus(prescription.id, pendingStatus);
       setPrescription(updated);
+      if (updated.lab_order_error) toast.warning(`Lab tests are not ordered yet: ${updated.lab_order_error}`);
       toast.success(`Prescription marked ${PRESCRIPTION_STATUS_LABELS[pendingStatus]}`);
       setPendingStatus(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setChangingStatus(false);
+    }
+  };
+
+  /** For tests that could not be ordered when the prescription was saved. */
+  const orderTests = async () => {
+    if (!prescription) return;
+    setOrderingTests(true);
+    try {
+      const order = await hospitalLabApi.createOrder({
+        patient_id: prescription.patient_id,
+        doctor_id: prescription.doctor_id,
+        appointment_id: prescription.appointment_id,
+        prescription_id: prescription.id,
+        test_ids: labTestIds,
+      });
+      toast.success(`Lab order ${order.order_no} made`);
+      await loadPrescription();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Something went wrong');
+    } finally {
+      setOrderingTests(false);
     }
   };
 
@@ -164,6 +194,9 @@ export default function PrescriptionDetailPage() {
   }
 
   const items = prescription.items ?? [];
+  const labOrders = prescription.lab_orders ?? [];
+  const notOrdered = labTestIds.flatMap((testId) => labTests.get(testId)?.name ?? []);
+  const testsAdvised = [...labOrders.flatMap((order) => order.tests), ...notOrdered];
   const doctorNameOnFile = doctor ? doctorIdentity(doctor).name : prescription.doctor_name;
   const patientAge = patient?.computed_age ?? patient?.age_years ?? null;
 
@@ -201,6 +234,7 @@ export default function PrescriptionDetailPage() {
                     ...(prescription.items ?? []).map((item) =>
                       `- ${[item.drug_name, item.strength, item.dosage, item.frequency, item.duration_days ? `${item.duration_days} days` : ''].filter(Boolean).join(', ')}`,
                     ),
+                    testsAdvised.length > 0 ? `Tests: ${testsAdvised.join(', ')}` : '',
                     prescription.follow_up_date ? `Next visit: ${formatDate(prescription.follow_up_date)}` : '',
                   ].filter(Boolean).join('\n')
                 }
@@ -255,7 +289,32 @@ export default function PrescriptionDetailPage() {
               Mark {PRESCRIPTION_STATUS_LABELS[status].toLowerCase()}
             </button>
           ))}
+          {labOrders.map((order) => (
+            <Link
+              key={order.id}
+              to={`/hospital/lab/orders/${order.id}`}
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold text-primary hover:underline"
+            >
+              <i className="fa-solid fa-vials text-[10px]" aria-hidden />
+              Lab order {order.order_no}
+            </Link>
+          ))}
         </div>
+        {labTestIds.length > 0 && prescription.status !== 'draft' && (
+          <Alert
+            tone="warning"
+            className="mb-4"
+            action={
+              hasPermission('manage_hospital_lab') && (
+                <Button size="xs" icon="fa-solid fa-vials" loading={orderingTests} onClick={() => void orderTests()}>
+                  Order tests
+                </Button>
+              )
+            }
+          >
+            These tests are not sent to the lab yet: {notOrdered.join(', ')}
+          </Alert>
+        )}
       </div>
 
       <PrintSheet
@@ -360,7 +419,7 @@ export default function PrescriptionDetailPage() {
           </p>
 
           {items.length === 0 ? (
-            <p className="text-xs text-neutral-500">No medications on this prescription.</p>
+            <p className="text-xs text-neutral-500">No medicines on this prescription.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
@@ -411,6 +470,15 @@ export default function PrescriptionDetailPage() {
             </div>
           )}
         </section>
+
+        {testsAdvised.length > 0 && (
+          <section className={`print-block py-4 border-t border-neutral-200 ${sectionClass(format, 'tests')}`}>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-neutral-500">Lab tests advised</p>
+            <ul className="mt-1 list-disc pl-4 text-xs text-neutral-900">
+              {testsAdvised.map((name) => <li key={name}>{name}</li>)}
+            </ul>
+          </section>
+        )}
 
         {(prescription.advice || prescription.instructions) && (
           <section className={`py-4 border-t border-neutral-200 space-y-2 ${sectionClass(format, 'advice')}`}>

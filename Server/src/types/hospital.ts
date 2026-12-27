@@ -508,6 +508,8 @@ export interface HmsLabOrderItem {
   /** Only while the order is open: what to fill in, and the last approved result. */
   fields?: HmsLabField[];
   previous?: { results: HmsLabResult[]; reported_at: string } | null;
+  /** What the lab should know about this test, from its setup. */
+  lab_note?: string | null;
 }
 
 export interface HmsLabBill {

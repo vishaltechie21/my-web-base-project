@@ -83,14 +83,14 @@ const ORDER_LIST_SELECT = `
 const ORDER_DETAIL_SELECT = `
   ${ORDER_LINKS},
   patient:hms_patients!hms_lab_orders_patient_id_fkey(${PATIENT_FIELDS}),
-  items:hms_lab_order_items(*, test:hms_lab_tests!hms_lab_order_items_lab_test_id_fkey(parameters)),
+  items:hms_lab_order_items(*, test:hms_lab_tests!hms_lab_order_items_lab_test_id_fkey(parameters, description)),
   versions:hms_lab_report_versions(
     version_no, items, reason, approver_name, approver_qualification, approver_registration_no, approved_at,
     signatory:hms_lab_signatories(signature)
   )
 `;
 
-type ItemRow = HmsLabOrderItem & { test?: { parameters: HmsLabParameter[] } | null };
+type ItemRow = HmsLabOrderItem & { test?: { parameters: HmsLabParameter[]; description: string | null } | null };
 type VersionRow = HmsLabReportVersion & { signatory?: { signature: string | null } | null };
 
 interface OrderRow extends HmsLabOrder {
@@ -419,11 +419,15 @@ export class HospitalLabService {
     const previous = await HospitalLabService.previousResults(row);
     return {
       ...order,
-      items: order.items.map((item) => ({
-        ...item,
-        fields: HospitalLabService.fieldsOf(row, row.items!.find((entry) => entry.id === item.id)!),
-        previous: previous.get(item.lab_test_id ?? '') ?? null,
-      })),
+      items: order.items.map((item) => {
+        const saved = row.items!.find((entry) => entry.id === item.id)!;
+        return {
+          ...item,
+          fields: HospitalLabService.fieldsOf(row, saved),
+          lab_note: saved.test?.description ?? null,
+          previous: previous.get(item.lab_test_id ?? '') ?? null,
+        };
+      }),
     };
   }
 

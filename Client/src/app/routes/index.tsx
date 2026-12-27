@@ -29,6 +29,7 @@ const Support = lazy(() => import('@app/pages/auth/Support'));
 const PublicDoctorProfilePage = lazy(
   () => import('@hospital/doctors/pages/PublicDoctorProfilePage')
 );
+const PublicLabReportPage = lazy(() => import('@hospital/lab/pages/PublicLabReportPage'));
 const NoAccess = lazy(() => import('@app/pages/NoAccess'));
 const Dashboard = lazy(() => import('@crm/dashboard/pages/Dashboard'));
 const WhatsAppWebPage = lazy(() => import('../../modules/whatsapp/pages/WhatsAppWebPage'));
@@ -292,6 +293,7 @@ export default function AppRoutes() {
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/support" element={<Support />} />
         <Route path="/dr/:id" element={<PublicDoctorProfilePage />} />
+        <Route path="/lab-report/:token" element={<PublicLabReportPage />} />
         <Route
           element={
             <ProtectedRoute>
