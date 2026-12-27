@@ -327,22 +327,9 @@ export default function InventoryDetailPage() {
         title={item.name}
         subtitle={[item.composition, item.manufacturer].filter(Boolean).join(' · ') || 'Inventory item'}
         icon="fa-solid fa-prescription-bottle-medical"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Pharmacy' },
-          { label: 'Inventory', href: '/hospital/pharmacy/items' },
-          { label: item.name },
-        ]}
+        onBack={() => navigate('/hospital/pharmacy/items')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate('/hospital/pharmacy/items')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50"
-            >
-              <i className="fa-solid fa-arrow-left text-[11px]" aria-hidden />
-              Back
-            </button>
             <button
               type="button"
               onClick={() => setEditOpen(true)}
@@ -449,7 +436,6 @@ export default function InventoryDetailPage() {
         showItemsPerPageSelector={false}
         defaultItemsPerPage={50}
         stickyHeader
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-layer-group"

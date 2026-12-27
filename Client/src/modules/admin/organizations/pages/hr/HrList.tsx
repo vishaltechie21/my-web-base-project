@@ -5,6 +5,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import type { HrUser } from '@shared/api/hrManagementService'
 import { HrManagementService } from '@shared/api/hrManagementService'
 import { HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, type OrganizationPermission } from '@shared/utils/permissions'
+import { Button } from '@shared/components/ui/Button'
 
 interface HrUiPermission {
   id: string
@@ -271,14 +272,14 @@ export default function OrganizationHrList() {
                 placeholder="Search by name or email"
               />
             </div>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon="fas fa-rotate"
+              aria-label="Refresh"
               onClick={() => void handleRefresh()}
-              className="px-4 py-2 border border-neutral-200 rounded-lg text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
-            >
-              <i className="fas fa-rotate mr-2"></i>
-              Refresh
-            </button>
+            />
           </div>
         </div>
 

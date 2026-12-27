@@ -245,11 +245,6 @@ export default function InventoryListPage() {
         title="Medicines & Stock"
         subtitle={`${formatCount(total)} item${total === 1 ? '' : 's'} in the master, with live stock`}
         icon="fa-solid fa-pills"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Pharmacy' },
-          { label: 'Inventory' },
-        ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -336,7 +331,6 @@ export default function InventoryListPage() {
         defaultItemsPerPage={PAGE_SIZE}
         stickyHeader
         striped
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-pills"

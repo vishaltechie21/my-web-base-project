@@ -30,9 +30,9 @@ const COLUMNS: DataTableColumn<HospitalStaffMember>[] = [
     isTitle: true,
     cell: (member) => <span className="font-semibold text-neutral-900">{member.name}</span>,
   },
-  { key: 'role', header: 'Role', inDl: true, cell: (member) => member.role_label },
-  { key: 'email', header: 'Email (sign-in)', inDl: true, cell: (member) => member.email },
-  { key: 'phone', header: 'Mobile', inDl: true, cell: (member) => member.phone || '—' },
+  { key: 'role', header: 'Role', cell: (member) => member.role_label },
+  { key: 'email', header: 'Email (sign-in)', cell: (member) => member.email },
+  { key: 'phone', header: 'Mobile', cell: (member) => member.phone || '—' },
   {
     key: 'status',
     header: 'Status',
@@ -117,7 +117,6 @@ export default function StaffLoginsPage() {
         title="Staff Logins"
         subtitle="Who can sign in to the hospital, and what they can open"
         icon="fa-solid fa-id-badge"
-        breadcrumbs={[{ label: 'Hospital', href: '/hospital/dashboard' }, { label: 'Staff Logins' }]}
       />
 
       <EntrySearch
@@ -179,7 +178,6 @@ export default function StaffLoginsPage() {
           showItemsPerPageSelector={false}
           defaultItemsPerPage={PAGE_SIZE}
           defaultDensity="compact"
-          mobileFallback
           rowActionsHeader="Actions"
           rowActions={(member) => (
             <div className="flex items-center justify-end gap-1.5">

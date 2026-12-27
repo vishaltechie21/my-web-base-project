@@ -100,11 +100,7 @@ export default function BedBoardPage() {
         title="Bed Board"
         subtitle="Every bed and who is in it, right now"
         icon="fa-solid fa-grip"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Wards', href: '/hospital/ipd/wards' },
-          { label: 'Bed board' },
-        ]}
+        onBack={() => navigate('/hospital/ipd/wards')}
         actions={
           <>
             <button

@@ -11,6 +11,7 @@ import { LeaveRequestService } from '@hrms/leaves/api/leaveRequestService'
 import { HrmsTaskService } from '@hrms/performance/api/hrmsTaskService'
 import type { CrmUserProfile } from '@shared/types/user'
 import { StatCard } from '@shared/components/StatCards'
+import { Button } from '@shared/components/ui/Button'
 
 interface TaskStats {
   total: number
@@ -374,14 +375,14 @@ export default function TodayAttendanceManagement() {
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </select>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon="fas fa-rotate-right"
+              aria-label="Refresh"
               onClick={() => void loadData()}
-              className="flex items-center gap-1.5 border border-neutral-200/90 bg-white hover:bg-neutral-50 active:bg-neutral-100 text-neutral-700 px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-200 shadow-xs cursor-pointer"
-            >
-              <i className="fas fa-rotate-right text-xs text-neutral-500"></i>
-              <span>Refresh</span>
-            </button>
+            />
           </div>
         }
       >

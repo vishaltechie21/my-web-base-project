@@ -236,7 +236,8 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                 <div className="relative">
                   <i className="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-neutral-400" />
                   <input
-                    autoFocus
+                    // On a touch screen this would raise the keyboard over the options.
+                    autoFocus={!window.matchMedia('(pointer: coarse)').matches}
                     data-role="search"
                     type="text"
                     value={search}

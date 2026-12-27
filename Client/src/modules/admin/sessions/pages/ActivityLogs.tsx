@@ -4,6 +4,7 @@ import { useSocketContext } from '@shared/hooks/useSocketContext'
 import { toast } from 'sonner'
 import { formatDate } from '@shared/utils/dateFormat'
 import { useSearchParams, NavLink } from 'react-router-dom'
+import { Button } from '@shared/components/ui/Button'
 
 export default function ActivityLogsPage() {
   const [searchParams] = useSearchParams()
@@ -160,13 +161,14 @@ export default function ActivityLogsPage() {
               ))}
             </select>
 
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon={`fas fa-sync-alt ${isLoading ? 'animate-spin' : 'group-hover:rotate-180'} transition-all duration-500`}
+              aria-label="Refresh"
               onClick={() => { setCurrentPage(1); fetchLogs(); }}
-              className="flex items-center gap-2 px-4 py-2 bg-white border border-neutral-200 rounded-xl text-sm font-bold text-primary hover:bg-neutral-50 transition-all shadow-sm active:scale-95 cursor-pointer group"
-            >
-              <i className={`fas fa-sync-alt ${isLoading ? 'animate-spin' : 'group-hover:rotate-180'} transition-all duration-500`}></i>
-              <span>Refresh</span>
-            </button>
+            />
           </div>
         </div>
 

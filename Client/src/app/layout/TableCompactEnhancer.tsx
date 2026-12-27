@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
+import { isEligibleTable } from './tableEligibility'
 
 interface TableEntry {
   id: string
@@ -31,18 +32,9 @@ function saveCompact(key: string, value: boolean) {
   }
 }
 
-function isEligibleTable(table: HTMLTableElement): boolean {
-  // Ignore nested tables
-  if (table.parentElement?.closest('table')) return false
-  // Ignore explicitly opted-out tables or custom density tables
+function canCompact(table: HTMLTableElement): boolean {
   if (table.hasAttribute('data-no-compact') || table.hasAttribute('data-custom-density')) return false
-  // Ignore tables inside dialogs/datepickers/calendars/editors
-  if (table.closest('.react-datepicker, .swal2-container, [role="grid"], .tox-tinymce')) return false
-  // Ignore invisible tables (e.g. hidden md:block on mobile viewport)
-  if (table.getBoundingClientRect().width === 0) return false
-  // Require a table header (skips layout/calendar grids without th)
-  if (!table.querySelector('thead th')) return false
-  return true
+  return isEligibleTable(table)
 }
 
 function findHeaderControlsSlot(table: HTMLTableElement): { parent: HTMLElement; before: Element | null; inline: boolean } | null {
@@ -162,7 +154,7 @@ export default function TableCompactEnhancer() {
     // 2. Discover eligible visible tables inside <main> (or fallback body)
     const rootScope = document.querySelector('main') || document.body
     const domTables = Array.from(rootScope.querySelectorAll('table')) as HTMLTableElement[]
-    const eligibleTables = domTables.filter(isEligibleTable)
+    const eligibleTables = domTables.filter(canCompact)
 
     let changed = false
     const nextStateUpdates: Record<string, boolean> = {}

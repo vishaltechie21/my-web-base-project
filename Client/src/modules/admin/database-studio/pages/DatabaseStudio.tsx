@@ -6,6 +6,7 @@ import {
   DatabaseStudioService,
   type DatabaseStudioFilter,
 } from '@admin/database-studio/api/databaseStudioService'
+import { Button } from '@shared/components/ui/Button'
 
 interface ColumnMetadata {
   column_name: string
@@ -492,14 +493,15 @@ export default function DatabaseStudio() {
             Connected
           </div>
 
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
+            iconOnly
+            icon={`fas fa-sync ${loadingMetadata ? 'animate-spin' : ''}`}
+            aria-label="Refresh"
             onClick={() => fetchMetadata(true)}
-            className="flex items-center gap-2 px-3 py-1.5 border border-neutral-300 rounded-lg text-xs font-semibold text-neutral-600 hover:bg-neutral-50 transition-colors"
             disabled={loadingMetadata}
-          >
-            <i className={`fas fa-sync ${loadingMetadata ? 'animate-spin' : ''}`}></i>
-            Refresh
-          </button>
+          />
         </div>
       </div>
 

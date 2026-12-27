@@ -329,10 +329,6 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         title={config.title}
         subtitle={`Hello, ${displayName}. ${config.subtitle}`}
         icon={config.primaryIcon}
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Dashboard' }
-        ]}
       />
 
       <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-6">

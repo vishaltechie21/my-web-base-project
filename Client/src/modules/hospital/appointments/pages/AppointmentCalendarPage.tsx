@@ -133,18 +133,14 @@ export default function AppointmentCalendarPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6">
+    <div className="mx-auto max-w-7xl pt-2 sm:p-6">
       <PageHeader
         title="Appointment Calendar"
         subtitle={`${format(cursor, 'MMMM yyyy')} · ${monthTotal} appointment${
           monthTotal === 1 ? '' : 's'
         } in view`}
         icon="fa-solid fa-calendar-days"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Appointments', href: '/hospital/appointments' },
-          { label: 'Calendar' },
-        ]}
+        onBack={() => navigate('/hospital/appointments')}
         actions={
           <>
             <button type="button" onClick={goToToday} className={SECONDARY_BUTTON_CLASS}>

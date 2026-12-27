@@ -264,10 +264,6 @@ export default function OrganizationDashboard() {
         title="Organization HRMS Dashboard"
         subtitle="Complete visibility across the organization"
         icon="fa-solid fa-building"
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Dashboard' }
-        ]}
       />
 
       {profile && <NoticeBoard profile={profile} />}

@@ -5,6 +5,7 @@ import { useGoogleAdsAccount } from '@crm/google-ads/hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '@crm/google-ads/api/GoogleAdsManagementService';
 import GoogleAdsEmptyState from '@crm/google-ads/components/GoogleAdsEmptyState';
 import { PageHeader } from '@shared/components/ui';
+import { Button } from '@shared/components/ui/Button';
 
 interface NegativeKeywordSuggestion {
     type: 'WASTED_SPEND' | 'LOW_CTR';
@@ -236,14 +237,15 @@ export default function GoogleAdsOptimization() {
                   title="Optimization"
                   subtitle="AI-driven insights to improve campaign performance"
                 />
-                <button
-                    onClick={fetchDataForTab}
-                    disabled={loading}
-                    className="px-4 py-2 bg-background-secondary border rounded-lg hover:bg-neutral-50 transition-colors flex items-center"
-                >
-                    <i className={`fas fa-sync-alt mr-2 ${loading ? 'fa-spin' : ''}`}></i>
-                    Refresh
-                </button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  iconOnly
+                  icon={`fas fa-sync-alt ${loading ? 'fa-spin' : ''}`}
+                  aria-label="Refresh"
+                  onClick={fetchDataForTab}
+                  disabled={loading}
+                />
             </div>
 
             

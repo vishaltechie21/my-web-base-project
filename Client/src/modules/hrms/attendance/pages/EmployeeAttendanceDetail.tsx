@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
 import { usePermissions } from '@core/auth/permissions-context'
@@ -76,6 +76,7 @@ interface AbsentRow {
 type TableRow = AttendanceRow | HolidayRow | LeaveRow | AbsentRow
 
 export default function EmployeeAttendanceDetail() {
+  const navigate = useNavigate()
   const { employeeId } = useParams<{ employeeId: string }>()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
@@ -616,17 +617,13 @@ export default function EmployeeAttendanceDetail() {
     <div className="mx-auto w-full max-w-7xl">
       <PageHeader
         title={`${employee?.name || 'Employee'} — Attendance Detail`}
+        onBack={() => navigate('/hrms/attendance')}
         subtitle={
           shift
             ? `${shift.shift_name} (${formatShiftTime(shift.start_time)} - ${formatShiftTime(shift.end_time)})${employee?.employee_id ? ` • ID: ${employee.employee_id}` : ''}${workingDayPlan ? ` • ${workingDayPlan.plan_name}` : ''}`
             : `No shift assigned${employee?.employee_id ? ` • ID: ${employee.employee_id}` : ''}${workingDayPlan ? ` • ${workingDayPlan.plan_name}` : ''}`
         }
         icon={<i className="fa-solid fa-user-clock text-primary text-sm" />}
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Attendance', href: '/hrms/attendance' },
-          { label: employee?.name || 'Detail' },
-        ]}
         actions={
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto no-print">
             {/* Quick Assign Shift - only when no shift is assigned */}

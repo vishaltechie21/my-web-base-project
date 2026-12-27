@@ -548,7 +548,6 @@ export default function TeamLeaves() {
         key: 'leave_type',
         header: 'Leave Type',
         widthClassName: 'w-[15%]',
-        inDl: true,
         render: (_, row) => (
           <LeaveTypeChip name={row.leave_type?.name || 'N/A'} isShortLeave={row.is_short_leave} />
         ),
@@ -557,7 +556,6 @@ export default function TeamLeaves() {
         key: 'dates',
         header: 'Dates',
         widthClassName: 'w-[17%]',
-        inDl: true,
         render: (_, row) => (
           <DateRangeCell
             startDate={row.start_date}
@@ -574,7 +572,6 @@ export default function TeamLeaves() {
         header: 'Days',
         align: 'right',
         widthClassName: 'w-[7%]',
-        inDl: true,
         render: (_, row) => (
           <span className="inline-block font-semibold text-neutral-800 tabular-nums">
             {row.is_short_leave ? `${row.sl_hours ?? 0}h` : row.total_days}
@@ -585,7 +582,6 @@ export default function TeamLeaves() {
         key: 'reason',
         header: 'Reason',
         widthClassName: 'w-[14%]',
-        inDl: true,
         render: (_, row) => (
           <span
             className="block truncate text-xs text-neutral-600"
@@ -816,7 +812,6 @@ export default function TeamLeaves() {
             loading={loading}
             defaultItemsPerPage={10}
             itemsPerPageOptions={[10, 25, 50, 100]}
-            mobileFallback={true}
             emptyIcon="fa-calendar-check"
             emptyTitle={leaveRequests.length === 0 ? 'No team leave requests' : 'No matching leave requests'}
             emptyDescription={

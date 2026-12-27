@@ -1560,9 +1560,15 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
   */
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']),
   select,
-  textarea {
+  textarea,
+  button[aria-haspopup='listbox'] {
     font-size: 16px;
-    min-height: 2.5rem; /* 40px */
+    min-height: 2.75rem; /* 44px */
+  }
+
+  input:is([type='checkbox'], [type='radio']):not([class*='sr-only'], [class*='peer'], [class*='hidden'], [class*='appearance-none']) {
+    width: 1.25rem;
+    height: 1.25rem;
   }
 
   textarea {
@@ -1608,4 +1614,299 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
 }
 .loader-quiet-start {
   animation: loader-quiet-start 120ms ease-out 200ms both;
+}
+
+/* ===========================================================================
+   Tables on a phone
+   ---------------------------------------------------------------------------
+   Each row becomes a card. PhoneTableCards.tsx copies every column's header
+   onto its cells as `data-label` and marks the cell that heads the card, the
+   status, and the buttons (`data-role`); the layout is all here, so every
+   table in the app looks the same on a phone. `!important` because it has to
+   beat the widths and paddings the tables set for a desktop.
+   =========================================================================== */
+
+@media (max-width: 767px) {
+  table[data-phone-cards] {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  /* The header only stays for what can be tapped in it: sorting, select all. */
+  table[data-phone-cards] > thead {
+    display: none !important;
+  }
+  table[data-phone-cards] > thead:has(th button, th input, th[class*='cursor-pointer']) {
+    display: block !important;
+    position: static !important;
+  }
+  table[data-phone-cards] > thead > tr {
+    display: flex !important;
+    align-items: center;
+    gap: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  table[data-phone-cards] > thead th {
+    flex: none;
+    width: auto !important;
+    min-width: 0 !important;
+    position: static !important;
+    border: 0 !important;
+    padding: 0.25rem 0.625rem !important;
+  }
+  table[data-phone-cards] > thead th:not(:has(button, input)):not([class*='cursor-pointer']) {
+    display: none !important;
+  }
+
+  table[data-phone-cards] > tbody,
+  table[data-phone-cards] > tfoot {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0.5rem;
+    background: var(--color-neutral-50);
+  }
+
+  table[data-phone-cards] > tbody > tr,
+  table[data-phone-cards] > tfoot > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0.5rem 0.75rem;
+    width: auto !important;
+    height: auto !important;
+    padding: 0.75rem;
+    border: 1px solid var(--color-neutral-200) !important;
+    border-radius: 0.75rem;
+    background-color: #fff;
+  }
+  table[data-phone-cards] > tbody > tr[class*='cursor-pointer']:active {
+    background-color: var(--color-primary-50);
+  }
+
+  table[data-phone-cards] > tbody > tr > td,
+  table[data-phone-cards] > tbody > tr > th,
+  table[data-phone-cards] > tfoot > tr > td {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-align: left !important;
+    font-size: 13px;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  table[data-phone-cards] > tbody > tr > [class*='sticky'] {
+    position: static !important;
+  }
+  table[data-phone-cards] > tbody > tr > td .truncate {
+    white-space: normal;
+  }
+  table[data-phone-cards] > tbody > tr > td:empty {
+    display: none;
+  }
+  table[data-phone-cards] > tbody > tr > td > :is(.justify-end, .justify-center):not(button, a, span) {
+    justify-content: flex-start;
+  }
+
+  table[data-phone-cards] > tbody > tr > [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--color-neutral-500);
+  }
+
+  /* Full width: merged cells, buttons, and anything to type in. */
+  table[data-phone-cards] > tbody > tr > [colspan]:not([colspan='1']),
+  table[data-phone-cards] > tbody > tr > [data-role='title'],
+  table[data-phone-cards] > tbody > tr > [data-role='actions'] {
+    grid-column: 1 / -1;
+  }
+
+  table[data-phone-cards] > tbody > tr > :is([data-role='title'], [data-role='badge'], [data-role='actions'], [data-role='select'])::before {
+    content: none;
+  }
+  table[data-phone-cards] > tbody > tr > [data-role='serial'] {
+    display: none;
+  }
+
+  table[data-phone-cards] > tbody > tr > [data-role='title'] {
+    order: -2;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  table[data-phone-cards] > tbody > tr:has(> [data-role='badge']) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  table[data-phone-cards] > tbody > tr:has(> [data-role='badge']) > [data-role='title'] {
+    grid-column: 1;
+  }
+  table[data-phone-cards] > tbody > tr > [data-role='badge'] {
+    order: -1;
+    grid-column: 2;
+    justify-self: end;
+  }
+  table[data-phone-cards] > tbody > tr > [data-role='select'] {
+    order: -3;
+    grid-column: 1 / -1;
+  }
+  table[data-phone-cards] > tbody > tr > [data-role='select']:not(:has(input, button)) {
+    display: none;
+  }
+
+  /* Row buttons sit in a bar at the foot of the card, big enough for a thumb. */
+  table[data-phone-cards] > tbody > tr > [data-role='actions'] {
+    order: 1;
+    padding-top: 0.5rem !important;
+    border-top: 1px solid var(--color-neutral-100) !important;
+  }
+  table[data-phone-cards] > tbody > tr > [data-role='actions'] > div {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    opacity: 1 !important;
+  }
+  table[data-phone-cards] > tbody > tr > [data-role='actions'] :is(button, a) {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+
+  /* Row height is a desktop choice; cards have one. */
+  [data-table-compact-host] {
+    display: none !important;
+  }
+}
+
+/* ===========================================================================
+   Save bar on a phone
+   ---------------------------------------------------------------------------
+   A form's buttons stick to the bottom of the screen, side by side, so Save is
+   always under the thumb instead of at the end of a long scroll. Applies to
+   the shared action rows and to any row holding an EntryForm's submit button.
+   =========================================================================== */
+
+@media (max-width: 639px) {
+  .phone-save-bar,
+  form[data-entry-form] div:has(> button[type='submit']):not(.phone-save-bar *) {
+    position: sticky;
+    /* The app shell's bottom padding, which sticky would otherwise stop above. */
+    bottom: -1.5rem;
+    z-index: 20;
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: 0;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--color-neutral-200);
+    background: #fff;
+    box-shadow: 0 -4px 12px rgb(15 23 42 / 0.06);
+  }
+  .phone-save-bar {
+    padding-inline: 0.5rem;
+  }
+  [role='dialog'] :is(.phone-save-bar, form[data-entry-form] div:has(> button[type='submit'])) {
+    bottom: -1rem;
+  }
+  :is(.phone-save-bar, form[data-entry-form] div:has(> button[type='submit'])) > button {
+    flex: 1 1 0;
+    min-height: 2.75rem;
+    margin: 0;
+    font-size: 14px;
+  }
+}
+
+/* Header buttons on a phone: small enough to share the title's line. */
+@media (max-width: 639px) {
+  .page-header-actions :is(button, a) {
+    min-height: 2rem;
+    height: 2rem;
+    padding-block: 0;
+    padding-inline: 0.5rem;
+    font-size: 12px;
+  }
+}
+
+/* ===========================================================================
+   Page width and toolbars on a phone
+   =========================================================================== */
+
+@media (max-width: 639px) {
+  /* The app shell already pads the page; a second margin only narrows it. */
+  #app-layout-content-root
+    .mx-auto:is(.max-w-7xl, .max-w-6xl, .max-w-5xl, .max-w-4xl, .max-w-none):not(
+      [class*='bg-'],
+      [class*='rounded'],
+      [class*='items-center']
+    ) {
+    padding-inline: 0;
+    padding-top: 0.5rem;
+  }
+
+  /*
+    A title with controls beside it, or a pager: let it take a second line
+    rather than squeeze every word. Only rows that hold controls, so a list row
+    with a long name and a badge still shortens the name.
+  */
+  #app-layout-content-root .flex.justify-between:not(.flex-col, :has(table)):is(
+      :has(select),
+      :has([class*='fa-angle-double']),
+      :has(button + button),
+      :has(> .flex:last-child > * + * button)
+    ),
+  #app-layout-content-root .flex.justify-between:not(.flex-col, :has(table)):has(select, button + button, > .flex > * + * button) > .flex:not(.flex-col) {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+    max-width: 100%;
+  }
+}
+
+/* Search boxes given a desktop width take whatever room the phone has. */
+@media (max-width: 639px) {
+  #app-layout-content-root select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #app-layout-content-root .flex-wrap > .flex:has(select) {
+    max-width: 100%;
+  }
+  input:is(.w-64, .w-72, .w-80, .w-96) {
+    width: 100%;
+  }
+  div:has(> input:is(.w-64, .w-72, .w-80, .w-96)) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/*
+  The filter column of the list pages. Beside the list it would leave a phone
+  about 35px of page, so there it covers the screen, with its own close button.
+*/
+@media (max-width: 767px) {
+  :is(.w-80, .w-20):has(> .filter-panel) {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: block;
+    width: 100%;
+    height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .filter-panel {
+    height: 100%;
+    max-height: none;
+  }
 }

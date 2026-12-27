@@ -202,14 +202,14 @@ export default function WhatsAppWorkflow() {
             const templateId = metadata?.template_id;
 
             return (
-              <div key={workflow.id} className="bg-white p-6 rounded-xl shadow-sm border border-neutral-200 flex items-center justify-between hover:border-green-500/50 transition-all">
+              <div key={workflow.id} className="bg-white p-6 rounded-xl shadow-sm border border-neutral-200 flex flex-wrap items-center justify-between gap-3 hover:border-green-500/50 transition-all">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center text-green-600">
                     <i className="fas fa-bolt"></i>
                   </div>
                   <div>
                     <h3 className="font-bold text-neutral-800">{workflow.name}</h3>
-                    <div className="flex items-center gap-2 text-sm text-neutral-500 mt-1">
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-neutral-500 mt-1">
                       <span className="bg-neutral-100 px-2 py-0.5 rounded text-xs border border-neutral-200">
                         {getTriggerLabel(workflow.trigger_type)}
                       </span>

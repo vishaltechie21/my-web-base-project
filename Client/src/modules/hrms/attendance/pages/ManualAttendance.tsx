@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import { AttendanceService } from '@hrms/attendance/api/attendanceService'
@@ -122,6 +123,7 @@ function QuickGuide() {
  * ========================================================================== */
 
 export default function ManualAttendance() {
+  const navigate = useNavigate()
   const { data: profile } = useProfile()
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
@@ -470,13 +472,9 @@ export default function ManualAttendance() {
     <div className="mx-auto w-full max-w-7xl">
       <PageHeader
         title="Manual Attendance"
+        onBack={() => navigate('/hrms/attendance')}
         subtitle="Mark attendance for your assigned employees"
         icon={<i className="fa-solid fa-pen-to-square text-primary text-sm" />}
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Attendance', href: '/hrms/attendance' },
-          { label: 'Manual Attendance' },
-        ]}
       />
 
       {error && (

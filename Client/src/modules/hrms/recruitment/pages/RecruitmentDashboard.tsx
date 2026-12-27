@@ -17,6 +17,7 @@ import { removeSingleZohoFilterValue } from '@shared/utils/zohoFilters'
 import { pageAgentsFromUserRows } from '@shared/utils/pageAgentOptions'
 import { PageHeader } from '@shared/components/ui/PageHeader'
 import { FormField } from '@shared/components/ui'
+import { Button } from '@shared/components/ui/Button'
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string; icon: string }> = {
   in_progress: { label: 'In Progress', color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200', icon: 'fa-spinner' },
@@ -359,20 +360,17 @@ export default function RecruitmentDashboard() {
             title="Hiring Pipeline"
             subtitle="Track shortlisted candidates through hiring stages"
             icon="fa-solid fa-user-tie"
-            breadcrumbs={[
-              { label: 'Workforce', href: '/hrms' },
-              { label: 'Hiring' }
-            ]}
             actions={
               <div className="flex items-center gap-2">
-                <button
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  iconOnly
+                  icon={`fas fa-sync-alt ${loading ? 'fa-spin' : ''}`}
+                  aria-label="Refresh"
                   onClick={loadData}
                   disabled={loading}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <i className={`fas fa-sync-alt text-xs ${loading ? 'fa-spin' : ''}`}></i>
-                  <span>Refresh</span>
-                </button>
+                />
               </div>
             }
           />

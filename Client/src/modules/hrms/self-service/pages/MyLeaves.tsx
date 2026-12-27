@@ -277,7 +277,6 @@ export default function MyLeaves() {
           loading={loading}
           searchPlaceholder="Search leave history..."
           emptyMessage="No leave requests match this filter."
-          mobileFallback={true}
         />
       </div>
 

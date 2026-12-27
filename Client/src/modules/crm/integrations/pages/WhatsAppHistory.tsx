@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { whatsappService } from '@crm/integrations/api/whatsappService';
 import { PageHeader } from '@shared/components/ui';
+import { Button } from '@shared/components/ui/Button';
 
 interface WhatsAppData {
     id: string;
@@ -54,13 +55,14 @@ export default function WhatsAppHistory() {
                         Total Records: <span className="font-semibold text-neutral-800">{data.length}</span>
                     </p>
                 </div>
-                <button
-                    onClick={fetchData}
-                    className="text-primary hover:text-primary-dark font-medium flex items-center"
-                >
-                    <i className={`fas fa-sync-alt mr-2 ${loading ? 'fa-spin' : ''}`}></i>
-                    Refresh Data
-                </button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  iconOnly
+                  icon={`fas fa-sync-alt ${loading ? 'fa-spin' : ''}`}
+                  aria-label="Refresh Data"
+                  onClick={fetchData}
+                />
             </div>
 
             

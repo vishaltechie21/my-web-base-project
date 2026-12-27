@@ -341,11 +341,6 @@ export default function DispensePage() {
         title="Dispense Medicine"
         subtitle="Hand out stock against a prescription, or straight over the counter"
         icon="fa-solid fa-prescription-bottle-medical"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Pharmacy' },
-          { label: 'Dispense' },
-        ]}
         actions={
           <div className="inline-flex rounded-lg border border-neutral-300 bg-white p-0.5">
             {(

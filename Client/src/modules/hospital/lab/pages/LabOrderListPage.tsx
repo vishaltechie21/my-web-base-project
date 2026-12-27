@@ -187,11 +187,6 @@ export default function LabOrderListPage() {
         title="Lab Orders"
         subtitle={`${formatCount(total)} order${total === 1 ? '' : 's'} match the current filters`}
         icon="fa-solid fa-vials"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Laboratory' },
-          { label: 'Orders' },
-        ]}
         actions={
           <div className="flex items-center gap-2">
             <button
@@ -277,7 +272,6 @@ export default function LabOrderListPage() {
         defaultItemsPerPage={PAGE_SIZE}
         stickyHeader
         striped
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-vials"

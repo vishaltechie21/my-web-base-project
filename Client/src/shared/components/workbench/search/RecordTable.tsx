@@ -59,6 +59,9 @@ const ALIGN: Record<'left' | 'right' | 'center', string> = {
   center: 'text-center',
 };
 
+/** A phone, or any screen worked by finger. */
+const TOUCH = '(max-width: 767px), (pointer: coarse)';
+
 export function RecordTable<T>({
   columns,
   rows,
@@ -151,8 +154,16 @@ export function RecordTable<T>({
               return (
                 <tr
                   key={key}
-                  onClick={() => onSelect?.(row)}
+                  onClick={() => {
+                    onSelect?.(row);
+                    // There is no double-click on a touch screen: a tap opens.
+                    if (window.matchMedia(TOUCH).matches) onOpen?.(row);
+                  }}
                   onDoubleClick={() => onOpen?.(row)}
+                  tabIndex={onOpen ? 0 : undefined}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && event.target === event.currentTarget) onOpen?.(row);
+                  }}
                   className={cn(
                     TABLE_ROW,
                     selectable && 'cursor-pointer',

@@ -9,6 +9,7 @@ import { Form } from '@shared/components/ui/FormLayout';
 import { useFormValidation } from '@shared/validation/useFormValidation';
 import { FieldError } from '@shared/components/ui/FieldError';
 import { tpaSchema } from '@accounts/hospital/schemas';
+import { Button } from '@shared/components/ui/Button';
 
 const fmt = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
@@ -144,9 +145,14 @@ export const HospitalTpaClaimsPage: React.FC = () => {
           { label: 'Default TDS', value: '10% (194J)', icon: 'fa-solid fa-percent' },
         ]}
       >
-        <button type="button" onClick={() => void load()} className="cursor-pointer rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50">
-          <i className="fa-solid fa-rotate mr-1.5" /> Refresh
-        </button>
+        <Button
+          variant="secondary"
+          size="sm"
+          iconOnly
+          icon="fa-solid fa-rotate"
+          aria-label="Refresh"
+          onClick={() => void load()}
+        />
       </AccountsPageHeader>
 
       {error && <AccountsErrorBanner title="Could not load TPA claims" message={error} onRetry={() => void load()} />}

@@ -410,11 +410,7 @@ export default function OnboardingDetail() {
         title={onboarding.employee_name || onboarding.user?.name || 'Onboarding Details'}
         subtitle="Onboarding process tracking & checklist progress"
         icon={<i className="fa-solid fa-user-check text-primary text-sm" />}
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Onboarding', href: '/hrms/onboarding' },
-          { label: onboarding.employee_name || onboarding.user?.name || 'Detail' },
-        ]}
+        onBack={() => navigate('/hrms/onboarding')}
         actions={
           <div className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-xs font-semibold ${getStatusColor(onboarding.status)}`}>
             <i className={`fas ${getStatusIcon(onboarding.status)} mr-1.5`}></i>

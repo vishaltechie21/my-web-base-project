@@ -34,6 +34,9 @@ export interface ZohoStyleFilterPanelHandle {
   clearFilters: () => void
 }
 
+/** Same width as the filter sheet in index.css. */
+const PHONE = '(max-width: 767px)'
+
 interface ZohoStyleFilterPanelProps {
   entityType:
   | 'leads'
@@ -2959,7 +2962,8 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }).length
 
   // Collapsed view - just show icon with notification badge
-  if (isCollapsed) {
+  // (not on a phone, where the panel is a full-screen sheet)
+  if (isCollapsed && !window.matchMedia(PHONE).matches) {
     return (
       <div ref={sidebarRef} className="h-full flex flex-col bg-background-secondary shadow-sm">
         <div className="flex items-center justify-center pt-6">
@@ -2979,7 +2983,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }
 
   return (
-    <div ref={sidebarRef} className="flex flex-col bg-background-secondary shadow-sm max-h-screen">
+    <div ref={sidebarRef} className="filter-panel flex flex-col bg-background-secondary shadow-sm max-h-screen">
       
       <div className="p-4 border-b border-neutral-200 flex-shrink-0">
         <div className="flex items-center justify-between mb-3">
@@ -2991,6 +2995,16 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
             <span className="bg-primary text-white text-xs px-3 py-1 rounded-full font-semibold">
               {activeFiltersCount}
             </span>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close filters"
+              className="ml-auto flex h-10 w-10 items-center justify-center rounded-lg text-neutral-600 md:hidden"
+            >
+              <i className="fas fa-times" aria-hidden="true"></i>
+            </button>
           )}
         </div>
 
@@ -3010,7 +3024,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       </div>
 
       
-      <div className="overflow-y-auto" style={{ maxHeight: 'calc(100vh - 350px)' }}>
+      <div className="min-h-0 flex-1 overflow-y-auto md:max-h-[calc(100vh-350px)] md:flex-none">
         {filteredFieldFilters.length === 0 ? (
           <div className="px-4 py-12 text-center">
             <i className="fas fa-search text-neutral-300 text-3xl mb-3"></i>

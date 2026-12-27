@@ -19,6 +19,7 @@ import {
   formatDate,
   formatMoney,
 } from '@hospital/pharmacy/components/pharmacyFormat';
+import { Button } from '@shared/components/ui/Button';
 
 export default function ExpiringStockPage() {
   const navigate = useNavigate();
@@ -167,11 +168,6 @@ export default function ExpiringStockPage() {
         title="Expiring Stock"
         subtitle={`Batches expiring within ${days} days, first to expire first`}
         icon="fa-solid fa-hourglass-end"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Pharmacy' },
-          { label: 'Expiring Stock' },
-        ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <div
@@ -195,18 +191,15 @@ export default function ExpiringStockPage() {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}
+              aria-label="Refresh"
               onClick={() => void load()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 disabled:opacity-60"
-            >
-              <i
-                className={`fa-solid fa-rotate text-[11px] ${loading ? 'fa-spin' : ''}`}
-                aria-hidden
-              />
-              Refresh
-            </button>
+            />
           </div>
         }
       />
@@ -255,7 +248,6 @@ export default function ExpiringStockPage() {
         itemsPerPageOptions={[10, 25, 50, 100]}
         stickyHeader
         striped
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-circle-check"

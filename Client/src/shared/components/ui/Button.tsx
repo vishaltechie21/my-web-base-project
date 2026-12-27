@@ -122,6 +122,9 @@ export function Button(props: ButtonProps) {
     className
   );
 
+  // An icon with no words still says what it does on hover.
+  if (iconOnly && rest.title === undefined) rest.title = rest['aria-label'];
+
   const content = (
     <>
       {loading ? (

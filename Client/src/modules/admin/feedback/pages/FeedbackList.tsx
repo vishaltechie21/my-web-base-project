@@ -256,7 +256,7 @@ export default function FeedbackList() {
             className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:ring-primary focus:border-primary focus:outline-none"
           />
         </div>
-        <div className="flex justify-evenly gap-2">
+        <div className="flex flex-wrap gap-2">
           <div className="flex items-center gap-2 hidden sm:flex">
             <i className="fas fa-filter text-gray-400"></i>
             <span className="text-sm font-medium text-gray-700">Filter by:</span>

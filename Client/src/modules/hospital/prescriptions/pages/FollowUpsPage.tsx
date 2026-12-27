@@ -12,11 +12,7 @@ export default function FollowUpsPage() {
         title="Follow-ups"
         subtitle="Patients whose review date has arrived, including dispensed prescriptions"
         icon="fa-solid fa-calendar-check"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Prescriptions', href: '/hospital/prescriptions' },
-          { label: 'Follow-ups' },
-        ]}
+        onBack={() => navigate('/hospital/prescriptions')}
         actions={
           <Button
             variant="secondary"

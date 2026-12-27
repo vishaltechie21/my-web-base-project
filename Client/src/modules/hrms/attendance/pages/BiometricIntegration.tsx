@@ -253,10 +253,6 @@ export default function BiometricIntegration() {
         title="Biometric Integration"
         subtitle="Configure and manage biometric attendance devices"
         icon="fa-solid fa-fingerprint"
-        breadcrumbs={[
-          { label: 'Attendance', href: '/hrms/attendance' },
-          { label: 'Biometric' }
-        ]}
         actions={
           <button
             onClick={() => {

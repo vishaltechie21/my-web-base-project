@@ -205,11 +205,7 @@ export default function JobApplicationDetail() {
         title={application.candidate_name}
         subtitle="Recruitment Details & Information"
         icon={<i className="fa-solid fa-file-lines text-primary text-sm" />}
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Job Applications', href: '/hrms/job-applications' },
-          { label: application.candidate_name },
-        ]}
+        onBack={() => navigate('/hrms/job-applications')}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <button

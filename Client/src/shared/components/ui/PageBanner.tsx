@@ -63,9 +63,9 @@ export function PageBanner({
   return (
     <div className={`bg-primary-50 border border-primary-100 rounded-xl sm:rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 shadow-2xs relative overflow-hidden transition-all duration-200 ${className}`}>
       {/* Top Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         {/* Left-hand side: Title & Subtitle */}
-        <div className="flex items-center gap-2.5 sm:gap-3 relative z-10 min-w-0">
+        <div className="flex min-w-[9rem] flex-1 items-center gap-2.5 sm:gap-3 relative z-10">
           {icon && (
             <div className="bg-white p-1.5 sm:p-2 rounded-lg sm:rounded-xl flex items-center justify-center border border-primary-100 shadow-2xs text-primary shrink-0" aria-hidden="true">
               <span className="text-base sm:text-lg text-primary">{icon}</span>
@@ -87,7 +87,7 @@ export function PageBanner({
         </div>
 
         {/* Right-hand side: Action Controls */}
-        <div className="flex items-center flex-wrap gap-2 relative z-10 w-full sm:w-auto justify-start sm:justify-end">
+        <div className="page-header-actions ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 relative z-10">
           {showSearch && (
             <div className="relative flex-1 sm:flex-initial min-w-[150px] sm:min-w-[180px] md:min-w-[210px]">
               <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-cyan-700 text-xs pointer-events-none" aria-hidden="true" />
@@ -107,14 +107,16 @@ export function PageBanner({
               type="button"
               onClick={onFilterClick}
               aria-pressed={isFilterActive}
-              className={`flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1 sm:py-1.5 rounded-lg transition-all duration-200 shadow-2xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+              aria-label="Filters"
+              title="Filters"
+              className={`flex items-center justify-center gap-1.5 text-xs font-medium h-8 px-3 rounded-lg transition-all duration-200 shadow-2xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                 isFilterActive
                   ? 'bg-primary-dark text-white hover:bg-primary-700 font-semibold shadow-xs'
                   : 'bg-primary hover:bg-primary-dark text-white'
               }`}
             >
               <i className="fas fa-sliders-h text-[11px]" aria-hidden="true" />
-              <span>Filters</span>
+              <span className="hidden sm:inline">Filters</span>
               {activeFiltersCount > 0 && (
                 <span className="text-[10px] px-1 py-0.2 rounded-full font-bold ml-0.5 bg-white text-primary">
                   {activeFiltersCount}
@@ -129,10 +131,10 @@ export function PageBanner({
               onClick={onRefreshClick}
               disabled={isRefreshing}
               aria-label="Refresh"
-              className="flex items-center justify-center gap-1.5 border border-neutral-200/90 bg-white hover:bg-neutral-50 active:bg-neutral-100 text-neutral-700 px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-medium transition-all duration-200 shadow-2xs cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              title="Refresh"
+              className="flex items-center justify-center h-8 w-8 border border-neutral-200/90 bg-white hover:bg-neutral-50 active:bg-neutral-100 text-neutral-700 rounded-lg text-xs font-medium transition-all duration-200 shadow-2xs cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
               <i className={`fas fa-sync-alt text-[11px] text-neutral-600 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span className="hidden sm:inline">Refresh</span>
             </button>
           )}
 

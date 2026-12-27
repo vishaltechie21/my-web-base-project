@@ -161,10 +161,6 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
         title="Supervisor Workspace"
         subtitle={`Hello, ${displayName}. Manage your team's HRMS activities and requests.`}
         icon="fa-solid fa-users-gear"
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Dashboard' }
-        ]}
       />
 
       {/* Metrics Cards Grid */}

@@ -509,10 +509,6 @@ export default function TeamDocuments() {
         title="My Team Documents"
         subtitle="View and manage documents uploaded by your team members"
         icon="fa-solid fa-folder-open"
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Team Documents' }
-        ]}
         actions={
           <button
             onClick={() => setShowUploadForm(true)}

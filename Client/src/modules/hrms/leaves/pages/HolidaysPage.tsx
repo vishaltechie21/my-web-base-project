@@ -213,7 +213,6 @@ export default function HolidaysPage() {
         key: 'date',
         header: 'Date',
         widthClassName: 'w-[18%]',
-        inDl: true,
         render: (_, row) => (
           <span className="font-medium text-neutral-800 whitespace-nowrap tabular-nums">
             {formatLeaveDate(row.date)}
@@ -224,7 +223,6 @@ export default function HolidaysPage() {
         key: 'weekday',
         header: 'Day',
         widthClassName: 'w-[16%]',
-        inDl: true,
         render: (_, row) => {
           const d = parseISO(row.date)
           return (
@@ -377,7 +375,6 @@ export default function HolidaysPage() {
         loading={loading}
         defaultItemsPerPage={10}
         itemsPerPageOptions={[10, 25, 50]}
-        mobileFallback={true}
         emptyIcon="fa-umbrella-beach"
         emptyTitle="No holidays found"
         emptyDescription={

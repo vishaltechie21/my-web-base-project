@@ -92,7 +92,6 @@ export default function PrescriptionListPage() {
       {
         key: 'prescribed_on',
         header: 'Date',
-        inDl: true,
         cell: (prescription) => (
           <span className="text-xs text-neutral-700 whitespace-nowrap">
             {formatDate(prescription.prescribed_on)}
@@ -102,7 +101,6 @@ export default function PrescriptionListPage() {
       {
         key: 'patient_name',
         header: 'Patient',
-        inDl: true,
         cell: (prescription) => (
           <span className="text-xs font-semibold text-neutral-900 truncate">
             {prescription.patient_name || 'Unknown patient'}
@@ -112,7 +110,6 @@ export default function PrescriptionListPage() {
       {
         key: 'doctor_name',
         header: 'Doctor',
-        inDl: true,
         cell: (prescription) => (
           <span className="text-xs text-neutral-700 truncate">
             {prescription.doctor_name || 'Not recorded'}
@@ -122,7 +119,6 @@ export default function PrescriptionListPage() {
       {
         key: 'diagnosis',
         header: 'Diagnosis',
-        inDl: true,
         cell: (prescription) => (
           <span className="text-xs text-neutral-600 line-clamp-2">
             {prescription.diagnosis || prescription.condition_name || '—'}
@@ -133,7 +129,6 @@ export default function PrescriptionListPage() {
         key: 'items',
         header: 'Items',
         align: 'center',
-        inDl: true,
         cell: (prescription) => (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[11px] font-semibold text-neutral-700 tabular-nums">
             <i className="fa-solid fa-pills text-[9px] text-primary" aria-hidden="true" />
@@ -156,7 +151,6 @@ export default function PrescriptionListPage() {
       {
         key: 'follow_up_date',
         header: 'Follow-up',
-        inDl: true,
         cell: (prescription) => (
           <span className="text-xs text-neutral-700 whitespace-nowrap">
             {prescription.follow_up_date ? formatDate(prescription.follow_up_date) : 'None'}
@@ -189,10 +183,6 @@ export default function PrescriptionListPage() {
         title="Prescriptions"
         subtitle="Every prescription written across the hospital"
         icon="fa-solid fa-file-prescription"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Prescriptions' },
-        ]}
         actions={
           <>
             <button
@@ -286,7 +276,6 @@ export default function PrescriptionListPage() {
         defaultItemsPerPage={PAGE_SIZE}
         defaultDensity="compact"
         stickyHeader
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-file-prescription"

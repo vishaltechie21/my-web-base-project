@@ -247,11 +247,6 @@ export default function LabTestCatalogPage() {
         title="Lab Tests"
         subtitle="Tests the lab offers, with prices, turnaround and reference ranges"
         icon="fa-solid fa-microscope"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Laboratory' },
-          { label: 'Test Catalogue' },
-        ]}
       />
 
       <EntrySearch
@@ -309,7 +304,6 @@ export default function LabTestCatalogPage() {
         itemsPerPageOptions={[10, 25, 50, 100]}
         stickyHeader
         striped
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-microscope"

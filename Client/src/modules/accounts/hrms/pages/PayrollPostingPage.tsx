@@ -5,6 +5,7 @@ import AccountsTableView, { type AccountsTableColumn } from '@accounts/dashboard
 import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBanner';
 import { accountsApi } from '@shared/api/accountsApi';
 import type { AccHrmsPayrollRunRow } from '@accounts/types';
+import { Button } from '@shared/components/ui/Button';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const fmt = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
@@ -171,13 +172,14 @@ export const PayrollPostingPage: React.FC = () => {
           { label: 'Cumulative Gross', value: fmt(totalGross), icon: 'fa-solid fa-indian-rupee-sign' },
         ]}
       >
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          iconOnly
+          icon="fa-solid fa-rotate"
+          aria-label="Refresh"
           onClick={() => void load()}
-          className="cursor-pointer rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
-        >
-          <i className="fa-solid fa-rotate mr-1.5" /> Refresh
-        </button>
+        />
       </AccountsPageHeader>
 
       {error && (

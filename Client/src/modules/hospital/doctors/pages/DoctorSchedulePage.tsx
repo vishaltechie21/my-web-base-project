@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { hospitalDoctorApi } from '@shared/api/hospitalApi';
 import { errorMessage } from '@shared/utils/formatters';
@@ -68,21 +68,7 @@ export default function DoctorSchedulePage() {
           doctor.default_slot_minutes
         } min default slot`}
         icon="fa-solid fa-calendar-days"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Doctors', href: '/hospital/doctors' },
-          { label: identity.name, href: `/hospital/doctors/${doctor.id}` },
-          { label: 'Schedule' },
-        ]}
-        actions={
-          <Link
-            to={`/hospital/doctors/${doctor.id}`}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-700 cursor-pointer"
-          >
-            <i className="fa-solid fa-user-doctor text-[11px]" aria-hidden="true" />
-            <span>Back to profile</span>
-          </Link>
-        }
+        onBack={() => navigate(`/hospital/doctors/${doctor.id}`)}
       />
 
       <DoctorScheduleEditor doctor={doctor} />

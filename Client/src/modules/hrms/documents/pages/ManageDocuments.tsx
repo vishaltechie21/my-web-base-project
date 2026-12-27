@@ -757,10 +757,6 @@ export default function ManageDocuments() {
             title="Manage Documents"
             subtitle="Manage and organize employee documents"
             icon="fa-solid fa-folder-open"
-            breadcrumbs={[
-              { label: 'Workforce', href: '/hrms' },
-              { label: 'Documents' }
-            ]}
             actions={
               <div className="flex items-center gap-2">
                 <button

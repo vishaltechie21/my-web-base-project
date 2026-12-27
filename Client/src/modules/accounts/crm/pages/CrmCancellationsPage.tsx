@@ -5,6 +5,7 @@ import AccountsTableView, { type AccountsTableColumn } from '@accounts/dashboard
 import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBanner';
 import { accountsApi } from '@shared/api/accountsApi';
 import type { AccCrmCancellationRow, AccLedger } from '@accounts/types';
+import { Button } from '@shared/components/ui/Button';
 
 export const CrmCancellationsPage: React.FC = () => {
   const [rows, setRows] = useState<AccCrmCancellationRow[]>([]);
@@ -124,9 +125,14 @@ export const CrmCancellationsPage: React.FC = () => {
           { label: 'Bank Ledgers', value: String(banks.length), icon: 'fa-solid fa-building-columns' },
         ]}
       >
-        <button type="button" onClick={() => void load()} className="cursor-pointer rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50">
-          <i className="fa-solid fa-rotate mr-1.5" /> Refresh
-        </button>
+        <Button
+          variant="secondary"
+          size="sm"
+          iconOnly
+          icon="fa-solid fa-rotate"
+          aria-label="Refresh"
+          onClick={() => void load()}
+        />
       </AccountsPageHeader>
 
       {error && <AccountsErrorBanner title="Could not load cancellations" message={error} onRetry={() => void load()} />}

@@ -1,4 +1,5 @@
-import React from 'react'
+import React, { useState } from 'react'
+import { cn } from '@shared/utils/cn'
 
 export interface FilterOption {
   value: string
@@ -37,6 +38,12 @@ export interface FilterBarProps {
   className?: string
 }
 
+const SELECT_CLASS =
+  'w-full min-w-0 sm:w-auto px-3 py-1.5 text-xs sm:text-sm bg-white border border-neutral-300 rounded-lg text-neutral-700 font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer'
+
+const DATE_CLASS =
+  'min-w-0 flex-1 sm:flex-none px-2.5 py-1.5 text-xs sm:text-sm bg-white border border-neutral-300 rounded-lg text-neutral-700 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20'
+
 const DEFAULT_STATUS_OPTIONS: FilterOption[] = [
   { value: 'all', label: 'All Statuses' },
   { value: 'pending', label: 'Pending' },
@@ -63,7 +70,15 @@ export function FilterBar({
   hasActiveFilters,
   className = '',
 }: FilterBarProps) {
+  const [open, setOpen] = useState(false)
   const showDateRange = Boolean(onStartDateChange || onEndDateChange)
+  const hasFilters = Boolean(onStatusChange || selectFilters?.length || showDateRange || extraFilters)
+  const activeCount = [
+    statusValue && statusValue !== 'all',
+    ...(selectFilters ?? []).map((f) => f.value && f.value !== 'all'),
+    startDate,
+    endDate,
+  ].filter(Boolean).length
   const inferredActive =
     hasActiveFilters ??
     Boolean(
@@ -82,7 +97,7 @@ export function FilterBar({
     >
       <div className="flex flex-wrap items-center gap-2.5">
         {onSearchChange && (
-          <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+          <div className="relative flex-1 min-w-0 sm:min-w-[200px] sm:max-w-xs">
             <i
               className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 text-xs pointer-events-none"
               aria-hidden="true"
@@ -98,12 +113,34 @@ export function FilterBar({
           </div>
         )}
 
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+            className={cn(
+              'inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 text-xs font-semibold text-neutral-700 sm:hidden',
+              !onSearchChange && 'flex-1'
+            )}
+          >
+            <i className="fas fa-sliders text-[11px]" aria-hidden="true" />
+            Filters
+            {activeCount > 0 && (
+              <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold leading-4 text-white">
+                {activeCount}
+              </span>
+            )}
+          </button>
+        )}
+
+        {/* Folded behind the button on a phone, so the list is not pushed off screen. */}
+        <div className={cn(open ? 'grid' : 'hidden', 'w-full grid-cols-2 gap-2.5 sm:contents')}>
         {onStatusChange && (
           <select
             value={statusValue ?? 'all'}
             onChange={(e) => onStatusChange(e.target.value)}
             aria-label="Filter by status"
-            className="px-3 py-1.5 text-xs sm:text-sm bg-white border border-neutral-300 rounded-lg text-neutral-700 font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+            className={SELECT_CLASS}
           >
             {statusOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -120,7 +157,7 @@ export function FilterBar({
               value={filter.value}
               onChange={(e) => filter.onChange(e.target.value)}
               aria-label={filter.label}
-              className="px-3 py-1.5 text-xs sm:text-sm bg-white border border-neutral-300 rounded-lg text-neutral-700 font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+              className={SELECT_CLASS}
             >
               {filter.allLabel && <option value="all">{filter.allLabel}</option>}
               {filter.options.map((opt) => (
@@ -133,7 +170,7 @@ export function FilterBar({
         ))}
 
         {showDateRange && (
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="col-span-2 flex items-center gap-1.5 sm:flex-wrap">
             {onStartDateChange && (
               <input
                 type="date"
@@ -141,7 +178,7 @@ export function FilterBar({
                 onChange={(e) => onStartDateChange(e.target.value)}
                 aria-label="From date"
                 title="From date"
-                className="px-2.5 py-1.5 text-xs sm:text-sm bg-white border border-neutral-300 rounded-lg text-neutral-700 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className={DATE_CLASS}
               />
             )}
             <span className="text-xs text-neutral-500 font-medium" aria-hidden="true">
@@ -155,13 +192,14 @@ export function FilterBar({
                 onChange={(e) => onEndDateChange(e.target.value)}
                 aria-label="To date"
                 title="To date"
-                className="px-2.5 py-1.5 text-xs sm:text-sm bg-white border border-neutral-300 rounded-lg text-neutral-700 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className={DATE_CLASS}
               />
             )}
           </div>
         )}
 
-        {extraFilters}
+        {extraFilters && <div className="col-span-2 grid min-w-0 gap-2.5 sm:contents">{extraFilters}</div>}
+        </div>
 
         {onReset && inferredActive && (
           <button

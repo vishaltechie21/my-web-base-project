@@ -4,6 +4,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { inventoryDashboardService, type UnitDetail } from '@crm/inventory/api/inventoryDashboardService'
 import { UI_TERMINOLOGY } from '@shared/constants/terminology'
 import Loader from '@shared/components/Loader'
+import { Button } from '@shared/components/ui/Button'
 
 export default function InventoryStatusDetails() {
     const { data: profile } = useProfile()
@@ -62,13 +63,14 @@ export default function InventoryStatusDetails() {
         <div className="mx-auto w-full max-w-7xl pb-12 p-4">
             <div className="mb-8 flex items-center justify-between">
                 <div>
-                    <button 
-                        onClick={() => navigate(-1)}
-                        className="mb-4 text-sm font-medium text-primary hover:text-primary-dark transition-colors flex items-center gap-2"
-                    >
-                        <i className="fas fa-arrow-left"></i>
-                        Back to Dashboard
-                    </button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      iconOnly
+                      icon="fas fa-arrow-left"
+                      aria-label="Back to Dashboard"
+                      onClick={() => navigate(-1)}
+                    />
                     <h1 className="text-3xl font-bold text-neutral-800 capitalize">
                         {days === 0 ? "Today's " : days !== undefined ? `Recent ` : "Total "}
                         {statusDisplayName} Units

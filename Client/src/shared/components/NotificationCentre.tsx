@@ -72,7 +72,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
       // Leave management
       case 'leave_request':
-        return '/hrms/leaves/approvals';
+        return '/hrms/leaves/team';
       case 'leave_approved':
       case 'leave_rejected':
         return '/hrms/leaves';

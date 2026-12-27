@@ -337,17 +337,7 @@ export default function EmployeePerformancePage() {
         title={employee?.name || 'Employee'}
         subtitle={`${employee?.role ? employee.role.charAt(0).toUpperCase() + employee.role.slice(1) : 'Employee'} • ${employee?.email || ''}`}
         icon="fas fa-user-circle"
-        actions={
-          !isViewingOwn ? (
-            <button
-              onClick={() => navigate('/hrms/performance')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 shadow-xs cursor-pointer"
-            >
-              <i className="fas fa-arrow-left text-xs"></i>
-              <span>Back</span>
-            </button>
-          ) : undefined
-        }
+        onBack={!isViewingOwn ? () => navigate('/hrms/performance') : undefined}
       />
 
       {/* Summary Cards */}

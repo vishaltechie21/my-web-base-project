@@ -11,6 +11,7 @@ import type {
 } from '@shared/types/subscription'
 import type { CRMFeature, CrmUserProfile } from '@shared/types/user'
 import { formatCurrency, moduleDescription, moduleIcon, moduleLabel } from '@shared/utils/subscriptionUtils'
+import { Button } from '@shared/components/ui/Button'
 
 interface CreateSubscriptionForm {
   organizationId: string
@@ -200,9 +201,14 @@ export default function CreateSubscription() {
             <p className="text-sm text-neutral-500">Create an organization subscription and sync module access.</p>
           </div>
         </div>
-        <button type="button" onClick={() => navigate('/subscriptions/active')} className="rounded-lg border border-neutral-200 px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-50">
-          <i className="fas fa-arrow-left mr-2" />Back to subscriptions
-        </button>
+        <Button
+          variant="secondary"
+          size="sm"
+          iconOnly
+          icon="fas fa-arrow-left"
+          aria-label="Back to subscriptions"
+          onClick={() => navigate('/subscriptions/active')}
+        />
       </div>
 
       <div className="rounded-lg bg-white p-4 shadow-sm ring-1 ring-neutral-200">

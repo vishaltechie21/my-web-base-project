@@ -25,6 +25,7 @@ import {
   statusBadgeVariant,
 } from '@hospital/prescriptions/components/prescriptionFormat';
 import { doctorIdentity } from '@hospital/doctors/components/doctorFormat';
+import { Button } from '@shared/components/ui/Button';
 
 /**
  * Print rules live with the page that needs them: the app shell is global and
@@ -201,21 +202,17 @@ export default function PrescriptionDetailPage() {
             prescription.prescribed_on
           )}`}
           icon="fa-solid fa-file-prescription"
-          breadcrumbs={[
-            { label: 'Hospital', href: '/hospital/dashboard' },
-            { label: 'Prescriptions', href: '/hospital/prescriptions' },
-            { label: prescription.prescription_no },
-          ]}
+          onBack={() => navigate('/hospital/prescriptions')}
           actions={
             <>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
+                iconOnly
+                icon="fa-solid fa-print"
+                aria-label="Print"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-700 cursor-pointer"
-              >
-                <i className="fa-solid fa-print text-[11px]" aria-hidden="true" />
-                <span>Print</span>
-              </button>
+              />
               <button
                 type="button"
                 onClick={() => setEditOpen(true)}

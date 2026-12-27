@@ -233,7 +233,6 @@ export default function OffboardingDashboard() {
         header: 'Exit Date',
         icon: 'fa-calendar-alt',
         widthClassName: 'w-[14%]',
-        inDl: true,
         render: (_, row) => (
           <span className="text-xs sm:text-sm text-neutral-700 whitespace-nowrap">
             {formatDate(row.exit_date)}
@@ -245,7 +244,6 @@ export default function OffboardingDashboard() {
         header: 'Assigned HR',
         icon: 'fa-user-tie',
         widthClassName: 'w-[22%]',
-        inDl: true,
         render: (_, row) =>
           row.assigned_hr?.name ? (
             <div className="min-w-0">
@@ -271,7 +269,6 @@ export default function OffboardingDashboard() {
         header: 'Progress',
         icon: 'fa-chart-line',
         widthClassName: 'w-[14%]',
-        inDl: true,
         render: (_, row) => {
           const totalItems = row.checklist_template?.items.length ?? 0
           if (totalItems === 0) {
@@ -403,7 +400,6 @@ export default function OffboardingDashboard() {
         loading={loading}
         defaultItemsPerPage={defaultItemsPerPage}
         itemsPerPageOptions={[10, 20, 50, 100]}
-        mobileFallback={true}
         emptyIcon="fa-user-minus"
         emptyTitle="No offboarding records found"
         emptyDescription={

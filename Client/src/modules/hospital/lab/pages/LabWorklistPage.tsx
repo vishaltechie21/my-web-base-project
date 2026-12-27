@@ -25,6 +25,7 @@ import {
   waitingFor,
   waitingMinutes,
 } from '@hospital/lab/components/labFormat';
+import { Button } from '@shared/components/ui/Button';
 
 /** The bench screen is left open all day, so it polls. */
 const REFRESH_MS = 60_000;
@@ -270,11 +271,6 @@ export default function LabWorklistPage() {
         title="Lab Worklist"
         subtitle="Open orders on the bench, highest priority first"
         icon="fa-solid fa-flask-vial"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Laboratory' },
-          { label: 'Worklist' },
-        ]}
         actions={
           <div className="flex items-center gap-2">
             <span className="hidden text-[11px] font-medium text-neutral-500 sm:inline">
@@ -285,18 +281,15 @@ export default function LabWorklistPage() {
                   })}`
                 : 'Auto-refreshes every 60s'}
             </span>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon={`fa-solid fa-rotate ${refreshing ? 'fa-spin' : ''}`}
+              aria-label="Refresh"
               onClick={() => void load(true)}
               disabled={loading || refreshing}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 disabled:opacity-60"
-            >
-              <i
-                className={`fa-solid fa-rotate text-[11px] ${refreshing ? 'fa-spin' : ''}`}
-                aria-hidden
-              />
-              Refresh
-            </button>
+            />
             <button
               type="button"
               onClick={() => navigate('/hospital/lab/orders')}
@@ -360,7 +353,6 @@ export default function LabWorklistPage() {
         itemsPerPageOptions={[10, 25, 50, 100]}
         stickyHeader
         striped
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-flask-vial"

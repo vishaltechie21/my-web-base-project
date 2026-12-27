@@ -148,20 +148,7 @@ export default function CreateNotice() {
                 title={formData.notice_type === 'birthday' ? 'Add New Birthday' : 'Add New Notice'}
                 subtitle="Create a new announcement for your organization"
                 icon={formData.notice_type === 'birthday' ? 'fa-solid fa-cake-candles' : 'fa-solid fa-bullhorn'}
-                breadcrumbs={[
-                    { label: 'Workforce', href: '/hrms' },
-                    { label: 'Notices', href: '/hr/notices' },
-                    { label: 'Create' }
-                ]}
-                actions={
-                    <button
-                        onClick={() => navigate('/hr/notices')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-lg shadow-2xs transition-colors cursor-pointer"
-                    >
-                        <i className="fas fa-arrow-left text-xs"></i>
-                        <span>Back to Notices</span>
-                    </button>
-                }
+                onBack={() => navigate('/hr/notices')}
             />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">

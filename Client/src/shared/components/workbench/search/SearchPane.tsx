@@ -103,13 +103,13 @@ export function SearchPane<T>({
         falls back to appending its own strip, which is why Compact used to
         float alone on a line of its own under the chips.
       */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+      <div className="flex flex-col justify-between gap-x-3 gap-y-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-1 sm:flex-row sm:flex-wrap sm:items-center">
           <SearchInput
             value={search}
             onChange={onSearchChange}
             {...(searchPlaceholder ? { placeholder: searchPlaceholder } : {})}
-            className="min-w-52 max-w-xs"
+            className="sm:min-w-52 sm:max-w-xs"
           />
           {chips && chips.length > 0 && onChipChange && (
             <CountChips chips={chips} value={chipValue ?? chips[0]?.key ?? ''} onChange={onChipChange} />

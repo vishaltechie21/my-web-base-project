@@ -16,11 +16,7 @@ export default function TodayQueuePage() {
         title="Today's Queue"
         subtitle={format(new Date(), 'EEEE, dd MMM yyyy')}
         icon="fa-solid fa-list-check"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Appointments', href: '/hospital/appointments' },
-          { label: 'Today' },
-        ]}
+        onBack={() => navigate('/hospital/appointments')}
         actions={
           hasPermission('manage_hospital_appointments') && (
             <Button

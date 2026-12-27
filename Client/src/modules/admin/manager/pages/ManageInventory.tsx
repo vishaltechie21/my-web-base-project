@@ -7,6 +7,7 @@ import Loader from '@shared/components/Loader'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
 import { canUserViewUnitsGrid, canUserViewUnitsTable, isPlotHoldOwnedByUser, isPlotSoldOwnedByUser } from '@shared/utils/unitsAccess'
+import { Button } from '@shared/components/ui/Button'
 
 export default function ManageInventory() {
     const navigate = useNavigate()
@@ -192,13 +193,14 @@ export default function ManageInventory() {
         return (
             <div className="mx-auto w-full max-w-7xl pb-12 p-4">
                 <div className="mb-8">
-                    <button 
-                        onClick={() => setSelectedProject(null)}
-                        className="mb-4 text-sm font-medium text-primary hover:text-primary-dark transition-colors flex items-center gap-2 cursor-pointer"
-                    >
-                        <i className="fas fa-arrow-left"></i>
-                        Back to Projects
-                    </button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      iconOnly
+                      icon="fas fa-arrow-left"
+                      aria-label="Back to Projects"
+                      onClick={() => setSelectedProject(null)}
+                    />
                     <h1 className="text-3xl font-bold text-neutral-800">
                          {selectedProject.name} - Inventory
                     </h1>

@@ -586,7 +586,6 @@ export default function LeaveBalance() {
         key: `lt_${lt.id}`,
         header: lt.name,
         align: 'center',
-        inDl: true,
         render: (_, row) => {
           const item = row.byType[lt.id]
           if (!item) return <span className="text-neutral-400">—</span>
@@ -613,7 +612,6 @@ export default function LeaveBalance() {
         key: 'other_types',
         header: `+${extraLeaveTypes.length} More`,
         align: 'center',
-        inDl: true,
         render: (_, row) => {
           const sumAvail = extraLeaveTypes.reduce(
             (s, lt) => s + (row.byType[lt.id]?.available ?? 0),
@@ -639,7 +637,6 @@ export default function LeaveBalance() {
         align: 'right',
         widthClassName: 'w-[10%]',
         sortable: true,
-        inDl: true,
         render: (_, row) => (
           <span className="font-semibold text-neutral-800 tabular-nums">{row.totalUsed}</span>
         ),
@@ -683,7 +680,6 @@ export default function LeaveBalance() {
         key: 'dates',
         header: 'Dates',
         widthClassName: 'w-[24%]',
-        inDl: true,
         render: (_, row) => (
           <DateRangeCell
             startDate={row.start_date}
@@ -700,7 +696,6 @@ export default function LeaveBalance() {
         header: 'Deducted',
         align: 'right',
         widthClassName: 'w-[12%]',
-        inDl: true,
         render: (_, row) => (
           <span className="font-semibold text-neutral-800 tabular-nums">
             {row.is_short_leave ? `${row.sl_hours ?? 0}h` : `${row.total_days}d`}
@@ -711,7 +706,6 @@ export default function LeaveBalance() {
         key: 'reason',
         header: 'Reason',
         widthClassName: 'w-[22%]',
-        inDl: true,
         render: (_, row) => (
           <span className="block truncate text-xs text-neutral-600" title={row.reason || undefined}>
             {row.reason?.trim() ? row.reason : <span className="text-neutral-400 italic">—</span>}
@@ -880,7 +874,6 @@ export default function LeaveBalance() {
             loading={loading}
             defaultItemsPerPage={10}
             itemsPerPageOptions={[10, 25, 50, 100]}
-            mobileFallback={true}
             emptyIcon="fa-users-slash"
             emptyTitle="No employees found"
             emptyDescription={
@@ -951,7 +944,6 @@ export default function LeaveBalance() {
                     showSearch={false}
                     defaultItemsPerPage={5}
                     itemsPerPageOptions={[5, 10]}
-                    mobileFallback={true}
                     emptyIcon="fa-history"
                     emptyTitle="No leave deductions"
                     emptyDescription={`No approved or pending leaves recorded for ${year}.`}
@@ -993,7 +985,6 @@ export default function LeaveBalance() {
             striped={true}
             defaultItemsPerPage={5}
             itemsPerPageOptions={[5, 10, 20]}
-            mobileFallback={true}
             emptyIcon="fa-history"
             emptyTitle="No recent deductions"
             emptyDescription={`You have no approved or pending leave requests for ${year}.`}

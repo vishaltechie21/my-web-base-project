@@ -62,7 +62,7 @@ const COMMAND_ITEMS: CommandItem[] = [
   { id: 'hrms-att', label: 'Attendance', path: '/hrms/attendance', module: 'hrms', section: 'Time', icon: 'fa-clock', keywords: 'biometric checkin punch' },
   { id: 'hrms-att-today', label: "Today's Attendance", path: '/hrms/attendance/today', module: 'hrms', section: 'Time', icon: 'fa-calendar-day', keywords: 'present absent late' },
   { id: 'hrms-leaves', label: 'Leaves', path: '/hrms/leaves', module: 'hrms', section: 'Time', icon: 'fa-umbrella-beach', keywords: 'holiday approvals' },
-  { id: 'hrms-payroll', label: 'Payroll Dashboard', path: '/hrms/payroll/dashboard', module: 'hrms', section: 'Payroll', icon: 'fa-money-check-dollar', keywords: 'salary ctc' },
+  { id: 'hrms-payroll', label: 'Payroll Dashboard', path: '/hrms/payroll', module: 'hrms', section: 'Payroll', icon: 'fa-money-check-dollar', keywords: 'salary ctc' },
   { id: 'hrms-payroll-run', label: 'Monthly Payroll Run', path: '/hrms/payroll/monthly-run', module: 'hrms', section: 'Payroll', icon: 'fa-play', keywords: 'process calculate lock' },
   { id: 'hrms-salary-setup', label: 'Salary Setup', path: '/hrms/payroll/masters/salary-setup', module: 'hrms', section: 'Payroll', icon: 'fa-sliders', keywords: 'components structures pf esi' },
   { id: 'hrms-payslips', label: 'Payslips', path: '/hrms/payroll/payslips', module: 'hrms', section: 'Payroll', icon: 'fa-file-pdf', keywords: 'salary slip' },

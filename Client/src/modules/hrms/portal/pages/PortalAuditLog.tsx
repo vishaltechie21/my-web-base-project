@@ -101,7 +101,6 @@ export default function PortalAuditLog() {
             loading={isLoading}
             keyExtractor={(item) => item.id}
             emptyMessage="No configuration changes recorded yet."
-            mobileFallback={true}
           />
         </div>
       )}

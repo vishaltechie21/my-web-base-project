@@ -410,13 +410,14 @@ export default function WhatsAppTemplates() {
 
       <div className="mb-6 flex justify-between items-center">
         <p className="text-neutral-600">Showing {filteredTemplates.length} of {templates.length} templates</p>
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
+          iconOnly
+          icon={`fas fa-sync-alt ${loading ? 'fa-spin' : ''}`}
+          aria-label="Refresh"
           onClick={fetchData}
-          className="text-primary hover:text-primary-dark font-medium flex items-center"
-        >
-          <i className={`fas fa-sync-alt mr-2 ${loading ? 'fa-spin' : ''}`}></i>
-          Refresh
-        </button>
+        />
       </div>
 
       {loading ? (

@@ -160,15 +160,9 @@ export default function EmployeeAppraisalView() {
         title={employeeData?.name || 'Employee Appraisal'}
         subtitle={`${employeeData?.designation || ''} • ${employeeData?.department || ''}`}
         icon="fas fa-award"
+        onBack={() => navigate('/hrms/appraisal')}
         actions={
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={() => navigate('/hrms/appraisal')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 shadow-xs cursor-pointer"
-            >
-              <i className="fas fa-arrow-left text-xs"></i>
-              <span>Back to Appraisals</span>
-            </button>
             <div className="bg-white px-3.5 py-1.5 rounded-xl shadow-xs border border-neutral-200/80 flex items-center gap-3">
               <span className="text-neutral-500 text-xs font-medium">Salary</span>
               {isEditingSalary ? (

@@ -423,20 +423,20 @@ export default function MetaManualLinkPage() {
             </p>
 
                 
-            <div className="flex items-center mt-6 space-x-4">
+            <div className="flex items-center mt-6 gap-2 text-xs sm:gap-4 sm:text-base">
               <div className={`flex items-center ${step >= 1 ? 'text-primary' : 'text-neutral-400'}`}>
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 1 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>1</div>
-                <span className="ml-2 font-medium">Credentials</span>
+                <span className="ml-1 sm:ml-2 font-medium">Credentials</span>
               </div>
-              <div className="w-16 h-0.5 bg-neutral-200"></div>
+              <div className="w-4 sm:w-16 h-0.5 bg-neutral-200"></div>
               <div className={`flex items-center ${step >= 2 ? 'text-primary' : 'text-neutral-400'}`}>
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 2 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>2</div>
-                <span className="ml-2 font-medium">Sync Forms</span>
+                <span className="ml-1 sm:ml-2 font-medium">Sync Forms</span>
               </div>
-              <div className="w-16 h-0.5 bg-neutral-200"></div>
+              <div className="w-4 sm:w-16 h-0.5 bg-neutral-200"></div>
               <div className={`flex items-center ${step >= 3 ? 'text-primary' : 'text-neutral-400'}`}>
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 3 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>3</div>
-                <span className="ml-2 font-medium">Webhooks</span>
+                <span className="ml-1 sm:ml-2 font-medium">Webhooks</span>
               </div>
             </div>
           </div>
@@ -492,12 +492,14 @@ export default function MetaManualLinkPage() {
                 <div className="bg-white rounded-xl shadow-lg overflow-hidden">
                   <div className="px-6 py-4 border-b border-neutral-100 flex justify-between items-center">
                     <h2 className="text-lg font-bold text-neutral-800">Active Lead Gen Forms</h2>
-                      <button
-                          onClick={() => config && fetchFormsFromMeta(config)}
-                          className="text-primary hover:text-primary-dark text-sm"
-                      >
-                          <i className="fas fa-sync mr-1"></i> Refresh List
-                      </button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        iconOnly
+                        icon="fas fa-sync"
+                        aria-label="Refresh List"
+                        onClick={() => config && fetchFormsFromMeta(config)}
+                      />
                   </div>
 
                   {loading && activeForms.length === 0 ? (

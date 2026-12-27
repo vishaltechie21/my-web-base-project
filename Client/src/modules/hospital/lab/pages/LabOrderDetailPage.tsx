@@ -21,6 +21,7 @@ import {
   formatMoney,
   priorityMeta,
 } from '@hospital/lab/components/labFormat';
+import { Button } from '@shared/components/ui/Button';
 
 interface ResultDraft {
   result_value: string;
@@ -343,30 +344,17 @@ export default function LabOrderDetailPage() {
           title={`Lab Order ${order.order_no}`}
           subtitle={`${order.patient_name || 'Patient'} · ordered ${formatDateTime(order.ordered_at)}`}
           icon="fa-solid fa-file-waveform"
-          breadcrumbs={[
-            { label: 'Hospital', href: '/hospital/dashboard' },
-            { label: 'Laboratory' },
-            { label: 'Orders', href: '/hospital/lab/orders' },
-            { label: order.order_no },
-          ]}
-          actions={
+          onBack={() => navigate('/hospital/lab/orders')}
+        actions={
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => navigate('/hospital/lab/orders')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50"
-              >
-                <i className="fa-solid fa-arrow-left text-[11px]" aria-hidden />
-                Back
-              </button>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
+                iconOnly
+                icon="fa-solid fa-print"
+                aria-label="Print Report"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50"
-              >
-                <i className="fa-solid fa-print text-[11px]" aria-hidden />
-                Print Report
-              </button>
+              />
               {nextStep && (
                 <button
                   type="button"

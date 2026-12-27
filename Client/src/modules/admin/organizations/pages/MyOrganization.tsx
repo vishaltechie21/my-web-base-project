@@ -1928,7 +1928,7 @@ export default function MyOrganization() {
             )}
 
             {/* Main table card */}
-            <div className="flex-1 bg-background-secondary rounded-lg shadow-lg border flex flex-col min-h-0">
+            <div className="flex-1 min-w-0 bg-background-secondary rounded-lg shadow-lg border flex flex-col min-h-0">
 
               {/* Card header: title + count + tabs */}
               <div className="px-6 py-4 border-b border-neutral-200 flex-shrink-0">

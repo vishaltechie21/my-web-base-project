@@ -22,6 +22,7 @@ import {
   formatDate,
   formatMoney,
 } from '../components/billingFormat';
+import { Button } from '@shared/components/ui/Button';
 
 const PAGE_SIZE = 25;
 
@@ -128,8 +129,6 @@ export default function InvoiceListPage() {
         key: 'invoice_no',
         header: 'Invoice No',
         icon: 'fa-hashtag',
-        isTitle: false,
-        inDl: true,
         cell: (invoice) => (
           <span className="font-mono text-xs font-bold text-primary">{invoice.invoice_no}</span>
         ),
@@ -234,16 +233,11 @@ export default function InvoiceListPage() {
   const rangeEnd = total === 0 ? 0 : Math.min(page * PAGE_SIZE, total);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-6">
+    <div className="mx-auto max-w-7xl space-y-4 pt-2 sm:p-6">
       <PageHeader
         title="Invoices"
         subtitle="Every billed encounter, with what has been collected against it."
         icon="fa-solid fa-file-invoice-dollar"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Billing' },
-          { label: 'Invoices' },
-        ]}
         actions={
           <>
             <button
@@ -333,20 +327,16 @@ export default function InvoiceListPage() {
         showSearch={false}
         showItemsPerPageSelector={false}
         defaultItemsPerPage={PAGE_SIZE}
-        mobileFallback
         headerActions={
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
+            iconOnly
+            icon={`fa-solid fa-rotate-right ${loading ? 'fa-spin' : ''}`}
+            aria-label="Refresh"
             onClick={() => void loadInvoices()}
             disabled={loading}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50"
-          >
-            <i
-              className={`fa-solid fa-rotate-right text-[11px] ${loading ? 'fa-spin' : ''}`}
-              aria-hidden
-            />
-            Refresh
-          </button>
+          />
         }
       />
 

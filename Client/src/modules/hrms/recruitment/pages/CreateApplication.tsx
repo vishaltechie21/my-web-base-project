@@ -238,20 +238,7 @@ export default function CreateApplication() {
         title="Create Application"
         subtitle="Add a new candidate to recruitment"
         icon="fa-solid fa-user-plus"
-        breadcrumbs={[
-          { label: 'Recruitment', href: '/hrms/recruitment' },
-          { label: 'Applications', href: '/hrms/job-applications' },
-          { label: 'Create' }
-        ]}
-        actions={
-          <button
-            onClick={() => navigate('/hrms/job-applications')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-lg shadow-2xs transition-colors cursor-pointer"
-          >
-            <i className="fas fa-arrow-left text-xs"></i>
-            <span>Back to Applications</span>
-          </button>
-        }
+        onBack={() => navigate('/hrms/job-applications')}
       />
 
       {/* Tab Switcher */}

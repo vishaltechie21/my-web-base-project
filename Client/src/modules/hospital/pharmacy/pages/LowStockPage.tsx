@@ -23,6 +23,7 @@ import {
   resolveStockStatus,
   shortfallOf,
 } from '@hospital/pharmacy/components/pharmacyFormat';
+import { Button } from '@shared/components/ui/Button';
 
 export default function LowStockPage() {
   const navigate = useNavigate();
@@ -205,25 +206,17 @@ export default function LowStockPage() {
         title="Low Stock"
         subtitle="Items at or below their reorder level -- order these before they run out"
         icon="fa-solid fa-triangle-exclamation"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Pharmacy' },
-          { label: 'Low Stock' },
-        ]}
         actions={
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}
+              aria-label="Refresh"
               onClick={() => void load()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 disabled:opacity-60"
-            >
-              <i
-                className={`fa-solid fa-rotate text-[11px] ${loading ? 'fa-spin' : ''}`}
-                aria-hidden
-              />
-              Refresh
-            </button>
+            />
             <button
               type="button"
               onClick={() => {
@@ -314,7 +307,6 @@ export default function LowStockPage() {
         itemsPerPageOptions={[10, 25, 50, 100]}
         stickyHeader
         striped
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-circle-check"

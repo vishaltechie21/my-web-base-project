@@ -82,11 +82,7 @@ export default function HrEmployees() {
         title="My Employees"
         subtitle="Monitor every agent and manager assigned to you"
         icon={<i className="fa-solid fa-users text-primary text-sm" />}
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Employees', href: '/hrms/employees' },
-          { label: 'My Employees' },
-        ]}
+        onBack={() => navigate('/hrms/employees')}
       />
 
       <div className="bg-white border border-neutral-200/80 rounded-xl shadow-2xs p-4 sm:p-6">

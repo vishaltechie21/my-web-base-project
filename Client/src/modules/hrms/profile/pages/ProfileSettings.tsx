@@ -435,10 +435,6 @@ export default function HrmsProfileSettings() {
         title="Profile Settings"
         subtitle="Manage your account settings and preferences"
         icon="fa-solid fa-user-gear"
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Settings' }
-        ]}
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

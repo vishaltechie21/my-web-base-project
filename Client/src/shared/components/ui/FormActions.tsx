@@ -27,7 +27,7 @@ export function FormActions({
 }: FormActionsProps) {
   return (
     <ModalActions>
-      {summary && <div className="text-xs text-neutral-600 sm:mr-auto">{summary}</div>}
+      {summary && <div className="w-full text-xs text-neutral-600 sm:mr-auto sm:w-auto">{summary}</div>}
       <Button variant="secondary" size="sm" onClick={onCancel} disabled={saving}>
         Cancel
       </Button>

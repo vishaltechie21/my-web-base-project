@@ -24,7 +24,6 @@ import {
   errorMessage,
   formatTime,
   PRIMARY_BUTTON_CLASS,
-  SECONDARY_BUTTON_CLASS,
 } from '@hospital/dashboard/components/hospitalFormat';
 import {
   appointmentStatusLabel,
@@ -34,6 +33,7 @@ import {
   nextQueueAction,
   QUEUE_GROUPS,
 } from '@hospital/appointments/components/appointmentStatus';
+import { Button } from '@shared/components/ui/Button';
 
 const PAGE_LIMIT = 100;
 const MAX_PAGES = 5;
@@ -162,18 +162,16 @@ export default function TodayQueueBoard({ doctorId, renderActions }: TodayQueueB
             {item.label} <strong className="text-neutral-900">{item.value}</strong>
           </span>
         ))}
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          iconOnly
+          icon={`fa-solid fa-rotate-right ${refreshing ? 'fa-spin' : ''}`}
+          aria-label="Refresh"
           onClick={() => void load(true)}
           disabled={refreshing}
-          className={`${SECONDARY_BUTTON_CLASS} ml-auto`}
-        >
-          <i
-            className={`fa-solid fa-rotate-right text-[11px] ${refreshing ? 'fa-spin' : ''}`}
-            aria-hidden
-          />
-          <span>Refresh</span>
-        </button>
+          className="ml-auto"
+        />
       </div>
 
       {error && appointments.length === 0 ? (

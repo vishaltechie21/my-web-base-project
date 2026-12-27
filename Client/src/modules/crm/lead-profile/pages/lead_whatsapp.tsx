@@ -9,6 +9,7 @@ import { supabase } from '@core/supabase/client';
 import { metaSocket } from '@core/realtime/socket';
 import type { WhatsAppTemplate } from '@crm/integrations/api/whatsappService';
 import { FormField, Select, Textarea, PageHeader } from '@shared/components/ui';
+import { Button } from '@shared/components/ui/Button';
 
 interface Message {
     id: string;
@@ -534,14 +535,15 @@ export default function LeadWhatsapp() {
                         <div className="mb-6">
                             <div className="flex items-center justify-between">
                                 <label className="block text-sm font-medium text-neutral-600 mb-2">Chat History</label>
-                                <button
-                                    onClick={refreshChatHistory}
-                                    disabled={fetchingHistory}
-                                    className="px-3 py-2 text-sm border border-neutral-300 rounded-lg hover:bg-neutral-100 transition-colors duration-200 flex items-center"
-                                >
-                                    <i className={`fas fa-sync-alt mr-2 ${fetchingHistory ? 'fa-spin' : ''}`}></i>
-                                    Refresh
-                                </button>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  iconOnly
+                                  icon={`fas fa-sync-alt ${fetchingHistory ? 'fa-spin' : ''}`}
+                                  aria-label="Refresh"
+                                  onClick={refreshChatHistory}
+                                  disabled={fetchingHistory}
+                                />
                             </div>
                             <div className="bg-neutral-50 rounded-lg p-4 h-[400px] overflow-y-auto flex flex-col">
                                 {fetchingHistory ? (

@@ -377,10 +377,6 @@ export default function Departments() {
             title="Department Management"
             subtitle="Manage departments, members & capacity"
             icon="fa-solid fa-sitemap"
-            breadcrumbs={[
-              { label: 'Workforce', href: '/hrms' },
-              { label: 'Departments' }
-            ]}
             actions={
               canManageDepartments ? (
                 <button

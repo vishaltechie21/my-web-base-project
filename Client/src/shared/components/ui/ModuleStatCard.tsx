@@ -131,7 +131,7 @@ export default function ModuleStatCard({
   }
 
   const shellClass = [
-    'group flex h-full min-h-[76px] w-full items-center gap-3.5 rounded-2xl border bg-white p-4 text-left transition-all duration-200',
+    'group flex h-full min-h-[76px] w-full items-center gap-2.5 rounded-2xl border bg-white p-3 text-left sm:gap-3.5 sm:p-4 transition-all duration-200',
     isActive
       ? 'border-primary ring-2 ring-primary/20 shadow-sm'
       : 'border-neutral-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]',
@@ -170,7 +170,7 @@ export default function ModuleStatCard({
             {label}
           </span>
         </span>
-        <span className="mt-0.5 flex items-baseline gap-2 min-w-0">
+        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 min-w-0">
           <span className="truncate text-xl font-bold leading-tight text-neutral-900">
             {value}
           </span>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Button } from '@shared/components/ui/Button'
 
 export default function Support() {
   const [activeTab, setActiveTab] = useState<'faq' | 'contact'>('faq')
@@ -9,10 +9,14 @@ export default function Support() {
       <div className="mx-auto w-full max-w-7xl px-4 py-10">
         
         <div className="mb-4">
-          <Link to="/login" className="inline-flex items-center text-primary hover:text-primary-dark transition-colors">
-            <i className="fas fa-arrow-left mr-2"></i>
-            Back to Login
-          </Link>
+          <Button
+            variant="secondary"
+            size="sm"
+            iconOnly
+            icon="fas fa-arrow-left"
+            aria-label="Back to Login"
+            to="/login"
+          />
         </div>
 
         

@@ -512,21 +512,7 @@ export default function CreateOnboarding() {
         title="Create New Onboarding"
         subtitle="Fill employee profile and start onboarding process"
         icon="fa-solid fa-user-plus"
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Onboarding', href: '/hrms/onboarding' },
-          { label: 'Create' }
-        ]}
-        actions={
-          <button
-            type="button"
-            onClick={() => void attemptNavigation('/hrms/onboarding')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-lg shadow-2xs transition-colors cursor-pointer"
-          >
-            <i className="fas fa-arrow-left text-xs"></i>
-            <span>Back to Onboarding</span>
-          </button>
-        }
+        onBack={() => void attemptNavigation('/hrms/onboarding')}
       />
 
       {error && (

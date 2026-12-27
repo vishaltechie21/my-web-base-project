@@ -185,10 +185,6 @@ export default function HrDashboard() {
         title="HR Dashboard"
         subtitle="Monitor only the employees assigned to you"
         icon="fa-solid fa-user-tie"
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Dashboard' }
-        ]}
       />
 
       {profile && <NoticeBoard profile={profile} />}

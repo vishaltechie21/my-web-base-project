@@ -140,7 +140,7 @@ export default function FeaturePermissionsPanel({
 
   return (
     <div>
-      <div className="flex border-b border-gray-200 mb-6 bg-background-secondary p-1.5 rounded-lg shadow-sm border border-gray-200">
+      <div className="flex flex-wrap border-b border-gray-200 mb-6 bg-background-secondary p-1.5 rounded-lg shadow-sm border border-gray-200">
         {visibleTabs.map((tab) => (
           <button
             key={tab}

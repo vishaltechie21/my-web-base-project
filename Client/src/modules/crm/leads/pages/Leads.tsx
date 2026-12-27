@@ -2557,8 +2557,12 @@ export default function Leads() {
                               Source
                             </th>
                             <th className={`${thPad} ${thText} text-left font-bold text-neutral-500 uppercase tracking-wider min-w-[140px]`}>
+                              <i className="fas fa-layer-group mr-2"></i>
+                              All Sources
+                            </th>
+                            <th className={`${thPad} ${thText} text-left font-bold text-neutral-500 uppercase tracking-wider min-w-[140px]`}>
                               <i className="fas fa-tag mr-2"></i>
-                              Subsources
+                              Subsource
                             </th>
                             <th className={`${thPad} ${thText} text-left font-bold text-neutral-500 uppercase tracking-wider`}>
                               <i className="fas fa-info-circle mr-2"></i>

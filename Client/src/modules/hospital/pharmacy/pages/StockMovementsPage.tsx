@@ -23,6 +23,7 @@ import {
   movementValue,
   shortId,
 } from '@hospital/pharmacy/components/pharmacyFormat';
+import { Button } from '@shared/components/ui/Button';
 
 const PAGE_SIZE = 25;
 
@@ -227,24 +228,16 @@ export default function StockMovementsPage() {
         title="Stock Movements"
         subtitle={`${formatCount(total)} ledger entr${total === 1 ? 'y' : 'ies'} match the current filters`}
         icon="fa-solid fa-right-left"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Pharmacy' },
-          { label: 'Stock Movements' },
-        ]}
         actions={
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
+            iconOnly
+            icon={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}
+            aria-label="Refresh"
             onClick={() => void load()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 disabled:opacity-60"
-          >
-            <i
-              className={`fa-solid fa-rotate text-[11px] ${loading ? 'fa-spin' : ''}`}
-              aria-hidden
-            />
-            Refresh
-          </button>
+          />
         }
       />
 
@@ -315,7 +308,6 @@ export default function StockMovementsPage() {
         defaultItemsPerPage={PAGE_SIZE}
         stickyHeader
         striped
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-right-left"

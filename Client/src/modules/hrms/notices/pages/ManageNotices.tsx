@@ -106,10 +106,6 @@ export default function ManageNotices() {
                 title="Notice Management"
                 subtitle="Create and manage company-wide announcements"
                 icon="fa-solid fa-bullhorn"
-                breadcrumbs={[
-                    { label: 'Workforce', href: '/hrms' },
-                    { label: 'Notices' }
-                ]}
                 actions={
                     <button
                         onClick={() => navigate('/hr/notices/create')}

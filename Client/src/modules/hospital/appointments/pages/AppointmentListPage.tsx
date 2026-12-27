@@ -17,7 +17,7 @@ import {
   hospitalAppointmentApi,
 } from '@shared/api/hospitalApi';
 import type { HmsAppointment, HmsPatient } from '@hospital/types';
-import { CreatableSelect, Modal, Pagination } from '@shared/components/ui';
+import { FilterBar, Modal, Pagination } from '@shared/components/ui';
 import {
   DASH,
   errorMessage,
@@ -38,6 +38,7 @@ import {
 } from '@hospital/appointments/components/appointmentStatus';
 import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
 import DepartmentSelect from '@hospital/shared/components/selects/DepartmentSelect';
+import { Button } from '@shared/components/ui/Button';
 
 const PAGE_SIZE = 20;
 
@@ -48,6 +49,14 @@ interface Filters {
   from: string;
   to: string;
 }
+
+const STATUS_OPTIONS = [
+  { value: 'all', label: 'All statuses' },
+  ...APPOINTMENT_STATUSES.map((status) => ({
+    value: status,
+    label: appointmentStatusLabel(status),
+  })),
+];
 
 const EMPTY_FILTERS: Filters = {
   status: '',
@@ -64,6 +73,8 @@ export default function AppointmentListPage() {
   const [detailTarget, setDetailTarget] = useState<HmsAppointment | null>(null);
 
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const setFilter = (key: keyof Filters, value: string) =>
+    setFilters((prev) => ({ ...prev, [key]: value }));
   const [page, setPage] = useState(1);
 
   const [appointments, setAppointments] = useState<HmsAppointment[]>([]);
@@ -222,33 +233,29 @@ export default function AppointmentListPage() {
   const hasFilters = Object.values(filters).some((value) => value.length > 0);
 
   return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6">
+    <div className="mx-auto max-w-7xl pt-2 sm:p-6">
       <PageHeader
         title="Appointments"
         subtitle="Every booking, past and upcoming."
         icon="fa-solid fa-calendar-check"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Appointments' },
-        ]}
         actions={
           <>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon="fa-solid fa-list-check"
+              aria-label="Today"
               onClick={() => navigate('/hospital/appointments/today')}
-              className={SECONDARY_BUTTON_CLASS}
-            >
-              <i className="fa-solid fa-list-check text-[11px]" aria-hidden />
-              <span>Today</span>
-            </button>
-            <button
-              type="button"
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon="fa-solid fa-calendar-days"
+              aria-label="Calendar"
               onClick={() => navigate('/hospital/appointments/calendar')}
-              className={SECONDARY_BUTTON_CLASS}
-            >
-              <i className="fa-solid fa-calendar-days text-[11px]" aria-hidden />
-              <span>Calendar</span>
-            </button>
+            />
           </>
         }
       />
@@ -281,75 +288,37 @@ export default function AppointmentListPage() {
           )
         }
       >
-      <div className="mb-4 rounded-2xl border border-neutral-200/80 bg-white p-3.5 shadow-2xs">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold text-neutral-700">Status</span>
-            <CreatableSelect
-              value={filters.status}
-              onChange={(val) => setFilters((prev) => ({ ...prev, status: val }))}
-              emptyLabel="All statuses"
-              options={APPOINTMENT_STATUSES.map((status) => ({
-                value: status,
-                label: appointmentStatusLabel(status),
-              }))}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold text-neutral-700">Doctor</span>
-            <DoctorSelect
-              size="sm"
-              value={filters.doctorId}
-              onChange={(val) => setFilters((prev) => ({ ...prev, doctorId: val }))}
-              emptyLabel="All doctors"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold text-neutral-700">Department</span>
-            <DepartmentSelect
-              size="sm"
-              value={filters.departmentId}
-              onChange={(val) => setFilters((prev) => ({ ...prev, departmentId: val }))}
-              emptyLabel="All departments"
-            />
-          </div>
-
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold text-neutral-700">From</span>
-            <input
-              type="date"
-              value={filters.from}
-              onChange={(event) => setFilters((prev) => ({ ...prev, from: event.target.value }))}
-              className={INPUT_CLASS}
-            />
-          </label>
-
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold text-neutral-700">To</span>
-            <input
-              type="date"
-              value={filters.to}
-              onChange={(event) => setFilters((prev) => ({ ...prev, to: event.target.value }))}
-              className={INPUT_CLASS}
-            />
-          </label>
-        </div>
-
-        {hasFilters && (
-          <div className="mt-3 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setFilters(EMPTY_FILTERS)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-neutral-600 transition-colors hover:bg-neutral-100"
-            >
-              <i className="fa-solid fa-filter-circle-xmark text-[10px]" aria-hidden />
-              <span>Clear filters</span>
-            </button>
-          </div>
-        )}
-      </div>
+      <FilterBar
+        statusValue={filters.status || 'all'}
+        onStatusChange={(value) => setFilter('status', value === 'all' ? '' : value)}
+        statusOptions={STATUS_OPTIONS}
+        startDate={filters.from}
+        onStartDateChange={(value) => setFilter('from', value)}
+        endDate={filters.to}
+        onEndDateChange={(value) => setFilter('to', value)}
+        extraFilters={
+          <>
+            <div className="min-w-0 sm:w-48">
+              <DoctorSelect
+                size="sm"
+                value={filters.doctorId}
+                onChange={(value) => setFilter('doctorId', value)}
+                emptyLabel="All doctors"
+              />
+            </div>
+            <div className="min-w-0 sm:w-48">
+              <DepartmentSelect
+                size="sm"
+                value={filters.departmentId}
+                onChange={(value) => setFilter('departmentId', value)}
+                emptyLabel="All departments"
+              />
+            </div>
+          </>
+        }
+        hasActiveFilters={hasFilters}
+        onReset={() => setFilters(EMPTY_FILTERS)}
+      />
 
       <DataTable<HmsAppointment>
         title="Appointment Register"
@@ -364,7 +333,7 @@ export default function AppointmentListPage() {
         showSearch={false}
         showItemsPerPageSelector={false}
         defaultItemsPerPage={PAGE_SIZE}
-        onRowClick={(item) => navigate(`/hospital/patients/${item.patient_id}`)}
+        onRowClick={setDetailTarget}
         rowActions={(item) => {
           const closed = isClosedAppointment(item.status);
           return (

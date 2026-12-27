@@ -153,11 +153,7 @@ export default function DoctorDetailPage() {
         title={identity.name}
         subtitle={doctor.specialization || 'No specialization set'}
         icon="fa-solid fa-user-doctor"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Doctors', href: '/hospital/doctors' },
-          { label: identity.name },
-        ]}
+        onBack={() => navigate('/hospital/doctors')}
         actions={
           <>
             {doctor.is_active && (

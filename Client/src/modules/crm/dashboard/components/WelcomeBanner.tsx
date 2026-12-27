@@ -97,7 +97,7 @@ export default function WelcomeBanner({
   }[]
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-primary-100 bg-gradient-to-r from-primary-50/40 via-primary-50/20 to-white px-6 py-5 shadow-sm min-h-[140px] flex flex-col md:flex-row md:items-center justify-between gap-6">
+    <div className="relative overflow-hidden rounded-2xl border border-primary-100 bg-gradient-to-r from-primary-50/40 via-primary-50/20 to-white px-4 py-4 sm:px-6 sm:py-5 shadow-sm min-h-[140px] flex flex-col md:flex-row md:items-center justify-between gap-6">
       
       {/* Subtle decorative dot grid pattern on the left */}
       <svg className="absolute -left-3 -top-3 h-16 w-16 opacity-[0.12] text-primary-600 pointer-events-none select-none z-0" fill="currentColor" viewBox="0 0 100 100">
@@ -161,14 +161,14 @@ export default function WelcomeBanner({
         <div className="hidden md:block w-[1px] h-14 bg-neutral-200 self-center mx-2 shrink-0" />
 
         {/* Right — KPI Cards */}
-        <div className="flex flex-wrap items-center gap-3 flex-1 justify-start md:justify-end">
+        <div className="grid grid-cols-3 gap-2 flex-1 sm:flex sm:flex-wrap sm:items-center sm:gap-3 md:justify-end">
           {stats.map((s) => (
             <div
               key={s.label}
-              className="bg-white rounded-xl border border-neutral-100 p-3.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] flex flex-col justify-between w-[170px] shrink-0 hover:shadow-md transition-shadow duration-200"
+              className="bg-white rounded-xl border border-neutral-100 p-2 sm:p-3.5 shadow-[0_2px_8px_rgba(0,0,0,0.03)] flex flex-col justify-between min-w-0 sm:w-[170px] sm:shrink-0 hover:shadow-md transition-shadow duration-200"
             >
               <div className="flex items-center gap-3">
-                <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${s.iconBg} shrink-0`}>
+                <span className={`hidden w-9 h-9 rounded-xl sm:flex items-center justify-center ${s.iconBg} shrink-0`}>
                   <i className={`fas ${s.icon} text-sm`} />
                 </span>
                 <div className="leading-tight">
@@ -183,7 +183,7 @@ export default function WelcomeBanner({
                 <span className={s.trend >= 0 ? "text-emerald-600 font-bold" : "text-rose-500 font-bold"}>
                   {s.trend >= 0 ? '↑' : '↓'} {Math.abs(s.trend)}%
                 </span>
-                <span>vs last month</span>
+                <span className="hidden sm:inline">vs last month</span>
               </div>
             </div>
           ))}
@@ -191,7 +191,7 @@ export default function WelcomeBanner({
           {isOrderCustom && (
             <button
               onClick={handleResetLayout}
-              className="flex items-center gap-1.5 rounded-xl border border-primary/20 bg-primary/8 px-3 py-2 text-[10px] font-bold text-primary-700 hover:bg-primary/15 transition-colors self-stretch md:self-auto justify-center"
+              className="flex items-center gap-1.5 rounded-xl border border-primary/20 bg-primary/8 px-3 py-2 text-[10px] font-bold text-primary-700 hover:bg-primary/15 transition-colors col-span-3 self-stretch md:self-auto justify-center"
             >
               <i className="fas fa-undo text-[9px]" />
               Reset Layout

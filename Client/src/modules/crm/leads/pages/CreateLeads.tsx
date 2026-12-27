@@ -1438,15 +1438,14 @@ const LeadForm: React.FC = () => {
           </div>
         </EntrySection>
 
+        <FormActions
+          formId="lead-form"
+          submitLabel="Save Lead"
+          onCancel={handleCancel}
+          saving={isSubmitting}
+          disabled={profileLoading}
+        />
       </EntryForm>
-
-      <FormActions
-        formId="lead-form"
-        submitLabel="Save Lead"
-        onCancel={handleCancel}
-        saving={isSubmitting}
-        disabled={profileLoading}
-      />
     </div>
   );
 };

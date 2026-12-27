@@ -9,6 +9,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { usePermissions } from '@core/auth/permissions-context'
 import { canRevokeTeamSessions, isOrgWideSessionViewer } from '@shared/utils/teamSessionAccess'
 import { hasTeamVisibility } from '@shared/utils/teamVisibility'
+import { Button } from '@shared/components/ui/Button'
 
 export default function ActiveSessionsPage() {
   const { data: profile } = useProfile()
@@ -361,14 +362,14 @@ export default function ActiveSessionsPage() {
             </select>
 
             {/* Refresh */}
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon={`fas fa-sync-alt ${isLoading ? 'animate-spin' : 'group-hover:rotate-180'} transition-all duration-500`}
+              aria-label="Refresh"
               onClick={fetchSessions}
-              className="flex items-center gap-2 px-4 py-2 bg-white border border-neutral-200 rounded-xl text-sm font-bold text-primary hover:bg-neutral-50 transition-all shadow-sm active:scale-95 cursor-pointer group"
-            >
-              <i className={`fas fa-sync-alt ${isLoading ? 'animate-spin' : 'group-hover:rotate-180'} transition-all duration-500`} aria-hidden></i>
-              <span>Refresh</span>
-            </button>
+            />
           </div>
         </div>
 

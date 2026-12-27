@@ -553,10 +553,6 @@ export default function EmployeeDocuments() {
             title={pageTitle}
             subtitle={pageSubtitle}
             icon="fa-solid fa-file"
-            breadcrumbs={[
-              { label: 'Workforce', href: '/hrms' },
-              { label: 'Documents' }
-            ]}
             actions={
               <div className="flex items-center gap-2">
                 {canUpload && (

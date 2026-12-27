@@ -109,12 +109,12 @@ export default function PayslipModal({
             <Button
               variant="secondary"
               size="sm"
+              iconOnly
               icon="fas fa-print"
+              aria-label="Print"
               onClick={handlePrint}
               disabled={!detail}
-            >
-              Print
-            </Button>
+            />
             <Button size="sm" onClick={handleDownloadPdf} disabled={!detail || downloading}>
               <i className={`fas ${downloading ? 'fa-spinner fa-spin' : 'fa-file-pdf'}`} />
               <span>Download PDF</span>

@@ -3,6 +3,7 @@ import { cn } from '@shared/utils/cn';
 import { RecordStatePill, type RecordState } from './RecordStatePill';
 import { RecordToolbar, type ToolbarAction } from './RecordToolbar';
 import { WorkbenchTabs } from './WorkbenchTabs';
+import { PHONE_SAVE_BAR } from './tokens';
 import type { WorkbenchMode } from './workbench-modes';
 
 /**
@@ -62,11 +63,19 @@ export function RecordWorkbench({
         )}
 
         {actions.length > 0 && (
-          <RecordToolbar actions={actions} className="mb-1.5 ml-auto" />
+          <RecordToolbar
+            actions={actions}
+            className={cn('mb-1.5 ml-auto', mode === 'entry' && 'hidden sm:flex')}
+          />
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">{pane}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto py-3 sm:p-3">{pane}</div>
+
+      {/* On a phone Save stays under the thumb instead of scrolling away. */}
+      {mode === 'entry' && actions.length > 0 && (
+        <RecordToolbar actions={actions} className={cn(PHONE_SAVE_BAR, 'sm:hidden')} />
+      )}
     </div>
   );
 }

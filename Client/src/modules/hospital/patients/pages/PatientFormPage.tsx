@@ -53,7 +53,7 @@ export default function PatientFormPage() {
 
   if (form.loading) {
     return (
-      <div className="p-4 sm:p-6">
+      <div className="pt-2 sm:p-6">
         <Loader label="Loading patient..." embedded />
       </div>
     );
@@ -61,7 +61,7 @@ export default function PatientFormPage() {
 
   if (isEdit && form.loadError) {
     return (
-      <div className="mx-auto max-w-7xl p-4 sm:p-6">
+      <div className="mx-auto max-w-7xl pt-2 sm:p-6">
         <PageHeader title="Edit Patient" icon="fa-solid fa-user-pen" />
         <EmptyState
           icon="fa-triangle-exclamation"
@@ -84,11 +84,7 @@ export default function PatientFormPage() {
             : 'UHID is generated automatically on save.'
         }
         icon={isEdit ? 'fa-solid fa-user-pen' : 'fa-solid fa-user-plus'}
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Patients', href: '/hospital/patients' },
-          { label: isEdit ? 'Edit' : 'Register' },
-        ]}
+        onBack={() => navigate('/hospital/patients')}
       />
 
       <Form

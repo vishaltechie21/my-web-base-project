@@ -5,6 +5,7 @@ import type { HmsConsultationMode, HmsSlot } from '@hospital/types';
 import EmptyState from '@shared/components/ui/EmptyState';
 import { formatDate, todayInputValue } from './doctorFormat';
 import { format, isValid, parseISO } from 'date-fns';
+import { Button } from '@shared/components/ui/Button';
 
 interface SlotPreviewPanelProps {
   doctorId: string;
@@ -79,18 +80,15 @@ export default function SlotPreviewPanel({ doctorId, refreshKey }: SlotPreviewPa
               className="px-2.5 py-1.5 text-xs border border-neutral-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
           </label>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
+            iconOnly
+            icon={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}
+            aria-label="Refresh"
             onClick={() => void loadSlots()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-[11px] font-semibold text-neutral-700 cursor-pointer disabled:opacity-50"
-          >
-            <i
-              className={`fa-solid fa-rotate text-[10px] ${loading ? 'fa-spin' : ''}`}
-              aria-hidden="true"
-            />
-            <span>Refresh</span>
-          </button>
+          />
         </div>
       </header>
 

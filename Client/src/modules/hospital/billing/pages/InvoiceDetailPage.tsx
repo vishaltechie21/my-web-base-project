@@ -25,6 +25,7 @@ import {
   itemTypeLabel,
   paymentMethodLabel,
 } from '../components/billingFormat';
+import { Button } from '@shared/components/ui/Button';
 
 export default function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -96,15 +97,10 @@ export default function InvoiceDetailPage() {
 
   if (!invoice) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-6">
+      <div className="mx-auto max-w-5xl space-y-4 pt-2 sm:p-6">
         <PageHeader
           title="Invoice"
           icon="fa-solid fa-file-invoice-dollar"
-          breadcrumbs={[
-            { label: 'Hospital', href: '/hospital/dashboard' },
-            { label: 'Billing' },
-            { label: 'Invoice' },
-          ]}
         />
         <div className="rounded-xl border border-neutral-200 bg-white">
           <EmptyState
@@ -126,37 +122,24 @@ export default function InvoiceDetailPage() {
   const canRefund = !isCancelled && invoice.amount_paid > 0;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-6">
+    <div className="mx-auto max-w-5xl space-y-4 pt-2 sm:p-6">
       <InvoicePrintStyles />
 
       <PageHeader
         title={`Invoice ${invoice.invoice_no}`}
         subtitle={`${encounterLabel(invoice.encounter_type)} · ${formatDate(invoice.invoice_date)}`}
         icon="fa-solid fa-file-invoice-dollar"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Billing' },
-          { label: 'Invoices', href: '/hospital/billing/invoices' },
-          { label: invoice.invoice_no },
-        ]}
+        onBack={() => navigate('/hospital/billing/invoices')}
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => navigate('/hospital/billing/invoices')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 transition-colors hover:border-primary/50 hover:text-primary"
-            >
-              <i className="fa-solid fa-arrow-left text-[11px]" aria-hidden />
-              Back
-            </button>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon="fa-solid fa-print"
+              aria-label="Print"
               onClick={() => window.print()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 transition-colors hover:border-primary/50 hover:text-primary"
-            >
-              <i className="fa-solid fa-print text-[11px]" aria-hidden />
-              Print
-            </button>
+            />
             {canRefund && (
               <button
                 type="button"

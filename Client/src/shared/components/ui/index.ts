@@ -56,7 +56,7 @@ export type { DynamicSelectProps, DynamicSelectFormProps } from './DynamicSelect
 
 // Page chrome
 export { PageHeader } from './PageHeader';
-export type { PageHeaderProps, PageHeaderBreadcrumb } from './PageHeader';
+export type { PageHeaderProps } from './PageHeader';
 export { PageBanner } from './PageBanner';
 export type { PageBannerProps } from './PageBanner';
 export { ScrollableTabs } from './ScrollableTabs';
@@ -76,8 +76,6 @@ export type {
 } from './DataTable';
 export { Pagination } from './Pagination';
 export type { PaginationProps } from './Pagination';
-export { ResponsiveTable, ResponsiveMobileCards } from './ResponsiveTable';
-export type { ResponsiveTableProps, ResponsiveTableColumn } from './ResponsiveTable';
 export { TableSkeleton } from './TableSkeleton';
 export type { TableSkeletonProps } from './TableSkeleton';
 export { EmptyState } from './EmptyState';

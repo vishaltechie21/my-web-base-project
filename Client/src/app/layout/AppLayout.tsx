@@ -28,6 +28,7 @@ import VLogoLoader from '@shared/components/VLogoLoader'
 import { TabsProvider } from '@app/providers/TabsContext'
 import WorkspaceTabBar from './tabs/WorkspaceTabBar'
 import TableCompactEnhancer from './TableCompactEnhancer'
+import PhoneTableCards from './PhoneTableCards'
 import GlobalCommandPalette from './GlobalCommandPalette'
 import { clearActiveTabSession, getStoredSession } from '@core/auth/sessionPersistence'
 import { readStoredSessionRaw } from '@core/http/api'
@@ -538,12 +539,18 @@ export default function AppLayout() {
 
         
         {sidebarOpen && (
-          <div className="fixed inset-0 z-[100] lg:hidden" aria-hidden="true">
+          <div className="fixed inset-0 z-[100] lg:hidden">
             <div
               className="absolute inset-0 bg-black/30 transition-opacity duration-300"
+              aria-hidden="true"
               onClick={() => setSidebarOpen(false)}
             ></div>
-            <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0 flex flex-col overflow-hidden">
+            <aside
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
+              className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0 flex flex-col overflow-hidden"
+            >
               <div className="h-11 shrink-0 border-b border-neutral-200 px-4 font-semibold text-primary-700 flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
                 <div
                   className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity duration-200"
@@ -579,7 +586,7 @@ export default function AppLayout() {
                   <i className="fa-solid fa-xmark text-sm" aria-hidden></i>
                 </button>
               </div>
-              <div className="flex-1 min-h-0 h-auto overflow-hidden pt-4">
+              <div className="flex-1 min-h-0 h-auto overflow-hidden pt-2">
                 {activeModule === 'hrms' ? (
                   <HRMSSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 ) : activeModule === 'accounts' ? (
@@ -890,6 +897,7 @@ export default function AppLayout() {
           </div>
           <CallOverlay />
           <TableCompactEnhancer />
+          <PhoneTableCards />
           <GlobalCommandPalette
             open={commandOpen}
             onClose={() => setCommandOpen(false)}

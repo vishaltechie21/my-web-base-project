@@ -30,7 +30,7 @@ export function HospitalAccessGuard({ children }: { children: ReactNode }) {
   const isRoot = pathname === '/hospital' || pathname === '/hospital/'
   if (!isRoot && canOpenHospitalPath(pathname, hasPermission)) return <>{children}</>
 
-  // "Hospital" in every breadcrumb points at the dashboard, so being sent on
+  // Links to the hospital home point at the dashboard, so being sent on
   // from there is normal and needs no message.
   return (
     <Redirect
