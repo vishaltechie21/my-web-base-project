@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState, type DragEvent } from "react";
+import { Pagination } from "@shared/components/ui/Pagination";
+import { TableHeader } from "@shared/components/ui/TableHeader";
 import { useNavigate } from "react-router-dom";
 import { EmployeeService } from "@shared/api/employeeService";
 import { PerformanceService } from "@hrms/performance/api/performanceService";
@@ -114,74 +116,6 @@ function Stars({ rating }: { rating?: number | null }) {
         ></i>
       ))}
       <span className="ml-2 text-xs font-bold text-neutral-700">{rating}/5</span>
-    </div>
-  );
-}
-
-function PagerButton({
-  onClick,
-  disabled,
-  children,
-  hideOnMobile = false,
-}: {
-  onClick: () => void;
-  disabled: boolean;
-  children: React.ReactNode;
-  hideOnMobile?: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`${
-        hideOnMobile ? "hidden sm:inline-flex" : "inline-flex"
-      } cursor-pointer items-center justify-center gap-1 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Pagination({
-  currentPage,
-  totalPages,
-  onChange,
-}: {
-  currentPage: number;
-  totalPages: number;
-  onChange: (page: number) => void;
-}) {
-  const atStart = currentPage === 1;
-  const atEnd = currentPage === totalPages;
-
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
-        <PagerButton hideOnMobile onClick={() => onChange(1)} disabled={atStart}>
-          <i className="fas fa-angle-double-left"></i>
-          First
-        </PagerButton>
-        <PagerButton onClick={() => onChange(Math.max(1, currentPage - 1))} disabled={atStart}>
-          <i className="fas fa-angle-left"></i>
-          <span className="hidden sm:inline">Previous</span>
-          <span className="sm:hidden">Prev</span>
-        </PagerButton>
-      </div>
-
-      <span className="whitespace-nowrap text-sm text-neutral-600">
-        Page {currentPage} of {totalPages}
-      </span>
-
-      <div className="flex items-center gap-2">
-        <PagerButton onClick={() => onChange(Math.min(totalPages, currentPage + 1))} disabled={atEnd}>
-          Next
-          <i className="fas fa-angle-right"></i>
-        </PagerButton>
-        <PagerButton hideOnMobile onClick={() => onChange(totalPages)} disabled={atEnd}>
-          Last
-          <i className="fas fa-angle-double-right"></i>
-        </PagerButton>
-      </div>
     </div>
   );
 }
@@ -377,32 +311,26 @@ export default function AppraisalDashboard() {
       </div>
 
       {/* Employee list */}
-      <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xs">
-        <div className="flex flex-col gap-3 border-b border-neutral-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-center">
-            <i className="fas fa-users mr-2 w-5 text-neutral-600"></i>
-            <h2 className="text-lg font-semibold text-neutral-900">Workforce Overview</h2>
-            {!loading && (
-              <span className="ml-2 text-sm text-neutral-500">({filteredEmployees.length})</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-neutral-600">Show</span>
-            <select
-              value={itemsPerPage}
-              onChange={(e) => {
-                setItemsPerPage(Number(e.target.value));
-                setCurrentPage(1);
-              }}
-              className="cursor-pointer rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            >
-              <option value={5}>5 items</option>
-              <option value={10}>10 items</option>
-              <option value={20}>20 items</option>
-              <option value={50}>50 items</option>
-            </select>
-          </div>
-        </div>
+      <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+        <TableHeader
+          title="Workforce Overview"
+          subtitle={`${filteredEmployees.length} employee${filteredEmployees.length !== 1 ? "s" : ""}`}
+        >
+          <span className="text-sm text-neutral-600">Show</span>
+          <select
+            value={itemsPerPage}
+            onChange={(e) => {
+              setItemsPerPage(Number(e.target.value));
+              setCurrentPage(1);
+            }}
+            className="cursor-pointer rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            <option value={5}>5 items</option>
+            <option value={10}>10 items</option>
+            <option value={20}>20 items</option>
+            <option value={50}>50 items</option>
+          </select>
+        </TableHeader>
 
         {loading ? (
           <div className="px-6 py-12 text-center text-neutral-500">
@@ -537,9 +465,14 @@ export default function AppraisalDashboard() {
             </div>
 
             {/* Pagination */}
-            <div className="border-t border-neutral-100 bg-background-secondary px-4 py-3 sm:px-6 sm:py-4">
-              <Pagination currentPage={safePage} totalPages={totalPages} onChange={setCurrentPage} />
-            </div>
+            <Pagination
+              page={safePage}
+              limit={itemsPerPage}
+              total={filteredEmployees.length}
+              itemLabel="employees"
+              onPageChange={setCurrentPage}
+              className="px-4"
+            />
           </>
         )}
       </div>

@@ -1336,7 +1336,7 @@ export default function Tasks() {
           )}
 
           {/* ======================= Tasks list ======================= */}
-          <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+          <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
             <TableHeader
               title="Tasks"
               subtitle={`${inlineFilteredTasks.length} task${inlineFilteredTasks.length !== 1 ? "s" : ""}`}

@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
+import { TableHeader } from '@shared/components/ui/TableHeader'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import PageBanner from '@shared/components/ui/PageBanner'
 import { fetchDealsBoardRows, fetchDealsStageCounts, bulkDeleteDeals } from '@crm/deals/api/dealsBoardApi'
@@ -1439,7 +1440,7 @@ export default function Deals() {
           )}
 
           <div className="mb-8">
-            <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
+            <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
               {loading ? (
                 <Loader
                   label={viewType === 'won' ? 'Loading won deals...' :
@@ -1495,113 +1496,107 @@ export default function Deals() {
                 <div>
 
                   {/* Items per page selector */}
-                  <div className="px-6 bg-neutral-50 flex justify-between items-center">
-                    <span className="text-sm font-medium text-neutral-600">
-                      {totalItems === 0 ? (
-                        'Showing 0 of 0 items'
-                      ) : (
-                        `Showing ${startIndex + 1}-${Math.min(endIndex, totalItems)} of ${totalItems} items`
-                      )}
-                    </span>
-                    <div className="flex items-center space-x-2 bg-primary/5 px-4 py-2 rounded-lg">
-                      {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
-                        <div className="relative flex items-center mr-3">
-                          <div className="relative">
-                            <button
-                              onClick={() => {
-                                if (isSelectionMode) {
-                                  setIsSelectionMode(false);
-                                  setSelectedDeals(new Set());
-                                } else {
-                                  setShowSelectionDropdown(!showSelectionDropdown);
-                                }
-                              }}
-                              className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 ${isSelectionMode
-                                ? 'bg-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary/20'
-                                : 'bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50'
-                                }`}
-                              title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
-                            >
-                              <i className={`fas ${isSelectionMode ? 'fa-check-double' : 'fa-list-check'} text-sm`}></i>
-                              <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
+                  <TableHeader
+                    title={viewType === 'won' ? 'Won Deals' : viewType === 'lost' ? 'Lost Deals' : viewType === 'reopen' ? 'Reopen Requests' : 'Deals'}
+                    subtitle={`Showing ${startIndex + 1}–${Math.min(endIndex, totalItems)} of ${totalItems} items`}
+                  >
+                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                      <div className="relative flex items-center mr-3">
+                        <div className="relative">
+                          <button
+                            onClick={() => {
+                              if (isSelectionMode) {
+                                setIsSelectionMode(false);
+                                setSelectedDeals(new Set());
+                              } else {
+                                setShowSelectionDropdown(!showSelectionDropdown);
+                              }
+                            }}
+                            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 ${isSelectionMode
+                              ? 'bg-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary/20'
+                              : 'bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50'
+                              }`}
+                            title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
+                          >
+                            <i className={`fas ${isSelectionMode ? 'fa-check-double' : 'fa-list-check'} text-sm`}></i>
+                            <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
 
-                              {selectedDeals.size > 0 && (
-                                <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
-                                  {selectedDeals.size}
-                                </span>
-                              )}
-                              {!isSelectionMode && <i className={`fas fa-chevron-down ml-1 text-[10px] transition-transform duration-200 ${showSelectionDropdown ? 'rotate-180' : ''}`}></i>}
-                            </button>
-
-                            {showSelectionDropdown && !isSelectionMode && (
-                              <>
-                                <div
-                                  className="fixed inset-0 z-20"
-                                  onClick={() => setShowSelectionDropdown(false)}
-                                ></div>
-                                <div className="absolute top-full right-0 mt-2 w-56 bg-white border border-neutral-200 rounded-xl shadow-xl z-30 py-2 animate-in fade-in slide-in-from-top-2 duration-200">
-                                  <button
-                                    onClick={() => {
-                                      setIsSelectionMode(true);
-                                      handleSelectAllDeals(); // This will select all on current page
-                                      setShowSelectionDropdown(false);
-                                    }}
-                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
-                                  >
-                                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary-700">
-                                      <i className="fas fa-check-double text-xs"></i>
-                                    </div>
-                                    <div>
-                                      <div className="font-bold">Select all on page</div>
-                                      <div className="text-[10px] text-neutral-500">Select current page leads</div>
-                                    </div>
-                                  </button>
-                                  <button
-                                    onClick={() => {
-                                      setIsSelectionMode(true);
-                                      setShowSelectionDropdown(false);
-                                    }}
-                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
-                                  >
-                                    <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
-                                      <i className="fas fa-mouse-pointer text-xs"></i>
-                                    </div>
-                                    <div>
-                                      <div className="font-bold">Manual selection</div>
-                                      <div className="text-[10px] text-neutral-500">Select one by one</div>
-                                    </div>
-                                  </button>
-                                </div>
-                              </>
+                            {selectedDeals.size > 0 && (
+                              <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
+                                {selectedDeals.size}
+                              </span>
                             )}
-                          </div>
+                            {!isSelectionMode && <i className={`fas fa-chevron-down ml-1 text-[10px] transition-transform duration-200 ${showSelectionDropdown ? 'rotate-180' : ''}`}></i>}
+                          </button>
+
+                          {showSelectionDropdown && !isSelectionMode && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-20"
+                                onClick={() => setShowSelectionDropdown(false)}
+                              ></div>
+                              <div className="absolute top-full right-0 mt-2 w-56 bg-white border border-neutral-200 rounded-xl shadow-xl z-30 py-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                                <button
+                                  onClick={() => {
+                                    setIsSelectionMode(true);
+                                    handleSelectAllDeals(); // This will select all on current page
+                                    setShowSelectionDropdown(false);
+                                  }}
+                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                >
+                                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary-700">
+                                    <i className="fas fa-check-double text-xs"></i>
+                                  </div>
+                                  <div>
+                                    <div className="font-bold">Select all on page</div>
+                                    <div className="text-[10px] text-neutral-500">Select current page leads</div>
+                                  </div>
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setIsSelectionMode(true);
+                                    setShowSelectionDropdown(false);
+                                  }}
+                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                >
+                                  <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
+                                    <i className="fas fa-mouse-pointer text-xs"></i>
+                                  </div>
+                                  <div>
+                                    <div className="font-bold">Manual selection</div>
+                                    <div className="text-[10px] text-neutral-500">Select one by one</div>
+                                  </div>
+                                </button>
+                              </div>
+                            </>
+                          )}
                         </div>
-                      )}
-                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                        <i className="fas fa-list-ul text-primary"></i>
-                        Show:
-                      </label>
-                      <select
-                        value={itemsPerPage}
-                        onChange={(e) => {
-                          const nextValue = Number(e.target.value)
-                          setItemsPerPage(nextValue)
-                          const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
-                          if (nextSearchParams.toString() !== searchParams.toString()) {
-                            setSearchParams(nextSearchParams, { replace: true })
-                          }
-                          setCurrentPage(1)
-                        }}
-                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
-                      >
-                        <option value={10}>10 items</option>
-                        <option value={20}>20 items</option>
-                        <option value={50}>50 items</option>
-                        <option value={100}>100 items</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="overflow-x-auto mt-2">
+                      </div>
+                    )}
+                    <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                      <i className="fas fa-list-ul text-primary"></i>
+                      Show:
+                    </label>
+                    <select
+                      value={itemsPerPage}
+                      onChange={(e) => {
+                        const nextValue = Number(e.target.value)
+                        setItemsPerPage(nextValue)
+                        const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+                        if (nextSearchParams.toString() !== searchParams.toString()) {
+                          setSearchParams(nextSearchParams, { replace: true })
+                        }
+                        setCurrentPage(1)
+                      }}
+                      className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                    >
+                      <option value={10}>10 items</option>
+                      <option value={20}>20 items</option>
+                      <option value={50}>50 items</option>
+                      <option value={100}>100 items</option>
+                    </select>
+                  </TableHeader>
+                  <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-neutral-200">
                       <thead className="bg-neutral-50 border-t border-neutral-200">
                         {viewType === 'reopen' ? (

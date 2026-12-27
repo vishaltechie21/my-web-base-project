@@ -800,7 +800,7 @@ export default function ManageDocuments() {
           )}
 
           {/* Documents */}
-          <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+          <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
             <TableHeader title="Documents" subtitle={`${filteredDocuments.length} document${filteredDocuments.length !== 1 ? 's' : ''}`}>
                 <span className="text-sm text-neutral-600">Show:</span>
                 <select

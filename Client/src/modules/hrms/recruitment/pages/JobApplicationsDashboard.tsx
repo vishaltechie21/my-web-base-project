@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { TableHeader } from '@shared/components/ui/TableHeader'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '@shared/hooks/useProfile'
 import Loader from '@shared/components/Loader'
@@ -619,46 +620,34 @@ export default function JobApplicationsDashboard() {
 
       {/* Table */}
       <div className="relative">
-        <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden table-wrapper">
-          <div className="px-6 py-4 border-b border-neutral-200">
-          <div className="flex justify-between items-center">
-            <div>
-              <h2 className="text-lg font-semibold text-neutral-900">Recent Recruitment leads</h2>
-              <p className="text-sm text-neutral-500 mt-1">
-                {filteredApplications.length === 0 ? (
-                  'View 0 of total 0 items'
-                ) : (
-                  `View ${(currentPage - 1) * itemsPerPage + 1}-${Math.min(currentPage * itemsPerPage, filteredApplications.length)} of total ${filteredApplications.length} items`
-                )}
-              </p>
-            </div>
-            
-            <div className="flex flex-row items-center gap-3">
-              <button className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50 cursor-pointer">
-                <i className="fas fa-list-check text-sm"></i>
-                <span>Bulk Select</span>
-              </button>
-              
-              <FormField label="Show:">
-                <CustomSelect
-                  value={itemsPerPage}
-                  onChange={(val) => {
-                    setItemsPerPage(Number(val))
-                    setCurrentPage(1)
-                  }}
-                  options={[
-                    { value: 10, label: '10 items' },
-                    { value: 15, label: '15 items' },
-                    { value: 20, label: '20 items' },
-                    { value: 50, label: '50 items' },
-                    { value: 100, label: '100 items' },
-                  ]}
-                  className="w-32"
-                />
-              </FormField>
-            </div>
-          </div>
-        </div>
+        <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+          <TableHeader
+            title="Recent Recruitment Leads"
+            subtitle={`Showing ${filteredApplications.length === 0 ? '0' : `${(currentPage - 1) * itemsPerPage + 1}–${Math.min(currentPage * itemsPerPage, filteredApplications.length)}`} of ${filteredApplications.length} items`}
+          >
+            <button className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50 cursor-pointer">
+              <i className="fas fa-list-check text-sm"></i>
+              <span>Bulk Select</span>
+            </button>
+
+            <FormField inline label="Show:">
+              <CustomSelect
+                value={itemsPerPage}
+                onChange={(val) => {
+                  setItemsPerPage(Number(val))
+                  setCurrentPage(1)
+                }}
+                options={[
+                  { value: 10, label: '10 items' },
+                  { value: 15, label: '15 items' },
+                  { value: 20, label: '20 items' },
+                  { value: 50, label: '50 items' },
+                  { value: 100, label: '100 items' },
+                ]}
+                className="w-32"
+              />
+            </FormField>
+          </TableHeader>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>

@@ -1,4 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
+import { TableHeader } from '@shared/components/ui/TableHeader'
+import { Pagination } from '@shared/components/ui/Pagination'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useProfile } from '@shared/hooks/useProfile'
 import { HrmsTaskService } from '@hrms/performance/api/hrmsTaskService'
@@ -271,7 +273,6 @@ export default function EmployeePerformancePage() {
   }, [tasks, activeTab, currentStatusFilter])
 
   // Pagination
-  const totalPages = Math.ceil(filteredTasks.length / itemsPerPage)
   const paginatedTasks = useMemo(() => {
     const start = (currentPage - 1) * itemsPerPage
     return filteredTasks.slice(start, start + itemsPerPage)
@@ -615,39 +616,34 @@ export default function EmployeePerformancePage() {
       </div>
 
       {/* Table card */}
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <h2 className="text-lg font-semibold text-neutral-900">Tasks</h2>
-            {/* Status filter — only for current tab */}
-            {activeTab === 'current' && (
-              <select
-                value={currentStatusFilter}
-                onChange={(e) => { setCurrentStatusFilter(e.target.value); setCurrentPage(1) }}
-                className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm bg-white text-neutral-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary"
-              >
-                <option value="all">All</option>
-                <option value="open">Open</option>
-                <option value="overdue">Overdue</option>
-              </select>
-            )}
-          </div>
-          <div className="flex items-center gap-3">
+      <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+        <TableHeader
+          title="Tasks"
+          subtitle={`${filteredTasks.length} task${filteredTasks.length !== 1 ? 's' : ''}`}
+        >
+          {/* Status filter — only for current tab */}
+          {activeTab === 'current' && (
             <select
-              value={itemsPerPage}
-              onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1) }}
-              className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+              value={currentStatusFilter}
+              onChange={(e) => { setCurrentStatusFilter(e.target.value); setCurrentPage(1) }}
+              className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm bg-white text-neutral-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary"
             >
-              <option value={5}>Show: 5</option>
-              <option value={10}>Show: 10</option>
-              <option value={20}>Show: 20</option>
-              <option value={50}>Show: 50</option>
+              <option value="all">All</option>
+              <option value="open">Open</option>
+              <option value="overdue">Overdue</option>
             </select>
-            <span className="text-sm text-neutral-600">
-              {filteredTasks.length} task{filteredTasks.length !== 1 ? 's' : ''}
-            </span>
-          </div>
-        </div>
+          )}
+          <select
+            value={itemsPerPage}
+            onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1) }}
+            className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+          >
+            <option value={5}>Show: 5</option>
+            <option value={10}>Show: 10</option>
+            <option value={20}>Show: 20</option>
+            <option value={50}>Show: 50</option>
+          </select>
+        </TableHeader>
 
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -742,25 +738,14 @@ export default function EmployeePerformancePage() {
 
         {/* Pagination */}
         {filteredTasks.length > 0 && (
-          <div className="mt-6 flex items-center justify-between border-t border-neutral-200 pt-4">
-            <div className="flex items-center gap-2">
-              <button onClick={() => setCurrentPage(1)} disabled={currentPage === 1} className="px-3 py-1.5 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer">
-                <i className="fas fa-angle-double-left mr-1"></i> First
-              </button>
-              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-3 py-1.5 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer">
-                <i className="fas fa-angle-left mr-1"></i> Previous
-              </button>
-            </div>
-            <span className="text-sm text-neutral-600">Page {currentPage} of {totalPages || 1}</span>
-            <div className="flex items-center gap-2">
-              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0} className="px-3 py-1.5 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer">
-                Next <i className="fas fa-angle-right ml-1"></i>
-              </button>
-              <button onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0} className="px-3 py-1.5 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer">
-                Last <i className="fas fa-angle-double-right ml-1"></i>
-              </button>
-            </div>
-          </div>
+          <Pagination
+            page={currentPage}
+            limit={itemsPerPage}
+            total={filteredTasks.length}
+            itemLabel="tasks"
+            onPageChange={setCurrentPage}
+            className="px-4"
+          />
         )}
       </div>
 
