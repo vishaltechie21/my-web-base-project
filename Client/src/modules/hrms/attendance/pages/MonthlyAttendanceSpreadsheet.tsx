@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { AttendanceRecord, WorkingShift } from '@hrms/types'
 import type { LeaveRequest } from '@hrms/types'
+import { TableHeader } from '@shared/components/ui/TableHeader'
 
 interface MonthlyAttendanceSpreadsheetProps {
   employees: CrmUserProfile[]
@@ -425,11 +426,11 @@ export default function MonthlyAttendanceSpreadsheet({
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-neutral-200/80 overflow-hidden flex flex-col">
-      {/* Top Action Bar */}
-      <div className="p-2.5 sm:p-3 border-b border-neutral-100 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 bg-neutral-50/50">
-        {/* Left: Month Selector & Title */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+    <div data-table-card="scroll" className="bg-white rounded-2xl shadow-2xs border border-neutral-200/80 overflow-hidden flex flex-col">
+      <TableHeader
+        title="Monthly Attendance"
+        subtitle={`${filteredEmployees.length} employee${filteredEmployees.length !== 1 ? 's' : ''}`}
+      >
           <div className="flex items-center gap-1 bg-white border border-neutral-200/90 rounded-xl p-0.5 shadow-xs">
             <button
               onClick={handlePrevMonth}
@@ -458,16 +459,6 @@ export default function MonthlyAttendanceSpreadsheet({
             </button>
           </div>
 
-          <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-neutral-500 font-medium">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>
-              {filteredEmployees.length} Employee{filteredEmployees.length !== 1 ? 's' : ''} in Roster
-            </span>
-          </div>
-        </div>
-
-        {/* Right: Controls & View Switcher */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           {/* Shift Filter Dropdown */}
           {shifts.length > 0 && (
             <select
@@ -520,8 +511,7 @@ export default function MonthlyAttendanceSpreadsheet({
               <span>Emp Monthly View</span>
             </button>
           </div>
-        </div>
-      </div>
+      </TableHeader>
 
       {/* Template Key / Legend Bar */}
       <div className="px-3 py-1.5 bg-neutral-100/60 border-b border-neutral-200/70 flex flex-wrap items-center justify-between gap-1.5 text-xs">
@@ -576,7 +566,7 @@ export default function MonthlyAttendanceSpreadsheet({
       </div>
 
       {/* Spreadsheet Matrix Table */}
-      <div className="overflow-x-auto relative max-h-[calc(100vh-320px)] min-h-[380px]">
+      <div className="relative min-h-0 flex-1 overflow-auto max-md:max-h-[70vh]">
         {loading ? (
           <div className="p-12 text-center text-neutral-500">
             <i className="fas fa-spinner fa-spin text-2xl mb-2 text-primary"></i>
@@ -588,7 +578,7 @@ export default function MonthlyAttendanceSpreadsheet({
             <p className="text-xs font-medium">No employees found matching filter</p>
           </div>
         ) : (
-          <table className="w-full border-collapse text-left text-xs whitespace-nowrap">
+          <table data-no-compact className="w-full border-collapse text-left text-xs whitespace-nowrap">
             {/* Header: First two sticky columns, Days 1st..N, Totals */}
             <thead className="sticky top-0 z-30 bg-neutral-100/95 backdrop-blur-xs shadow-xs text-neutral-700 border-b border-neutral-300">
               <tr>

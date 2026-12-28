@@ -3,6 +3,7 @@
  * ledger values and expires stock per batch.
  */
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { toast } from 'react-toastify';
 import { Modal } from '@shared/components/ui/Modal';
@@ -19,6 +20,9 @@ import {
   toNumber,
 } from './pharmacyFormat';
 import InventoryItemSelect from '@hospital/shared/components/selects/InventoryItemSelect';
+import { useBarcodeScanner } from '@shared/hooks/useBarcodeScanner';
+import { stockChanged } from '@hospital/pharmacy/counter/useCounterCatalog';
+import { comparableBarcode, parseBarcode } from '@shared/utils/barcode';
 import { Form } from '@shared/components/ui/FormLayout';
 import { useFormValidation } from '@shared/validation/useFormValidation';
 import { receiveStockSchema } from '@hospital/shared/validation/schemas';
@@ -88,6 +92,25 @@ export default function ReceiveStockModal({
     setForm((current) => ({ ...current, [key]: value }));
   };
 
+  const client = useQueryClient();
+  useBarcodeScanner((raw) => {
+    const { code, batch, expiry } = parseBarcode(raw);
+    // The list the item box has already loaded.
+    const items = client.getQueryData<HmsInventoryItem[]>(['hms-inventory-items']) ?? [];
+    const item = items.find((row) => row.barcode && comparableBarcode(row.barcode) === comparableBarcode(code));
+    if (!item) {
+      toast.error(`No medicine has the barcode ${code}. Choose it from the list, or add the barcode to the medicine.`);
+      return;
+    }
+    setSelectedItem(item);
+    setForm((current) => ({
+      ...current,
+      item_id: item.id,
+      batch_number: batch ?? current.batch_number,
+      expiry_date: expiry ?? current.expiry_date,
+    }));
+  }, open);
+
   const batchValue = toNumber(form.quantity) * toNumber(form.cost_price);
   const expiryDays = daysToExpiry(form.expiry_date || null);
   const mrpBelowCost =
@@ -135,6 +158,7 @@ export default function ReceiveStockModal({
       toast.success(
         `${quantity} ${selectedItem?.unit ?? 'unit'}(s) of ${selectedItem?.name ?? 'stock'} received`,
       );
+      stockChanged(client);
       onReceived(batch);
       onClose();
     } catch (err) {
@@ -153,7 +177,7 @@ export default function ReceiveStockModal({
       isOpen={open}
       onClose={onClose}
       title={'Receive stock'}
-      subtitle={'Adds a batch and a purchase entry to the ledger'}
+      subtitle={'Scan the pack to fill it in. Adds a batch and a purchase entry to the ledger.'}
       icon="fa-solid fa-truck-ramp-box"
       size="lg"
       disableDismiss={saving}
@@ -289,7 +313,7 @@ export default function ReceiveStockModal({
                   id="batch-cost"
                   type="number"
                   min={0}
-                  step="0.01"
+                  step="any"
                   value={form.cost_price}
                   onChange={(e) => update('cost_price', e.target.value)}
                   placeholder="0.00"
@@ -302,7 +326,7 @@ export default function ReceiveStockModal({
                   id="batch-mrp"
                   type="number"
                   min={0}
-                  step="0.01"
+                  step="any"
                   value={form.mrp}
                   onChange={(e) => update('mrp', e.target.value)}
                   placeholder="0.00"

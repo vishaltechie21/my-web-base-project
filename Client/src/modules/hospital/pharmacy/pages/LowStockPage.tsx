@@ -23,9 +23,17 @@ import {
   resolveStockStatus,
   shortfallOf,
 } from '@hospital/pharmacy/components/pharmacyFormat';
+import { Button } from '@shared/components/ui/Button';
+import { WhatsAppButton } from '@shared/components/ui';
+import { usePrintFormat } from '@shared/print';
+
+/** Twice the reorder level lasts until the next order. */
+const orderQuantity = (item: HmsInventoryItem) =>
+  Math.max(1, Math.ceil(Number(item.reorder_level) * 2 - (Number(item.total_quantity) || 0)));
 
 export default function LowStockPage() {
   const navigate = useNavigate();
+  const hospitalName = usePrintFormat('default').name;
 
   const [items, setItems] = useState<HmsInventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +45,7 @@ export default function LowStockPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await hospitalPharmacyApi.lowStock({ limit: 200 });
+      const result = await hospitalPharmacyApi.lowStock({ limit: 1000 });
       setItems(result?.data ?? []);
     } catch (err) {
       toast.error(errorMessage(err));
@@ -205,25 +213,29 @@ export default function LowStockPage() {
         title="Low Stock"
         subtitle="Items at or below their reorder level -- order these before they run out"
         icon="fa-solid fa-triangle-exclamation"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Pharmacy' },
-          { label: 'Low Stock' },
-        ]}
         actions={
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            {filtered.length > 0 && (
+              <WhatsAppButton
+                label="Send order"
+                message={() =>
+                  [
+                    `Order from ${hospitalName || 'our pharmacy'}:`,
+                    ...filtered.map((item) => `- ${item.name}: ${formatCount(orderQuantity(item))} ${item.unit}`),
+                    'Please confirm the rate and delivery date.',
+                  ].join('\n')
+                }
+              />
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}
+              aria-label="Refresh"
               onClick={() => void load()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 disabled:opacity-60"
-            >
-              <i
-                className={`fa-solid fa-rotate text-[11px] ${loading ? 'fa-spin' : ''}`}
-                aria-hidden
-              />
-              Refresh
-            </button>
+            />
             <button
               type="button"
               onClick={() => {
@@ -314,7 +326,6 @@ export default function LowStockPage() {
         itemsPerPageOptions={[10, 25, 50, 100]}
         stickyHeader
         striped
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-circle-check"

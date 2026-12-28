@@ -55,6 +55,10 @@ const COMMAND_ITEMS: CommandItem[] = [
   { id: 'crm-calls', label: 'Call Logs', path: '/calls', module: 'crm', section: 'Work', icon: 'fa-phone', keywords: 'callerdesk calling' },
   { id: 'crm-ads', label: 'Google Ads Dashboard', path: '/google-ads', module: 'crm', section: 'Marketing', icon: 'fa-bullhorn', keywords: 'campaigns meta ads' },
   { id: 'crm-integrations', label: 'Integrations', path: '/integrations', module: 'crm', section: 'Settings', icon: 'fa-plug', keywords: 'webhook whatsapp api' },
+  { id: 'crm-wa-conv', label: 'WhatsApp Conversations', path: '/integrations/whatsapp/conversations', module: 'crm', section: 'WhatsApp', icon: 'fa-comments', keywords: 'whatsapp chat message inbox' },
+  { id: 'crm-wa-templates', label: 'WhatsApp Templates', path: '/integrations/whatsapp/templates', module: 'crm', section: 'WhatsApp', icon: 'fa-file-lines', keywords: 'whatsapp template message' },
+  { id: 'crm-wa-workflow', label: 'WhatsApp Workflow', path: '/integrations/whatsapp/workflow', module: 'crm', section: 'WhatsApp', icon: 'fa-diagram-project', keywords: 'whatsapp automation bot' },
+  { id: 'crm-wa-demo', label: 'WhatsApp Demo Chat', path: '/integrations/whatsapp/demo-chat', module: 'crm', section: 'WhatsApp', icon: 'fa-vial', keywords: 'whatsapp test sandbox' },
 
   // ── HRMS ──
   { id: 'hrms-dash', label: 'HRMS Dashboard', path: '/hrms', module: 'hrms', section: 'Overview', icon: 'fa-user-tie', keywords: 'hr home workforce' },
@@ -62,10 +66,11 @@ const COMMAND_ITEMS: CommandItem[] = [
   { id: 'hrms-att', label: 'Attendance', path: '/hrms/attendance', module: 'hrms', section: 'Time', icon: 'fa-clock', keywords: 'biometric checkin punch' },
   { id: 'hrms-att-today', label: "Today's Attendance", path: '/hrms/attendance/today', module: 'hrms', section: 'Time', icon: 'fa-calendar-day', keywords: 'present absent late' },
   { id: 'hrms-leaves', label: 'Leaves', path: '/hrms/leaves', module: 'hrms', section: 'Time', icon: 'fa-umbrella-beach', keywords: 'holiday approvals' },
-  { id: 'hrms-payroll', label: 'Payroll Dashboard', path: '/hrms/payroll/dashboard', module: 'hrms', section: 'Payroll', icon: 'fa-money-check-dollar', keywords: 'salary ctc' },
+  { id: 'hrms-payroll', label: 'Payroll Dashboard', path: '/hrms/payroll', module: 'hrms', section: 'Payroll', icon: 'fa-money-check-dollar', keywords: 'salary ctc' },
   { id: 'hrms-payroll-run', label: 'Monthly Payroll Run', path: '/hrms/payroll/monthly-run', module: 'hrms', section: 'Payroll', icon: 'fa-play', keywords: 'process calculate lock' },
   { id: 'hrms-salary-setup', label: 'Salary Setup', path: '/hrms/payroll/masters/salary-setup', module: 'hrms', section: 'Payroll', icon: 'fa-sliders', keywords: 'components structures pf esi' },
   { id: 'hrms-payslips', label: 'Payslips', path: '/hrms/payroll/payslips', module: 'hrms', section: 'Payroll', icon: 'fa-file-pdf', keywords: 'salary slip' },
+  { id: 'hrms-form16', label: 'Form 16', path: '/hrms/payroll/form-16', module: 'hrms', section: 'Payroll', icon: 'fa-file-invoice', keywords: 'tds tax certificate form 130' },
   { id: 'hrms-onboard', label: 'Onboarding', path: '/hrms/onboarding', module: 'hrms', section: 'Lifecycle', icon: 'fa-door-open', keywords: 'joining checklist' },
   { id: 'hrms-offboard', label: 'Offboarding', path: '/hrms/offboarding', module: 'hrms', section: 'Lifecycle', icon: 'fa-door-closed', keywords: 'exit fnf resignation' },
   { id: 'hrms-recruit', label: 'Recruitment', path: '/hrms/recruitment', module: 'hrms', section: 'Lifecycle', icon: 'fa-briefcase', keywords: 'hiring jobs candidates' },
@@ -137,9 +142,21 @@ export default function GlobalCommandPalette({
         keywords: item.keywords,
       }))
     )
-    const accessible = [...COMMAND_ITEMS, ...hospitalItems].filter(
-      (item) => allowedModules[item.module]
-    )
+    const sharedItems: CommandItem[] = [
+      {
+        id: 'shared-whatsapp',
+        label: 'WhatsApp',
+        path: '/whatsapp',
+        module: allowedModules.hospital && !allowedModules.crm ? 'hospital' : allowedModules.hrms && !allowedModules.crm ? 'hrms' : allowedModules.accounts && !allowedModules.crm ? 'accounts' : 'crm',
+        section: 'Messaging',
+        icon: 'fa-comments',
+        keywords: 'whatsapp chat message inbox send',
+      },
+    ]
+    const accessible = [
+      ...sharedItems,
+      ...[...COMMAND_ITEMS, ...hospitalItems].filter((item) => allowedModules[item.module]),
+    ]
     if (!q) return accessible.slice(0, 24)
 
     return accessible.filter((item) => {

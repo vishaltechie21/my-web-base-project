@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { TableHeader } from '@shared/components/ui/TableHeader';
 import Swal from 'sweetalert2';
 import { StatCard } from '@shared/components/StatCards';
 import type { CrmUserProfile } from '@shared/types/user';
@@ -409,6 +410,7 @@ export default function SalaryAssignmentsTab({
 
       {/* Main Assignments Table */}
       <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
+        <TableHeader title="Salary assignments" subtitle={`${filteredRows.length} employee${filteredRows.length !== 1 ? 's' : ''}`} />
         {isLoading || loadingRoster ? (
           <div className="p-8 text-center text-xs text-neutral-500">
             <i className="fas fa-spinner fa-spin mr-2 text-primary" />

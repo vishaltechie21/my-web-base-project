@@ -10,13 +10,10 @@ import { hospitalBillingApi } from '@shared/api/hospitalApi';
 import type { HmsInvoice, HmsInvoiceItem, HmsPayment } from '@hospital/types';
 import InvoiceStatusBadge from '../components/InvoiceStatusBadge';
 import PaymentModal, { type PaymentModalMode } from '../components/PaymentModal';
-import InvoicePrintStyles, {
-  INVOICE_PRINT_ROOT_ID,
-  PRINT_HIDE_CLASS,
-  PRINT_SHOW_CLASS,
-} from '../components/InvoicePrintStyles';
+import { PrintSheet, printReceipt, sectionClass, usePrintFormat } from '@shared/print';
+import { amountOwed, billMessage, toReceipt } from '@hospital/pharmacy/counter/billText';
+import { WhatsAppButton } from '@shared/components/ui';
 import {
-  CLINIC_DETAILS,
   encounterLabel,
   errorMessage,
   formatDate,
@@ -25,10 +22,13 @@ import {
   itemTypeLabel,
   paymentMethodLabel,
 } from '../components/billingFormat';
+import { Button } from '@shared/components/ui/Button';
 
 export default function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const format = usePrintFormat('hospital_invoice');
+  const receiptFormat = usePrintFormat('hospital_receipt');
 
   const [invoice, setInvoice] = useState<HmsInvoice | null>(null);
   const [loading, setLoading] = useState(true);
@@ -96,15 +96,10 @@ export default function InvoiceDetailPage() {
 
   if (!invoice) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-6">
+      <div className="mx-auto max-w-5xl space-y-4 pt-2 sm:p-6">
         <PageHeader
           title="Invoice"
           icon="fa-solid fa-file-invoice-dollar"
-          breadcrumbs={[
-            { label: 'Hospital', href: '/hospital/dashboard' },
-            { label: 'Billing' },
-            { label: 'Invoice' },
-          ]}
         />
         <div className="rounded-xl border border-neutral-200 bg-white">
           <EmptyState
@@ -126,37 +121,33 @@ export default function InvoiceDetailPage() {
   const canRefund = !isCancelled && invoice.amount_paid > 0;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-6">
-      <InvoicePrintStyles />
-
+    <div className="mx-auto max-w-5xl space-y-4 pt-2 sm:p-6">
       <PageHeader
         title={`Invoice ${invoice.invoice_no}`}
         subtitle={`${encounterLabel(invoice.encounter_type)} · ${formatDate(invoice.invoice_date)}`}
         icon="fa-solid fa-file-invoice-dollar"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Billing' },
-          { label: 'Invoices', href: '/hospital/billing/invoices' },
-          { label: invoice.invoice_no },
-        ]}
+        onBack={() => navigate('/hospital/billing/invoices')}
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => navigate('/hospital/billing/invoices')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 transition-colors hover:border-primary/50 hover:text-primary"
-            >
-              <i className="fa-solid fa-arrow-left text-[11px]" aria-hidden />
-              Back
-            </button>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon="fa-solid fa-print"
+              aria-label="Print"
               onClick={() => window.print()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 transition-colors hover:border-primary/50 hover:text-primary"
-            >
-              <i className="fa-solid fa-print text-[11px]" aria-hidden />
-              Print
-            </button>
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon="fa-solid fa-receipt"
+              aria-label="Print small receipt"
+              onClick={() => {
+                printReceipt(receiptFormat, toReceipt(invoice, receiptFormat)).catch((err: unknown) => toast.error(errorMessage(err)));
+              }}
+            />
+            <WhatsAppButton iconOnly label="Send on WhatsApp" phone={invoice.patient_mobile} message={() => billMessage(invoice, format.name)} />
             {canRefund && (
               <button
                 type="button"
@@ -224,42 +215,22 @@ export default function InvoiceDetailPage() {
         </div>
       )}
 
-      {/* ---- Printable sheet ------------------------------------------------ */}
-      <div
-        id={INVOICE_PRINT_ROOT_ID}
-        className="space-y-5 rounded-xl border border-neutral-200 bg-white p-4 shadow-2xs sm:p-6"
-      >
-        {/* Clinic masthead */}
-        <header className="hms-print-block flex flex-col gap-3 border-b border-neutral-200 pb-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-base font-bold tracking-tight text-neutral-900 sm:text-lg">
-              {CLINIC_DETAILS.name}
-            </h2>
-            <p className="hms-print-muted mt-0.5 text-[11px] leading-relaxed text-neutral-500 sm:text-xs">
-              {CLINIC_DETAILS.addressLine}
-              <br />
-              {CLINIC_DETAILS.phone} · {CLINIC_DETAILS.email}
-              <br />
-              {CLINIC_DETAILS.gstin}
-            </p>
-          </div>
-          <div className="shrink-0 sm:text-right">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-neutral-400">
-              Tax Invoice
-            </p>
+      <PrintSheet
+        format={format}
+        reference={
+          <>
             <p className="font-mono text-sm font-bold text-primary">{invoice.invoice_no}</p>
-            <p className="hms-print-muted mt-0.5 text-[11px] text-neutral-500 sm:text-xs">
+            <p>
               Dated {formatDate(invoice.invoice_date)}
               {invoice.due_date ? ` · Due ${formatDate(invoice.due_date)}` : ''}
             </p>
-            <div className="mt-1.5 flex sm:justify-end">
-              <InvoiceStatusBadge status={invoice.payment_status} size="md" />
-            </div>
-          </div>
-        </header>
-
+            <InvoiceStatusBadge status={invoice.payment_status} size="md" />
+          </>
+        }
+        className="space-y-5 rounded-xl border border-neutral-200 bg-white p-4 shadow-2xs sm:p-6"
+      >
         {/* Patient + encounter */}
-        <section className="hms-print-block grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <section className="print-block grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-3">
             <h3 className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
               Billed to
@@ -267,30 +238,30 @@ export default function InvoiceDetailPage() {
             <p className="mt-1 text-sm font-bold text-neutral-900">
               {invoice.patient_name || 'Unknown patient'}
             </p>
-            <p className="hms-print-muted font-mono text-[11px] text-neutral-500">
-              UHID {invoice.patient_uhid || '--'}
+            <p className="font-mono text-[11px] text-neutral-500">
+              {invoice.patient_uhid ? `UHID ${invoice.patient_uhid}` : invoice.patient_mobile || 'Not a registered patient'}
             </p>
           </div>
 
-          <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-3">
+          <div className={`rounded-lg border border-neutral-200 bg-neutral-50/60 p-3 ${sectionClass(format, 'encounter')}`}>
             <h3 className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
               Encounter
             </h3>
             <dl className="mt-1 space-y-0.5 text-[11px] sm:text-xs">
               <div className="flex items-center justify-between gap-2">
-                <dt className="hms-print-muted text-neutral-500">Type</dt>
+                <dt className="text-neutral-500">Type</dt>
                 <dd className="font-semibold text-neutral-800">
                   {encounterLabel(invoice.encounter_type)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="hms-print-muted text-neutral-500">Doctor</dt>
+                <dt className="text-neutral-500">Doctor</dt>
                 <dd className="truncate font-semibold text-neutral-800">
-                  {invoice.doctor_name || '--'}
+                  {invoice.doctor_name || invoice.prescriber_name || '--'}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="hms-print-muted text-neutral-500">Raised on</dt>
+                <dt className="text-neutral-500">Raised on</dt>
                 <dd className="font-semibold text-neutral-800">
                   {formatDate(invoice.created_at)}
                 </dd>
@@ -318,7 +289,7 @@ export default function InvoiceDetailPage() {
             <>
               {/* Tabular view: desktop and print */}
               <div
-                className={`hidden overflow-x-auto rounded-lg border border-neutral-200 md:block ${PRINT_SHOW_CLASS}`}
+                className="hidden overflow-x-auto rounded-lg border border-neutral-200 md:block print-show"
               >
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
@@ -341,7 +312,7 @@ export default function InvoiceDetailPage() {
                         <td className="px-3 py-2 font-semibold text-neutral-800">
                           {item.description}
                         </td>
-                        <td className="hms-print-muted px-3 py-2 text-neutral-500">
+                        <td className="px-3 py-2 text-neutral-500">
                           {itemTypeLabel(item.item_type)}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">{item.quantity}</td>
@@ -365,7 +336,7 @@ export default function InvoiceDetailPage() {
               </div>
 
               {/* Stacked view: narrow screens only */}
-              <ul className={`space-y-2 md:hidden ${PRINT_HIDE_CLASS}`}>
+              <ul className="space-y-2 md:hidden print-hide">
                 {items.map((item, index) => (
                   <li
                     key={item.id}
@@ -414,16 +385,16 @@ export default function InvoiceDetailPage() {
         </section>
 
         {/* Totals -- every figure here is the server's */}
-        <section className="hms-print-block flex justify-end">
+        <section className="print-block flex justify-end">
           <dl className="w-full space-y-1.5 rounded-lg border border-neutral-200 bg-neutral-50/60 p-3.5 text-xs sm:max-w-sm sm:text-sm">
             <div className="flex items-center justify-between gap-4">
-              <dt className="hms-print-muted text-neutral-500">Subtotal</dt>
+              <dt className="text-neutral-500">Subtotal</dt>
               <dd className="font-semibold tabular-nums text-neutral-800">
                 {formatMoney(invoice.subtotal)}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="hms-print-muted text-neutral-500">
+              <dt className="text-neutral-500">
                 Discount
                 {invoice.discount_percent > 0 ? ` (${invoice.discount_percent}%)` : ''}
               </dt>
@@ -432,13 +403,13 @@ export default function InvoiceDetailPage() {
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="hms-print-muted text-neutral-500">Tax</dt>
+              <dt className="text-neutral-500">Tax</dt>
               <dd className="font-semibold tabular-nums text-neutral-800">
                 {formatMoney(invoice.tax_amount)}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="hms-print-muted text-neutral-500">Round off</dt>
+              <dt className="text-neutral-500">Round off</dt>
               <dd className="font-semibold tabular-nums text-neutral-800">
                 {formatMoney(invoice.round_off)}
               </dd>
@@ -450,7 +421,7 @@ export default function InvoiceDetailPage() {
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="hms-print-muted text-neutral-500">Amount paid</dt>
+              <dt className="text-neutral-500">Amount paid</dt>
               <dd className="font-semibold tabular-nums text-emerald-700">
                 {formatMoney(invoice.amount_paid)}
               </dd>
@@ -459,17 +430,17 @@ export default function InvoiceDetailPage() {
               <dt className="font-bold text-neutral-900">Amount due</dt>
               <dd
                 className={`text-base font-bold tabular-nums ${
-                  invoice.amount_due > 0 ? 'text-rose-700' : 'text-emerald-700'
+                  amountOwed(invoice) > 0 ? 'text-rose-700' : 'text-emerald-700'
                 }`}
               >
-                {formatMoney(invoice.amount_due)}
+                {formatMoney(amountOwed(invoice))}
               </dd>
             </div>
           </dl>
         </section>
 
         {/* Payment history */}
-        <section className="space-y-2">
+        <section className={`space-y-2 ${payments.length === 0 ? 'print-hide' : sectionClass(format, 'payments')}`}>
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
             Payment history
           </h3>
@@ -512,13 +483,13 @@ export default function InvoiceDetailPage() {
                           </span>
                         )}
                       </td>
-                      <td className="hms-print-muted whitespace-nowrap px-3 py-2 text-neutral-600">
+                      <td className="whitespace-nowrap px-3 py-2 text-neutral-600">
                         {formatDateTime(payment.paid_at)}
                       </td>
                       <td className="px-3 py-2 text-neutral-700">
                         {paymentMethodLabel(payment.payment_method)}
                       </td>
-                      <td className="hms-print-muted px-3 py-2 text-neutral-500">
+                      <td className="px-3 py-2 text-neutral-500">
                         {payment.reference_no || '--'}
                       </td>
                       <td
@@ -538,20 +509,17 @@ export default function InvoiceDetailPage() {
         </section>
 
         {invoice.notes && (
-          <section className="hms-print-block rounded-lg border border-neutral-200 bg-neutral-50/60 p-3">
+          <section className={`print-block rounded-lg border border-neutral-200 bg-neutral-50/60 p-3 ${sectionClass(format, 'notes')}`}>
             <h3 className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
               Notes
             </h3>
-            <p className="hms-print-muted mt-1 whitespace-pre-line text-[11px] leading-relaxed text-neutral-600 sm:text-xs">
+            <p className="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-neutral-600 sm:text-xs">
               {invoice.notes}
             </p>
           </section>
         )}
 
-        <p className="hms-print-muted border-t border-neutral-200 pt-3 text-center text-[10px] text-neutral-400">
-          This is a computer generated invoice and does not require a signature.
-        </p>
-      </div>
+      </PrintSheet>
 
 
       <ConfirmDialog

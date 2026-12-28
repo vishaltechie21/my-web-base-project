@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState, type DragEvent } from "react";
+import { Pagination } from "@shared/components/ui/Pagination";
+import { TableHeader } from "@shared/components/ui/TableHeader";
 import { useNavigate } from "react-router-dom";
 import { EmployeeService } from "@shared/api/employeeService";
 import { PerformanceService } from "@hrms/performance/api/performanceService";
@@ -7,6 +9,7 @@ import type { CrmUserProfile } from "@shared/types/user";
 import type { Appraisal } from "@hrms/types";
 import { StatCard } from "@shared/components/StatCards";
 import { PageHeader } from "@shared/components/ui/PageHeader";
+import { FilterBar } from "@shared/components/ui/FilterBar";
 
 type StatusFilter = "all" | "pending" | "completed";
 type StatVariant = React.ComponentProps<typeof StatCard>["variant"];
@@ -114,74 +117,6 @@ function Stars({ rating }: { rating?: number | null }) {
         ></i>
       ))}
       <span className="ml-2 text-xs font-bold text-neutral-700">{rating}/5</span>
-    </div>
-  );
-}
-
-function PagerButton({
-  onClick,
-  disabled,
-  children,
-  hideOnMobile = false,
-}: {
-  onClick: () => void;
-  disabled: boolean;
-  children: React.ReactNode;
-  hideOnMobile?: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`${
-        hideOnMobile ? "hidden sm:inline-flex" : "inline-flex"
-      } cursor-pointer items-center justify-center gap-1 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Pagination({
-  currentPage,
-  totalPages,
-  onChange,
-}: {
-  currentPage: number;
-  totalPages: number;
-  onChange: (page: number) => void;
-}) {
-  const atStart = currentPage === 1;
-  const atEnd = currentPage === totalPages;
-
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
-        <PagerButton hideOnMobile onClick={() => onChange(1)} disabled={atStart}>
-          <i className="fas fa-angle-double-left"></i>
-          First
-        </PagerButton>
-        <PagerButton onClick={() => onChange(Math.max(1, currentPage - 1))} disabled={atStart}>
-          <i className="fas fa-angle-left"></i>
-          <span className="hidden sm:inline">Previous</span>
-          <span className="sm:hidden">Prev</span>
-        </PagerButton>
-      </div>
-
-      <span className="whitespace-nowrap text-sm text-neutral-600">
-        Page {currentPage} of {totalPages}
-      </span>
-
-      <div className="flex items-center gap-2">
-        <PagerButton onClick={() => onChange(Math.min(totalPages, currentPage + 1))} disabled={atEnd}>
-          Next
-          <i className="fas fa-angle-right"></i>
-        </PagerButton>
-        <PagerButton hideOnMobile onClick={() => onChange(totalPages)} disabled={atEnd}>
-          Last
-          <i className="fas fa-angle-double-right"></i>
-        </PagerButton>
-      </div>
     </div>
   );
 }
@@ -299,35 +234,12 @@ export default function AppraisalDashboard() {
   /* ----------------------------- Render ----------------------------- */
 
   return (
-    <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+    <div className="space-y-3 mx-auto w-full max-w-7xl">
       {/* Header */}
       <PageHeader
         title="Appraisal Center"
         subtitle="Manage employee performance evaluations and salary increments"
         icon="fas fa-award"
-        actions={
-          <div className="relative w-full sm:w-72">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-              <i className="fas fa-search text-neutral-400 text-xs"></i>
-            </div>
-            <input
-              type="text"
-              placeholder="Search employee..."
-              className="w-full rounded-lg border border-neutral-300 bg-white py-2 pl-9 pr-9 text-sm shadow-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm("")}
-                className="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 text-neutral-400 hover:text-neutral-600"
-                aria-label="Clear search"
-              >
-                <i className="fas fa-times-circle text-xs"></i>
-              </button>
-            )}
-          </div>
-        }
       />
 
       {/* Stat cards */}
@@ -351,58 +263,43 @@ export default function AppraisalDashboard() {
         })}
       </div>
 
-      {/* Department filter */}
-      <div className="rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-xs">
-        <div className="mb-2 flex items-center gap-2 sm:mb-3">
-          <i className="fas fa-filter text-neutral-400 text-xs"></i>
-          <span className="text-xs font-semibold text-neutral-700">Filter by Department</span>
-        </div>
-        <div className="-mx-3 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-          <div className="flex min-w-max gap-2 sm:min-w-0 sm:flex-wrap">
-            {departments.map((dept) => (
-              <button
-                key={dept}
-                onClick={() => setSelectedDept(dept)}
-                className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  selectedDept === dept
-                    ? "bg-primary text-white shadow-xs"
-                    : "border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50"
-                }`}
-              >
-                {dept}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+      <FilterBar
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Search employee..."
+        selectFilters={[
+          {
+            id: "department",
+            label: "Department",
+            value: selectedDept === "All" ? "all" : selectedDept,
+            onChange: (value) => setSelectedDept(value === "all" ? "All" : value),
+            allLabel: "All Departments",
+            options: departments.filter((dept) => dept !== "All").map((dept) => ({ value: dept, label: dept })),
+          },
+        ]}
+      />
 
       {/* Employee list */}
-      <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xs">
-        <div className="flex flex-col gap-3 border-b border-neutral-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-center">
-            <i className="fas fa-users mr-2 w-5 text-neutral-600"></i>
-            <h2 className="text-lg font-semibold text-neutral-900">Workforce Overview</h2>
-            {!loading && (
-              <span className="ml-2 text-sm text-neutral-500">({filteredEmployees.length})</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-neutral-600">Show</span>
-            <select
-              value={itemsPerPage}
-              onChange={(e) => {
-                setItemsPerPage(Number(e.target.value));
-                setCurrentPage(1);
-              }}
-              className="cursor-pointer rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            >
-              <option value={5}>5 items</option>
-              <option value={10}>10 items</option>
-              <option value={20}>20 items</option>
-              <option value={50}>50 items</option>
-            </select>
-          </div>
-        </div>
+      <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+        <TableHeader
+          title="Workforce Overview"
+          subtitle={`${filteredEmployees.length} employee${filteredEmployees.length !== 1 ? "s" : ""}`}
+        >
+          <span className="text-sm text-neutral-600">Show</span>
+          <select
+            value={itemsPerPage}
+            onChange={(e) => {
+              setItemsPerPage(Number(e.target.value));
+              setCurrentPage(1);
+            }}
+            className="cursor-pointer rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            <option value={5}>5 items</option>
+            <option value={10}>10 items</option>
+            <option value={20}>20 items</option>
+            <option value={50}>50 items</option>
+          </select>
+        </TableHeader>
 
         {loading ? (
           <div className="px-6 py-12 text-center text-neutral-500">
@@ -537,9 +434,14 @@ export default function AppraisalDashboard() {
             </div>
 
             {/* Pagination */}
-            <div className="border-t border-neutral-100 bg-background-secondary px-4 py-3 sm:px-6 sm:py-4">
-              <Pagination currentPage={safePage} totalPages={totalPages} onChange={setCurrentPage} />
-            </div>
+            <Pagination
+              page={safePage}
+              limit={itemsPerPage}
+              total={filteredEmployees.length}
+              itemLabel="employees"
+              onPageChange={setCurrentPage}
+              className="px-4"
+            />
           </>
         )}
       </div>

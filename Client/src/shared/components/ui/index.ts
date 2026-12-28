@@ -22,7 +22,15 @@
 export { Button, default as ButtonDefault } from './Button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
 
+export { WhatsAppButton } from './WhatsAppButton';
+export type { WhatsAppButtonProps } from './WhatsAppButton';
+export { WhatsAppCrmGateModal } from './WhatsAppCrmGateModal';
+export type { WhatsAppCrmGateModalProps } from './WhatsAppCrmGateModal';
+
 // Overlays and menus
+export { CompactTablesToggle } from './CompactTablesToggle';
+export { TableHeader } from './TableHeader';
+export type { TableHeaderProps } from './TableHeader';
 export { Menu, MenuItem } from './Menu';
 export type { MenuProps, MenuItemProps } from './Menu';
 export { Modal, ModalActions } from './Modal';
@@ -54,16 +62,23 @@ export type { CreatableSelectOption, CreatableSelectProps } from './CreatableSel
 export { DynamicSelect } from './DynamicSelect';
 export type { DynamicSelectProps, DynamicSelectFormProps } from './DynamicSelect';
 
+export { OptionCard } from './OptionCard';
+export type { OptionCardProps } from './OptionCard';
+
 // Page chrome
+export { StepBar } from './StepBar';
+export type { StepBarProps } from './StepBar';
+export { Alert } from './Alert';
+export type { AlertProps, AlertTone } from './Alert';
 export { PageHeader } from './PageHeader';
-export type { PageHeaderProps, PageHeaderBreadcrumb } from './PageHeader';
+export type { PageHeaderProps } from './PageHeader';
 export { PageBanner } from './PageBanner';
 export type { PageBannerProps } from './PageBanner';
 export { ScrollableTabs } from './ScrollableTabs';
 export type { ScrollableTabsProps, ScrollableTabItem } from './ScrollableTabs';
 
 // Filtering
-export { FilterBar } from './FilterBar';
+export { FilterBar, FilterSelect } from './FilterBar';
 export type { FilterBarProps, FilterOption, FilterSelectConfig } from './FilterBar';
 
 // Data display
@@ -72,12 +87,9 @@ export type {
   DataTableColumn,
   DataTableProps,
   DataTableBulkAction,
-  TableDensity,
 } from './DataTable';
 export { Pagination } from './Pagination';
 export type { PaginationProps } from './Pagination';
-export { ResponsiveTable, ResponsiveMobileCards } from './ResponsiveTable';
-export type { ResponsiveTableProps, ResponsiveTableColumn } from './ResponsiveTable';
 export { TableSkeleton } from './TableSkeleton';
 export type { TableSkeletonProps } from './TableSkeleton';
 export { EmptyState } from './EmptyState';
@@ -86,6 +98,8 @@ export { StatusBadge } from './StatusBadge';
 export type { StatusBadgeProps, StatusBadgeVariant } from './StatusBadge';
 
 // Cells
+export { RowActions } from './RowActions';
+export type { RowActionsProps } from './RowActions';
 export { EmployeeCell } from './EmployeeCell';
 export type { EmployeeCellProps } from './EmployeeCell';
 export { DateRangeCell } from './DateRangeCell';

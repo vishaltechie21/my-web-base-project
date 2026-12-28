@@ -30,11 +30,16 @@ export const HOSPITAL_ROUTE_PATHS: readonly string[] = [
   "/hospital/pharmacy/items/:id",
   "/hospital/pharmacy/low-stock",
   "/hospital/pharmacy/expiring",
+  "/hospital/pharmacy/pos",
   "/hospital/pharmacy/dispense",
   "/hospital/pharmacy/movements",
   "/hospital/billing/invoices",
   "/hospital/billing/invoices/:id",
   "/hospital/billing/outstanding",
+  "/hospital/billing/reports",
+  "/hospital/pharmacy/drug-register",
+  "/hospital/pharmacy/purchases",
+  "/hospital/pharmacy/suppliers",
   "/hospital/billing/summary"
 ];
 
@@ -121,6 +126,7 @@ export const HRMS_ROUTE_PATHS: readonly string[] = [
   "/hrms/payroll/monthly-run",
   "/hrms/payroll/employee-salary",
   "/hrms/payroll/payslips",
+  "/hrms/payroll/form-16",
   "/hrms/payroll/reports",
   "/hrms/payroll/masters",
   "/hrms/payroll/masters/salary-setup",
@@ -161,6 +167,7 @@ export const ADMIN_ROUTE_PATHS: readonly string[] = [
   "/team/create",
   "/tools/notification",
   "/organizations",
+  "/organizations/create",
   "/organizations/updateAdmin",
   "/organizations/:id",
   "/organizations/tokens",
@@ -186,6 +193,7 @@ export const ADMIN_ROUTE_PATHS: readonly string[] = [
   "/organization/analytics/property/:id",
   "/organization/analytics/metric/:type",
   "/superadmin/organizations",
+  "/superadmin/organizations/create",
   "/superadmin/organizations/alsdmlaiwwo4gdfogoenereo",
   "/superadmin/organizations/tokens",
   "/superadmin/users",
@@ -197,6 +205,7 @@ export const ADMIN_ROUTE_PATHS: readonly string[] = [
   "/active-sessions",
   "/performance-reports",
   "/settings/database-studio",
+  "/settings/print-formats",
   "/activity-logs"
 ];
 

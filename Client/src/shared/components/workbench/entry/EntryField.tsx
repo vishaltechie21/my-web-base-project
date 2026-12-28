@@ -43,7 +43,7 @@ export function EntryField({
         // Stacked on a phone, side by side from sm: up. A 128px label column
         // left roughly 160px for the control at 390px, which truncated
         // placeholders such as "As on the ID document" mid-word.
-        'flex flex-col gap-0.5 py-0.5 sm:flex-row sm:items-start sm:gap-1.5',
+        'flex flex-col gap-1 py-1 sm:flex-row sm:py-0.5 sm:items-start sm:gap-1.5',
         className
       )}
     >
@@ -71,9 +71,9 @@ export function EntryField({
       <div className="min-w-0 flex-1">
         {children}
         {error ? (
-          <p className="mt-0.5 text-[10px] font-medium leading-tight text-rose-600">{error}</p>
+          <p className="mt-0.5 text-xs font-medium leading-tight text-rose-600 sm:text-[10px]">{error}</p>
         ) : (
-          hint && <div className="mt-0.5 text-[10px] leading-tight text-neutral-400">{hint}</div>
+          hint && <div className="mt-0.5 text-xs leading-tight text-neutral-500 sm:text-[10px] sm:text-neutral-400">{hint}</div>
         )}
       </div>
     </div>

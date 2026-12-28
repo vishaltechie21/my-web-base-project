@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { TableHeader } from '@shared/components/ui/TableHeader'
+import { Pagination } from '@shared/components/ui/Pagination'
 import { useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
@@ -11,6 +13,7 @@ import { LeaveRequestService } from '@hrms/leaves/api/leaveRequestService'
 import { HrmsTaskService } from '@hrms/performance/api/hrmsTaskService'
 import type { CrmUserProfile } from '@shared/types/user'
 import { StatCard } from '@shared/components/StatCards'
+import { Button } from '@shared/components/ui/Button'
 
 interface TaskStats {
   total: number
@@ -325,7 +328,7 @@ export default function TodayAttendanceManagement() {
 
   if (!canManage) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="rounded-2xl border border-neutral-200 bg-white p-10 text-center shadow-sm">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-error/10">
             <i className="fas fa-lock text-2xl text-error"></i>
@@ -358,7 +361,7 @@ export default function TodayAttendanceManagement() {
   }, 0)
 
   return (
-    <div className="mx-auto w-full max-w-7xl pt-0 pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="Monthly Attendance Summary"
         subtitle={`Employee attendance, leaves, and task submission for ${selectedMonthLabel}`}
@@ -374,14 +377,14 @@ export default function TodayAttendanceManagement() {
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </select>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon="fas fa-rotate-right"
+              aria-label="Refresh"
               onClick={() => void loadData()}
-              className="flex items-center gap-1.5 border border-neutral-200/90 bg-white hover:bg-neutral-50 active:bg-neutral-100 text-neutral-700 px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-200 shadow-xs cursor-pointer"
-            >
-              <i className="fas fa-rotate-right text-xs text-neutral-500"></i>
-              <span>Refresh</span>
-            </button>
+            />
           </div>
         }
       >
@@ -485,36 +488,33 @@ export default function TodayAttendanceManagement() {
         </div>
       </PageBanner>
 
-      <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-neutral-900">Employee Monthly Overview</h2>
-            <p className="text-sm text-neutral-500">Name-wise attendance count, leave days, and task submission rate for the selected month.</p>
-          </div>
-          <div className="flex items-center space-x-2">
-            <span className="text-sm text-neutral-600">Show:</span>
-            <select
-                value={itemsPerPage}
-                onChange={(e) => {
-                    setItemsPerPage(Number(e.target.value))
-                    setCurrentPage(1)
-                }}
-                className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
-            >
-                <option value={5}>5 items</option>
-                <option value={10}>10 items</option>
-                <option value={20}>20 items</option>
-                <option value={50}>50 items</option>
-            </select>
-          </div>
-        </div>
+      <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+        <TableHeader
+          title="Employee Monthly Overview"
+          subtitle={"Name-wise attendance count, leave days, and task submission rate for the selected month."}
+        >
+          <span className="text-sm text-neutral-600">Show:</span>
+          <select
+              value={itemsPerPage}
+              onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value))
+                  setCurrentPage(1)
+              }}
+              className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+          >
+              <option value={5}>5 items</option>
+              <option value={10}>10 items</option>
+              <option value={20}>20 items</option>
+              <option value={50}>50 items</option>
+          </select>
+        </TableHeader>
 
         {loading ? (
           <div className="py-14 text-center text-neutral-500">
             <Loader embedded label="Loading employee summary..." />
           </div>
         ) : employees.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-50 px-6 py-12 text-center">
+          <div className="px-6 py-12 text-center">
             <i className="fas fa-users-slash mb-3 text-3xl text-neutral-400"></i>
             <p className="text-base font-medium text-neutral-800">No employee data found for this selection.</p>
           </div>
@@ -598,53 +598,14 @@ export default function TodayAttendanceManagement() {
 
         {/* Pagination Controls */}
         {Math.ceil(employees.length / itemsPerPage) > 0 && (
-            <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                        <button
-                            onClick={() => setCurrentPage(1)}
-                            disabled={currentPage === 1}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                        >
-                            <i className="fas fa-angle-double-left mr-1"></i>
-                            First
-                        </button>
-                        <button
-                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                            disabled={currentPage === 1}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                        >
-                            <i className="fas fa-angle-left mr-1"></i>
-                            Previous
-                        </button>
-                    </div>
-
-                    <div className="flex items-center space-x-2">
-                        <span className="text-sm text-neutral-600">
-                            Page {currentPage} of {Math.ceil(employees.length / itemsPerPage)}
-                        </span>
-                    </div>
-
-                    <div className="flex items-center space-x-2">
-                        <button
-                            onClick={() => setCurrentPage(p => Math.min(Math.ceil(employees.length / itemsPerPage), p + 1))}
-                            disabled={currentPage === Math.ceil(employees.length / itemsPerPage) || Math.ceil(employees.length / itemsPerPage) === 0}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                        >
-                            Next
-                            <i className="fas fa-angle-right ml-1"></i>
-                        </button>
-                        <button
-                            onClick={() => setCurrentPage(Math.ceil(employees.length / itemsPerPage))}
-                            disabled={currentPage === Math.ceil(employees.length / itemsPerPage) || Math.ceil(employees.length / itemsPerPage) === 0}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                        >
-                            Last
-                            <i className="fas fa-angle-double-right ml-1"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
+            <Pagination
+              page={currentPage}
+              limit={itemsPerPage}
+              total={employees.length}
+              itemLabel="employees"
+              onPageChange={setCurrentPage}
+              className="px-4"
+            />
         )}
       </div>
     </div>

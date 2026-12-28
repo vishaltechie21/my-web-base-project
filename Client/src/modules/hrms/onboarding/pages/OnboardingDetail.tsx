@@ -379,7 +379,7 @@ export default function OnboardingDetail() {
 
   if (!onboarding) {
     return (
-      <div className="mx-auto w-full max-w-7xl py-10 px-2 sm:p-6">
+      <div className="mx-auto w-full max-w-7xl py-10">
         <div className="text-center py-8 sm:py-12">
           <div className="w-14 h-14 sm:w-16 sm:h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <i className="fas fa-exclamation-triangle text-error text-xl sm:text-2xl"></i>
@@ -410,11 +410,7 @@ export default function OnboardingDetail() {
         title={onboarding.employee_name || onboarding.user?.name || 'Onboarding Details'}
         subtitle="Onboarding process tracking & checklist progress"
         icon={<i className="fa-solid fa-user-check text-primary text-sm" />}
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Onboarding', href: '/hrms/onboarding' },
-          { label: onboarding.employee_name || onboarding.user?.name || 'Detail' },
-        ]}
+        onBack={() => navigate('/hrms/onboarding')}
         actions={
           <div className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-xs font-semibold ${getStatusColor(onboarding.status)}`}>
             <i className={`fas ${getStatusIcon(onboarding.status)} mr-1.5`}></i>

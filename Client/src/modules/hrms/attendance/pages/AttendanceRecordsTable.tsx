@@ -129,7 +129,7 @@ export default function AttendanceRecordsTable({
       {/* Attendance Records Table Card */}
 
       {/* Attendance Records Table Card */}
-      <div className="bg-background-secondary p-2.5 sm:p-6 rounded-xl sm:rounded-lg shadow-sm sm:shadow-lg border">
+      <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 p-2.5 sm:rounded-lg sm:shadow-lg">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 mb-3 sm:mb-4">
           <div className="flex items-center justify-between sm:justify-start gap-2">
             <div>

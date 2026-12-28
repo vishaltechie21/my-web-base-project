@@ -6,6 +6,7 @@ import { SupportTicketService } from '@shared/api/supportTicketService'
 import { EssService } from '../api/essService'
 import type { SupportTicket, TicketWithMessages, TicketPriority, TicketStatus } from '@shared/types/ticket'
 import PageHeader from '@shared/components/ui/PageHeader'
+import { FilterBar } from '@shared/components/ui/FilterBar'
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable'
 import { StatCardRow } from '@shared/components/StatCards'
 import StatusBadge from '@shared/components/ui/StatusBadge'
@@ -211,7 +212,7 @@ export default function MyHelpdesk() {
   const activeStageIdx = activeStage ? GRIEVANCE_STAGES.indexOf(activeStage as typeof GRIEVANCE_STAGES[number]) : -1
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="Helpdesk Support"
         subtitle="Raise HR/IT queries, confidential grievances, POSH reports, or data requests."
@@ -237,60 +238,53 @@ export default function MyHelpdesk() {
         ]}
       />
 
-      <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value as TicketStatus | 'all')}
-              className="px-3 py-1.5 rounded-lg bg-neutral-100 border-none text-xs font-medium text-neutral-700 outline-none"
-            >
-              <option value="all">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="in_progress">In Progress</option>
-              <option value="resolved">Resolved</option>
-              <option value="closed">Closed</option>
-            </select>
-            <select
-              value={selectedPriority}
-              onChange={(e) => setSelectedPriority(e.target.value as TicketPriority | 'all')}
-              className="px-3 py-1.5 rounded-lg bg-neutral-100 border-none text-xs font-medium text-neutral-700 outline-none"
-            >
-              <option value="all">All Priorities</option>
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-              <option value="urgent">Urgent</option>
-            </select>
-          </div>
-          <div className="relative w-full sm:w-64">
-            <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
-            <input
-              type="text"
-              placeholder="Search tickets..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 border-none text-neutral-800 placeholder-neutral-400"
-            />
-          </div>
-        </div>
+      <FilterBar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search tickets..."
+        statusValue={selectedStatus}
+        onStatusChange={(value) => setSelectedStatus(value as TicketStatus | 'all')}
+        statusOptions={[
+          { value: 'all', label: 'All Statuses' },
+          { value: 'pending', label: 'Pending' },
+          { value: 'in_progress', label: 'In Progress' },
+          { value: 'resolved', label: 'Resolved' },
+          { value: 'closed', label: 'Closed' },
+        ]}
+        selectFilters={[
+          {
+            id: 'priority',
+            label: 'Priority',
+            value: selectedPriority,
+            onChange: (value) => setSelectedPriority(value as TicketPriority | 'all'),
+            allLabel: 'All Priorities',
+            options: [
+              { value: 'low', label: 'Low' },
+              { value: 'medium', label: 'Medium' },
+              { value: 'high', label: 'High' },
+              { value: 'urgent', label: 'Urgent' },
+            ],
+          },
+        ]}
+      />
 
-        <DataTable
-          columns={columns}
-          data={filteredTickets}
-          loading={isLoading}
-          keyExtractor={(item: SupportTicket) => item.id}
-          emptyState={
-            <EmptyState
-              icon="fa-solid fa-ticket"
-              title="No tickets found"
-              description="Submit a query, grievance, or data request whenever you need help."
-              actionLabel="New Ticket"
-              onAction={() => setIsCreateOpen(true)}
-            />
-          }
-        />
-      </div>
+      <DataTable
+        title="Tickets"
+        showSearch={false}
+        columns={columns}
+        data={filteredTickets}
+        loading={isLoading}
+        keyExtractor={(item: SupportTicket) => item.id}
+        emptyState={
+          <EmptyState
+            icon="fa-solid fa-ticket"
+            title="No tickets found"
+            description="Submit a query, grievance, or data request whenever you need help."
+            actionLabel="New Ticket"
+            onAction={() => setIsCreateOpen(true)}
+          />
+        }
+      />
 
       {/* Create Ticket Modal */}
       {isCreateOpen && (

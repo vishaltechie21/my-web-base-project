@@ -32,7 +32,7 @@ export const SECTION_CARD =
 // EntryField); a fixed column from sm: up, so controls line up on desktop.
 export const LABEL_COLUMN = 'w-full shrink-0 sm:w-28';
 
-export const LABEL_TEXT = 'text-[11px] font-medium text-neutral-600';
+export const LABEL_TEXT = 'text-[13px] font-medium text-neutral-600 sm:text-[11px]';
 
 /** Header row of a record table. */
 export const TABLE_HEADER = 'bg-primary-800 text-white';
@@ -47,6 +47,9 @@ export const TABLE_ROW = 'border-b border-neutral-100 transition-colors hover:bg
 
 export const TABLE_ROW_SELECTED =
   'bg-primary-50 shadow-[inset_3px_0_0_0_var(--color-primary)]';
+
+/** Keeps a form's buttons in reach on a phone; the rules are in index.css. */
+export const PHONE_SAVE_BAR = 'phone-save-bar';
 
 /** Toolbar that carries New / Modify / Delete / Print / Save. */
 export const TOOLBAR = 'flex flex-wrap items-center gap-1.5';

@@ -918,6 +918,16 @@ export const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
           : removePerm(perms, 'enter_hospital_lab_results'),
     },
     {
+      id: 'hospital_lab_approve',
+      label: 'Approve Lab Reports',
+      icon: 'fa-solid fa-file-signature',
+      checked: (perms) => perms.includes('approve_hospital_lab_reports'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'approve_hospital_lab_reports')
+          : removePerm(perms, 'approve_hospital_lab_reports'),
+    },
+    {
       id: 'hospital_pharmacy_view',
       label: 'View Pharmacy',
       icon: 'fa-solid fa-pills',

@@ -7,7 +7,134 @@ import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'
 import Swal from 'sweetalert2'
 import { PageHeader } from '@shared/components/ui/PageHeader'
-import { Button, FormField, Input, Modal, Select, Textarea } from '@shared/components/ui'
+import {
+  Button,
+  DataTable,
+  FormField,
+  Input,
+  Modal,
+  RowActions,
+  ScrollableTabs,
+  Select,
+  StatusBadge,
+  Textarea,
+  type DataTableColumn,
+} from '@shared/components/ui'
+
+const TABS = [
+  { key: 'kpis' as const, label: 'KPIs', icon: 'fas fa-chart-bar' },
+  { key: 'appraisals' as const, label: 'Appraisals', icon: 'fas fa-star' },
+]
+
+const KPI_STATUS = {
+  on_track: { tone: 'success', label: 'On track' },
+  at_risk: { tone: 'warning', label: 'At risk' },
+  below_target: { tone: 'error', label: 'Below target' },
+}
+
+const APPRAISAL_STATUS: Record<string, { tone: string; label: string }> = {
+  draft: { tone: 'neutral', label: 'Draft' },
+  in_progress: { tone: 'warning', label: 'In progress' },
+  completed: { tone: 'success', label: 'Completed' },
+  cancelled: { tone: 'error', label: 'Cancelled' },
+}
+
+const formatDate = (value: string) => new Date(value).toLocaleDateString()
+
+const KPI_COLUMNS: DataTableColumn<EmployeeKPI>[] = [
+  {
+    key: 'kpi_template',
+    header: 'KPI',
+    isTitle: true,
+    cell: (kpi) => (
+      <div className="min-w-0">
+        <p className="font-semibold text-neutral-900">{kpi.kpi_template?.name || 'KPI'}</p>
+        {kpi.kpi_template?.description && (
+          <p className="text-[11px] text-neutral-500">{kpi.kpi_template.description}</p>
+        )}
+      </div>
+    ),
+  },
+  { key: 'period', header: 'Period', phone: true, cell: (kpi) => kpi.period || '—' },
+  {
+    key: 'actual_value',
+    header: 'Actual / Target',
+    phone: true,
+    cell: (kpi) => (
+      <span className="tabular-nums">
+        {kpi.actual_value || 0} / {kpi.target_value} {kpi.kpi_template?.unit || ''}
+      </span>
+    ),
+  },
+  {
+    key: 'achievement_percentage',
+    header: 'Achieved',
+    phone: true,
+    cell: (kpi) => (
+      <div className="flex items-center gap-2">
+        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-neutral-100">
+          <div
+            className="h-full rounded-full bg-primary"
+            style={{ width: `${Math.min(kpi.achievement_percentage, 100)}%` }}
+          />
+        </div>
+        <span className="whitespace-nowrap font-semibold tabular-nums">{kpi.achievement_percentage.toFixed(1)}%</span>
+      </div>
+    ),
+  },
+  { key: 'notes', header: 'Notes', cell: (kpi) => kpi.notes || '—' },
+  {
+    key: 'status',
+    header: 'Status',
+    isBadge: true,
+    cell: (kpi) => <StatusBadge {...(KPI_STATUS[kpi.status] ?? { tone: 'neutral', label: kpi.status })} />,
+  },
+]
+
+const APPRAISAL_COLUMNS: DataTableColumn<Appraisal>[] = [
+  {
+    key: 'appraisal_period',
+    header: 'Period',
+    isTitle: true,
+    cell: (appraisal) => (
+      <div className="min-w-0">
+        <p className="font-semibold text-neutral-900">{appraisal.appraisal_period}</p>
+        <p className="text-[11px] text-neutral-500">
+          {formatDate(appraisal.start_date)} – {formatDate(appraisal.end_date)}
+        </p>
+      </div>
+    ),
+  },
+  { key: 'user', header: 'Employee', phone: true, cell: (appraisal) => appraisal.user?.name || '—' },
+  { key: 'reviewer', header: 'Reviewer', phone: true, cell: (appraisal) => appraisal.reviewer?.name || '—' },
+  {
+    key: 'overall_rating',
+    header: 'Rating',
+    phone: true,
+    cell: (appraisal) => (appraisal.overall_rating ? <strong>{appraisal.overall_rating}/5</strong> : '—'),
+  },
+  {
+    key: 'manager_comments',
+    header: 'Comments',
+    cell: ({ employee_comments, manager_comments }) =>
+      employee_comments || manager_comments ? (
+        <div className="space-y-0.5 text-[11px]">
+          {employee_comments && <p>Employee: {employee_comments}</p>}
+          {manager_comments && <p>Manager: {manager_comments}</p>}
+        </div>
+      ) : (
+        '—'
+      ),
+  },
+  {
+    key: 'status',
+    header: 'Status',
+    isBadge: true,
+    cell: (appraisal) => (
+      <StatusBadge {...(APPRAISAL_STATUS[appraisal.status] ?? { tone: 'neutral', label: appraisal.status })} />
+    ),
+  },
+]
 
 export default function Performance() {
   const { data: profile } = useProfile()
@@ -63,12 +190,6 @@ export default function Performance() {
             userId: (profile.role === 'agent' || profile.role === 'other') ? profile.id : undefined
           })
           setAppraisals(appraisalsData)
-
-          // Load employees for dropdowns (for managers/HR/org)
-          if (profile.role !== 'agent' && profile.role !== 'other') {
-            const orgEmployees = await employeeService.getEmployeesByOrganization(organizationId)
-            setEmployees(orgEmployees)
-          }
         }
       } catch (error) {
         console.error('Error loading performance data:', error)
@@ -80,8 +201,7 @@ export default function Performance() {
     loadData()
   }, [profile, refreshKey])
 
-  const canManageKPIs = profile && (profile.role === 'organization' || profile.role === 'hr' || profile.role === 'manager' || profile.role === 'administrator')
-  const canManageAppraisals = profile && (profile.role === 'organization' || profile.role === 'hr' || profile.role === 'manager' || profile.role === 'administrator')
+  const canManage = Boolean(profile && ['organization', 'hr', 'manager', 'administrator'].includes(profile.role))
 
   const handleCreateKPI = () => {
     setSelectedKPI(null)
@@ -204,7 +324,7 @@ export default function Performance() {
   }
 
   return (
-    <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+    <div className="space-y-3 mx-auto w-full max-w-7xl">
       {/* Page Header */}
       <PageHeader
         title="Performance Management"
@@ -212,49 +332,57 @@ export default function Performance() {
         icon="fas fa-chart-line"
       />
 
-      <div className="border-b border-neutral-200">
-        <div className="flex space-x-1">
-          <button
-            onClick={() => setActiveTab('kpis')}
-            className={`px-4 py-2.5 font-medium text-sm border-b-2 transition-colors cursor-pointer ${activeTab === 'kpis'
-              ? 'border-primary text-primary font-semibold'
-              : 'border-transparent text-neutral-600 hover:text-neutral-900'
-              }`}
-          >
-            <i className="fas fa-chart-bar mr-2"></i>
-            KPIs
-          </button>
-          <button
-            onClick={() => setActiveTab('appraisals')}
-            className={`px-4 py-2.5 font-medium text-sm border-b-2 transition-colors cursor-pointer ${activeTab === 'appraisals'
-              ? 'border-primary text-primary font-semibold'
-              : 'border-transparent text-neutral-600 hover:text-neutral-900'
-              }`}
-          >
-            <i className="fas fa-star mr-2"></i>
-            Appraisals
-          </button>
-        </div>
-      </div>
+      <ScrollableTabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} sticky={false} />
 
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-xs">
-        {activeTab === 'kpis' && (
-          <KPIsTab
-            kpis={employeeKpis}
-            canManage={canManageKPIs || false}
-            onCreate={handleCreateKPI}
-            onEdit={handleEditKPI}
-          />
-        )}
-        {activeTab === 'appraisals' && (
-          <AppraisalsTab
-            appraisals={appraisals}
-            canManage={canManageAppraisals || false}
-            onCreate={handleCreateAppraisal}
-            onEdit={handleEditAppraisal}
-          />
-        )}
-      </div>
+      {activeTab === 'kpis' ? (
+        <DataTable<EmployeeKPI>
+          key="kpis"
+          title="My KPIs"
+          data={employeeKpis}
+          columns={KPI_COLUMNS}
+          searchPlaceholder="Search KPIs..."
+          searchKeys={['kpi_template', 'period', 'notes']}
+          emptyTitle="No KPIs assigned"
+          emptyIcon="fa-chart-bar"
+          headerActions={
+            canManage ? (
+              <Button size="sm" icon="fas fa-plus" onClick={handleCreateKPI}>
+                Assign KPI
+              </Button>
+            ) : undefined
+          }
+          rowActions={
+            canManage
+              ? (kpi) => <RowActions label={kpi.kpi_template?.name || 'KPI'} onEdit={() => handleEditKPI(kpi)} />
+              : undefined
+          }
+        />
+      ) : (
+        <DataTable<Appraisal>
+          key="appraisals"
+          title="Appraisals"
+          data={appraisals}
+          columns={APPRAISAL_COLUMNS}
+          searchPlaceholder="Search appraisals..."
+          searchKeys={['appraisal_period', 'user', 'reviewer']}
+          emptyTitle="No appraisals found"
+          emptyIcon="fa-star"
+          headerActions={
+            canManage ? (
+              <Button size="sm" icon="fas fa-plus" onClick={handleCreateAppraisal}>
+                Create Appraisal
+              </Button>
+            ) : undefined
+          }
+          rowActions={
+            canManage
+              ? (appraisal) => (
+                  <RowActions label={appraisal.appraisal_period} onEdit={() => handleEditAppraisal(appraisal)} />
+                )
+              : undefined
+          }
+        />
+      )}
 
       
       {showKPIModal && (
@@ -285,164 +413,6 @@ export default function Performance() {
           }}
           onSave={handleSaveAppraisal}
         />
-      )}
-    </div>
-  )
-}
-
-function KPIsTab({
-  kpis,
-  canManage,
-  onCreate,
-  onEdit
-}: {
-  kpis: EmployeeKPI[]
-  canManage: boolean
-  onCreate: () => void
-  onEdit: (kpi: EmployeeKPI) => void
-}) {
-  return (
-    <div>
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-lg font-semibold text-neutral-900">My KPIs</h2>
-        {canManage && (
-          <button
-            onClick={onCreate}
-            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors flex items-center"
-          >
-            <i className="fas fa-plus mr-2"></i>
-            Assign KPI
-          </button>
-        )}
-      </div>
-      {kpis.length === 0 ? (
-        <p className="text-neutral-600">No KPIs assigned</p>
-      ) : (
-        <div className="space-y-4">
-          {kpis.map((kpi) => (
-            <div key={kpi.id} className="border border-neutral-200 rounded-lg p-4">
-              <div className="flex justify-between items-start mb-2">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-neutral-900">{kpi.kpi_template?.name || 'KPI'}</h3>
-                    {canManage && (
-                      <button
-                        onClick={() => onEdit(kpi)}
-                        className="text-primary hover:text-primary-dark text-sm"
-                        title="Edit KPI"
-                      >
-                        <i className="fas fa-edit"></i>
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-sm text-neutral-600">Period: {kpi.period}</p>
-                  {kpi.kpi_template?.description && (
-                    <p className="text-xs text-neutral-500 mt-1">{kpi.kpi_template.description}</p>
-                  )}
-                </div>
-                <span className={`px-2 py-1 rounded text-sm ${kpi.status === 'on_track' ? 'bg-success/10 text-success' :
-                  kpi.status === 'at_risk' ? 'bg-warning/10 text-warning' :
-                    'bg-error/10 text-error'
-                  }`}>
-                  {kpi.status}
-                </span>
-              </div>
-              <div className="mt-2">
-                <div className="flex justify-between text-sm mb-1">
-                  <span>Progress: {kpi.actual_value || 0} / {kpi.target_value} {kpi.kpi_template?.unit || ''}</span>
-                  <span className="font-bold">{kpi.achievement_percentage.toFixed(1)}%</span>
-                </div>
-                <div className="w-full bg-neutral-200 rounded-full h-2">
-                  <div
-                    className="bg-primary h-2 rounded-full transition-all"
-                    style={{ width: `${Math.min(kpi.achievement_percentage, 100)}%` }}
-                  ></div>
-                </div>
-                {kpi.notes && (
-                  <p className="text-xs text-neutral-500 mt-2">{kpi.notes}</p>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function AppraisalsTab({
-  appraisals,
-  canManage,
-  onCreate,
-  onEdit
-}: {
-  appraisals: Appraisal[]
-  canManage: boolean
-  onCreate: () => void
-  onEdit: (appraisal: Appraisal) => void
-}) {
-  return (
-    <div>
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-lg font-semibold text-neutral-900">Appraisals</h2>
-        {canManage && (
-          <button
-            onClick={onCreate}
-            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors flex items-center"
-          >
-            <i className="fas fa-plus mr-2"></i>
-            Create Appraisal
-          </button>
-        )}
-      </div>
-      {appraisals.length === 0 ? (
-        <p className="text-neutral-600">No appraisals found</p>
-      ) : (
-        <div className="space-y-4">
-          {appraisals.map((appraisal) => (
-            <div key={appraisal.id} className="border border-neutral-200 rounded-lg p-4">
-              <div className="flex justify-between items-start mb-2">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-neutral-900">{appraisal.appraisal_period}</h3>
-                    {canManage && (
-                      <button
-                        onClick={() => onEdit(appraisal)}
-                        className="text-primary hover:text-primary-dark text-sm"
-                        title="Edit Appraisal"
-                      >
-                        <i className="fas fa-edit"></i>
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-sm text-neutral-600">
-                    {appraisal.user?.name} • {new Date(appraisal.start_date).toLocaleDateString()} - {new Date(appraisal.end_date).toLocaleDateString()}
-                  </p>
-                  {appraisal.reviewer?.name && (
-                    <p className="text-xs text-neutral-500 mt-1">Reviewer: {appraisal.reviewer.name}</p>
-                  )}
-                  {appraisal.employee_comments && (
-                    <p className="text-xs text-neutral-600 mt-2">Employee Comments: {appraisal.employee_comments}</p>
-                  )}
-                  {appraisal.manager_comments && (
-                    <p className="text-xs text-neutral-600 mt-1">Manager Comments: {appraisal.manager_comments}</p>
-                  )}
-                </div>
-                <div className="text-right">
-                  {appraisal.overall_rating && (
-                    <div className="text-2xl font-bold text-primary mb-1">{appraisal.overall_rating}/5</div>
-                  )}
-                  <span className={`px-2 py-1 rounded text-sm ${appraisal.status === 'completed' ? 'bg-success/10 text-success' :
-                    appraisal.status === 'in_progress' ? 'bg-warning/10 text-warning' :
-                      'bg-neutral-200 text-neutral-600'
-                    }`}>
-                    {appraisal.status}
-                  </span>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
       )}
     </div>
   )

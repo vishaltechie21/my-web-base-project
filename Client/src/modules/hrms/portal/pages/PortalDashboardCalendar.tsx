@@ -96,7 +96,7 @@ export default function PortalDashboardCalendar() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="Dashboard & Calendar"
         subtitle="Configure employee Home widgets, mobile punch geofencing, DPDP consent gate, and holidays."

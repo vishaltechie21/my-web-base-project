@@ -63,37 +63,45 @@ export function filterTasksByType<T extends { metadata: unknown }>(
   );
 }
 
+const TASK_PAGE_SIZE = 1000;
+
 export async function fetchScopedTaskEvents(
   userId: string,
   userRole: string,
   organizationId?: string | null
 ): Promise<TaskTimelineEvent[]> {
-  let query = supabase
-    .from('timeline_events')
-    .select('id, created_at, lead_id, metadata, event_subtype')
-    .eq('event_type', 'task')
-    .in('event_subtype', ['task_created', 'task_updated']);
+  const allowedUserIds = await resolveTaskVisibleUserIds(userId, userRole, organizationId);
+  const events: TaskTimelineEvent[] = [];
 
-  if (userRole === 'organization') {
-    query = query.eq('organization_id', organizationId || userId);
-  } else if (userRole !== 'administrator') {
-    const allowedUserIds = await resolveTaskVisibleUserIds(userId, userRole, organizationId);
-    if (allowedUserIds && allowedUserIds.length > 0) {
-      query = query.or(
-        `agent_id.in.(${allowedUserIds.join(',')}),metadata->>assigned_to.in.(${allowedUserIds.join(',')})`
-      );
-    } else {
-      query = query.or(`agent_id.eq.${userId},metadata->>assigned_to.eq.${userId}`);
+  // The database returns at most 1,000 rows a request, so read page by page.
+  for (let from = 0; ; from += TASK_PAGE_SIZE) {
+    let query = supabase
+      .from('timeline_events')
+      .select('id, created_at, lead_id, metadata, event_subtype')
+      .eq('event_type', 'task')
+      .in('event_subtype', ['task_created', 'task_updated']);
+
+    if (userRole === 'organization') {
+      query = query.eq('organization_id', organizationId || userId);
+    } else if (allowedUserIds) {
+      const ids = allowedUserIds.join(',');
+      query = query.or(`agent_id.in.(${ids}),metadata->>assigned_to.in.(${ids})`);
     }
+
+    const { data, error } = await query
+      .order('created_at')
+      .order('id')
+      .range(from, from + TASK_PAGE_SIZE - 1);
+    if (error) {
+      console.error('Error fetching scoped task events:', error);
+      return [];
+    }
+
+    events.push(...data);
+    if (data.length < TASK_PAGE_SIZE) break;
   }
 
-  const { data, error } = await query;
-  if (error) {
-    console.error('Error fetching scoped task events:', error);
-    return [];
-  }
-
-  return deduplicateTaskEvents(data || []);
+  return deduplicateTaskEvents(events);
 }
 
 /** Count unique open tasks using the same scope + dedup rules as the Open Tasks page. */

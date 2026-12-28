@@ -1463,6 +1463,7 @@ export default function MyOrganization() {
     preferences?: Record<string, unknown>
     callerdesk_member_id?: string | number | null
     callerdesk_extension?: string | null
+    reporting_manager_id?: string | null
   }) => {
     if (!selectedAgentForEdit) return
 
@@ -1476,6 +1477,7 @@ export default function MyOrganization() {
         preferences?: Record<string, unknown>
         callerdesk_member_id?: number | null
         callerdesk_extension?: string | null
+        reporting_manager_id?: string
       }> = {
         name: agentData.name,
         email: agentData.email,
@@ -1497,6 +1499,10 @@ export default function MyOrganization() {
       // Add preferences if provided
       if (agentData.preferences !== undefined) {
         updateData.preferences = agentData.preferences;
+      }
+
+      if (agentData.reporting_manager_id) {
+        updateData.reporting_manager_id = agentData.reporting_manager_id;
       }
 
       const { error } = await supabase
@@ -1779,7 +1785,7 @@ export default function MyOrganization() {
   return (
     <div className="flex-1 flex flex-col">
       <div className="flex-1">
-        <div className="w-full flex flex-col p-6">
+        <div className="w-full flex flex-col pt-2 sm:p-6">
 
           <PageBanner
             title="View Team"
@@ -1800,7 +1806,7 @@ export default function MyOrganization() {
                   className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 shadow-sm cursor-pointer ${
                     canAddAny
                       ? 'bg-white text-primary border-white shadow-sm font-semibold'
-                      : 'border-white/20 bg-white/10 hover:bg-white/20 text-white opacity-50 cursor-not-allowed'
+                      : 'border-neutral-200 bg-white text-neutral-500 opacity-60 cursor-not-allowed'
                   }`}
                   onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
                   disabled={!canAddAny}
@@ -1928,7 +1934,7 @@ export default function MyOrganization() {
             )}
 
             {/* Main table card */}
-            <div className="flex-1 bg-background-secondary rounded-lg shadow-lg border flex flex-col min-h-0">
+            <div className="flex-1 min-w-0 bg-background-secondary rounded-lg shadow-lg border flex flex-col min-h-0">
 
               {/* Card header: title + count + tabs */}
               <div className="px-6 py-4 border-b border-neutral-200 flex-shrink-0">

@@ -24,7 +24,7 @@ export type PaymentModalMode = 'payment' | 'refund';
 export interface PaymentModalProps {
   open: boolean;
   mode: PaymentModalMode;
-  invoice: HmsInvoice;
+  invoice: Pick<HmsInvoice, 'id' | 'invoice_no' | 'grand_total' | 'amount_paid' | 'amount_due'>;
   onClose: () => void;
   /** Parent re-fetches the invoice so every money figure comes from the server. */
   onSaved: () => Promise<void> | void;

@@ -52,10 +52,10 @@ export function SearchInput({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="h-8 w-full rounded-lg border border-neutral-300 bg-white pl-8 pr-14 text-xs text-neutral-800 placeholder-neutral-400 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+        className="h-8 w-full rounded-lg border border-neutral-300 bg-white pl-8 pr-3 text-xs sm:pr-14 text-neutral-800 placeholder-neutral-400 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
       />
       {captureShortcut && !value && (
-        <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-neutral-500">
+        <kbd className="pointer-events-none absolute hidden sm:block right-2.5 top-1/2 -translate-y-1/2 rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-neutral-500">
           Ctrl+F
         </kbd>
       )}

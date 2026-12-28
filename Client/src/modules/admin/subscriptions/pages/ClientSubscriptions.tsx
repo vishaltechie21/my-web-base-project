@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Swal from 'sweetalert2'
+import Loader from '@shared/components/Loader'
 import { SubscriptionService } from '@admin/subscriptions/api/subscriptionService'
 import type {
   OrgSubscription,
@@ -19,9 +20,49 @@ import {
   moduleIcon,
   moduleLabel,
   progressPercent,
-  statusBadgeClass,
-  subscriptionTypeBadgeClass,
 } from '@shared/utils/subscriptionUtils'
+import {
+  Alert,
+  Button,
+  DataTable,
+  FilterBar,
+  Form,
+  FormField,
+  FormFieldSpan,
+  FormGrid,
+  Input,
+  Modal,
+  ModalActions,
+  PageHeader,
+  ScrollableTabs,
+  Select,
+  StatusBadge,
+  Textarea,
+  type DataTableColumn,
+} from '@shared/components/ui'
+import { AddonPicker } from '../components/SubscriptionPickers'
+
+/** Badge colour of the states StatusBadge does not know. */
+const STATUS_TONES: Partial<Record<SubscriptionStatus, string>> = { grace: 'amber', expired: 'rose', frozen: 'rose' }
+
+const COLUMNS: DataTableColumn<OrgSubscription>[] = [
+  {
+    key: 'organization',
+    header: 'Organization',
+    render: (_, row) => (
+      <div className="min-w-0">
+        <div className="font-semibold text-neutral-900">{row.organization?.name ?? 'Unknown organization'}</div>
+        <div className="truncate text-xs text-neutral-500">{row.organization?.email ?? 'No email'}</div>
+      </div>
+    ),
+  },
+  { key: 'plan', header: 'Plan', render: (_, row) => row.plan_template?.name ?? 'Unknown plan' },
+  { key: 'subscription_type', header: 'Type', render: (_, row) => subscriptionTypeLabel(row.subscription_type) },
+  { key: 'start_date', header: 'Start', render: (_, row) => formatDate(row.start_date) },
+  { key: 'end_date', header: 'End', render: (_, row) => formatDate(row.end_date) },
+  { key: 'days_left', header: 'Days Left', align: 'right', render: (_, row) => daysRemaining(row.end_date) },
+  { key: 'status', header: 'Status', render: (_, row) => <SubscriptionStatusBadge status={row.status} /> },
+]
 
 const statusFilters: Array<SubscriptionStatus | 'all'> = ['all', 'active', 'grace', 'expired', 'frozen', 'cancelled']
 
@@ -77,19 +118,6 @@ export default function ClientSubscriptions() {
     }, 250)
     return () => window.clearTimeout(timer)
   }, [loadList])
-
-  const stats = useMemo(() => {
-    const statusCounts = subscriptions.reduce<Record<SubscriptionStatus, number>>((counts, subscription) => {
-      counts[subscription.status] += 1
-      return counts
-    }, { active: 0, expired: 0, grace: 0, frozen: 0, cancelled: 0 })
-    return {
-      total: subscriptions.length,
-      active: statusCounts.active,
-      trial: subscriptions.filter((subscription) => subscription.subscription_type === 'trial').length,
-      problem: statusCounts.expired + statusCounts.grace + statusCounts.frozen,
-    }
-  }, [subscriptions])
 
   const selectedSubscription = selectedDetails?.subscription ?? null
 
@@ -213,6 +241,8 @@ export default function ClientSubscriptions() {
     }
   }
 
+  const patchEdit = (patch: UpdateSubscriptionInput) => setEditForm((prev) => ({ ...prev, ...patch }))
+
   function openEdit(): void {
     if (!selectedSubscription) return
     setEditForm({
@@ -229,8 +259,7 @@ export default function ClientSubscriptions() {
     setEditOpen(true)
   }
 
-  async function saveEdit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault()
+  async function saveEdit(): Promise<void> {
     if (!selectedSubscription) return
     try {
       await SubscriptionService.updateSubscription(selectedSubscription.organization_id, editForm)
@@ -242,154 +271,98 @@ export default function ClientSubscriptions() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-white shadow-sm">
-            <i className="fas fa-users-viewfinder text-lg" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-bold text-neutral-900">Organization Subscriptions</h1>
-            <p className="text-sm text-neutral-500">Manage organization access, renewals, add-ons, and expiry state.</p>
-          </div>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-7xl space-y-4">
+      <PageHeader
+        title="Subscriptions"
+        subtitle="Plans, renewals, add-ons and expiry of every organization."
+        icon="fas fa-credit-card"
+        actions={
+          <Button to="/subscriptions/create" size="sm" icon="fas fa-plus">
+            Create Subscription
+          </Button>
+        }
+      />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-        <StatCard icon="fas fa-building" label="Organizations" value={stats.total} />
-        <StatCard icon="fas fa-check-circle" label="Active" value={stats.active} tone="success" />
-        <StatCard icon="fas fa-flask" label="Trials" value={stats.trial} tone="primary" />
-        <StatCard icon="fas fa-triangle-exclamation" label="Needs attention" value={stats.problem} tone="warning" />
-      </div>
-
-      <div className="rounded-lg bg-white shadow-sm ring-1 ring-neutral-200">
-        <div className="flex flex-col gap-3 border-b border-neutral-100 p-4 md:flex-row md:items-center md:justify-between">
-          <div className="relative max-w-md flex-1">
-            <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search organization or email" className="w-full rounded-lg border border-neutral-200 py-2 pl-10 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {statusFilters.map((item) => (
-              <button key={item} onClick={() => setStatus(item)} className={`rounded-lg px-3 py-2 text-xs font-bold ${status === item ? 'bg-primary text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'}`}>
-                {statusLabel(item)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
-              <tr>
-                <th className="px-5 py-3">Organization</th>
-                <th className="px-5 py-3">Plan</th>
-                <th className="px-5 py-3">Type</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3">Start</th>
-                <th className="px-5 py-3">End</th>
-                <th className="px-5 py-3">Days Left</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {loading ? [1, 2, 3, 4].map((item) => (
-                <tr key={item} className="animate-pulse"><td colSpan={7} className="px-5 py-5"><div className="h-4 rounded bg-neutral-100" /></td></tr>
-              )) : subscriptions.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-12 text-center text-neutral-500">No organization subscriptions found.</td></tr>
-              ) : subscriptions.map((subscription) => (
-                <tr key={subscription.id} onClick={() => void openDetails(subscription)} className="cursor-pointer hover:bg-neutral-50">
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary-700">
-                        {subscription.organization?.name?.charAt(0) ?? '?'}
-                      </div>
-                      <div>
-                        <div className="font-semibold text-neutral-900">{subscription.organization?.name ?? 'Unknown organization'}</div>
-                        <div className="text-xs text-neutral-500">{subscription.organization?.email ?? 'No email'}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-5 py-4 text-sm font-semibold text-neutral-800">{subscription.plan_template?.name ?? 'Unknown plan'}</td>
-                  <td className="px-5 py-4"><span className={`rounded-full px-2 py-1 text-xs font-bold ${subscriptionTypeBadgeClass(subscription.subscription_type)}`}>{subscriptionTypeLabel(subscription.subscription_type)}</span></td>
-                  <td className="px-5 py-4"><span className={`rounded-full px-2 py-1 text-xs font-bold ${statusBadgeClass(subscription.status)}`}>{statusLabel(subscription.status)}</span></td>
-                  <td className="px-5 py-4 text-sm text-neutral-600">{formatDate(subscription.start_date)}</td>
-                  <td className="px-5 py-4 text-sm text-neutral-600">{formatDate(subscription.end_date)}</td>
-                  <td className="px-5 py-4 text-sm font-semibold text-neutral-800">{daysRemaining(subscription.end_date)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <ScrollableTabs
+        sticky={false}
+        tabs={statusFilters.map((key) => ({ key, label: statusLabel(key) }))}
+        activeTab={status}
+        onChange={setStatus}
+      />
+      <div>
+        <FilterBar searchValue={search} onSearchChange={setSearch} searchPlaceholder="Search organization or email" />
+        <DataTable
+          data={subscriptions}
+          columns={COLUMNS}
+          loading={loading}
+          showSearch={false}
+          defaultItemsPerPage={20}
+          emptyTitle="No subscriptions found"
+          onRowClick={(row) => void openDetails(row)}
+        />
       </div>
 
       {selectedDetails && selectedSubscription && (
-        <div className="fixed inset-0 z-[100] flex justify-end bg-black/30">
-          <aside className="h-full w-full max-w-2xl overflow-y-auto bg-white shadow-2xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-neutral-100 bg-white p-5">
-              <div>
-                <h2 className="text-xl font-bold text-neutral-900">{selectedSubscription.organization?.name ?? 'Subscription details'}</h2>
-                <p className="text-sm text-neutral-500">{selectedSubscription.organization?.email}</p>
-              </div>
-              <button onClick={() => setSelectedDetails(null)} className="rounded-lg p-2 text-neutral-400 hover:bg-neutral-50">
-                <i className="fas fa-times" />
-              </button>
-            </div>
-
-            {drawerLoading ? <div className="p-6 text-neutral-500">Loading...</div> : (
-              <div className="space-y-6 p-5">
-                <div className="rounded-lg border border-neutral-200 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-lg font-bold text-neutral-900">{selectedSubscription.plan_template?.name ?? 'Unknown plan'}</span>
-                        <span className={`rounded-full px-2 py-1 text-xs font-bold ${subscriptionTypeBadgeClass(selectedSubscription.subscription_type)}`}>{subscriptionTypeLabel(selectedSubscription.subscription_type)}</span>
-                        <span className={`rounded-full px-2 py-1 text-xs font-bold ${statusBadgeClass(selectedSubscription.status)}`}>{statusLabel(selectedSubscription.status)}</span>
-                      </div>
-                      <p className="mt-1 text-sm text-neutral-500">{formatDate(selectedSubscription.start_date)} to {formatDate(selectedSubscription.end_date)}</p>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-lg font-bold text-neutral-900">{formatCurrency(selectedSubscription.total_price)}</div>
-                      <div className="text-xs text-neutral-500">Total subscription value</div>
-                      <div className="mt-1 text-sm font-semibold text-neutral-700">
-                        <i className="fas fa-users mr-1 text-primary" />
-                        {selectedSubscription.max_users === 0
-                          ? (selectedSubscription.plan_template?.max_users === 0 ? 'Unlimited users' : `${selectedSubscription.plan_template?.max_users ?? 0} users (plan default)`)
-                          : `${selectedSubscription.max_users} users (custom)`}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-4 h-2 rounded-full bg-neutral-100">
-                    <div className="h-2 rounded-full bg-primary" style={{ width: `${progressPercent(selectedSubscription.start_date, selectedSubscription.end_date)}%` }} />
-                  </div>
-                  <div className="mt-2 flex justify-between text-xs text-neutral-500">
-                    <span>{daysBetween(selectedSubscription.start_date, selectedSubscription.end_date)} days total</span>
-                    <span>{daysRemaining(selectedSubscription.end_date)} days left</span>
-                  </div>
+        <Modal
+          isOpen
+          onClose={() => setSelectedDetails(null)}
+          // Escape belongs to the popup on top.
+          disableDismiss={addonPickerOpen || editOpen}
+          title={selectedSubscription.organization?.name ?? 'Subscription details'}
+          subtitle={selectedSubscription.organization?.email}
+          size="xl"
+        >
+          {drawerLoading ? <Loader embedded label="Loading subscription..." /> : (
+              <div className="space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" icon="fas fa-rotate" onClick={() => void renewSubscription()}>Renew</Button>
+                  <Button size="sm" variant="secondary" icon="fas fa-pen" onClick={openEdit}>Edit</Button>
+                  <Button size="sm" variant="secondary" icon="fas fa-plus" onClick={() => setAddonPickerOpen(true)}>Add Modules</Button>
+                  <Button
+                    size="sm"
+                    className="ml-auto"
+                    variant={selectedSubscription.status === 'frozen' ? 'secondary' : 'danger'}
+                    icon={`fas ${selectedSubscription.status === 'frozen' ? 'fa-unlock' : 'fa-lock'}`}
+                    onClick={() => void freezeOrReactivate()}
+                  >
+                    {selectedSubscription.status === 'frozen' ? 'Reactivate' : 'Freeze'}
+                  </Button>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <button onClick={renewSubscription} className="rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-dark"><i className="fas fa-rotate mr-2" />Renew</button>
-                  <button onClick={openEdit} className="rounded-lg border border-neutral-200 px-4 py-3 text-sm font-semibold text-neutral-700 hover:bg-neutral-50"><i className="fas fa-edit mr-2" />Edit Subscription</button>
-                  <button onClick={() => setAddonPickerOpen(true)} className="rounded-lg border border-neutral-200 px-4 py-3 text-sm font-semibold text-neutral-700 hover:bg-neutral-50"><i className="fas fa-plus mr-2" />Add Add-ons</button>
-                  <button onClick={freezeOrReactivate} className={`rounded-lg px-4 py-3 text-sm font-semibold ${selectedSubscription.status === 'frozen' ? 'bg-success text-white' : 'bg-error text-white'}`}>
-                    <i className={`fas ${selectedSubscription.status === 'frozen' ? 'fa-unlock' : 'fa-lock'} mr-2`} />
-                    {selectedSubscription.status === 'frozen' ? 'Reactivate' : 'Freeze Account'}
-                  </button>
+                <div className="rounded-lg border border-neutral-200 p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-neutral-900">{selectedSubscription.plan_template?.name ?? 'Unknown plan'}</span>
+                    <SubscriptionStatusBadge status={selectedSubscription.status} />
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3">
+                    <InfoItem label="Type" value={subscriptionTypeLabel(selectedSubscription.subscription_type)} />
+                    <InfoItem label="Price" value={formatCurrency(selectedSubscription.total_price)} />
+                    <InfoItem
+                      label="Users"
+                      value={
+                        selectedSubscription.max_users === 0
+                          ? (selectedSubscription.plan_template?.max_users === 0 ? 'Unlimited' : `${selectedSubscription.plan_template?.max_users ?? 0} (plan limit)`)
+                          : `${selectedSubscription.max_users} (custom)`
+                      }
+                    />
+                    <InfoItem label="Start" value={formatDate(selectedSubscription.start_date)} />
+                    <InfoItem label="End" value={formatDate(selectedSubscription.end_date)} />
+                    <InfoItem label="Grace End" value={formatDate(selectedSubscription.grace_end_date)} />
+                  </div>
+                  <div className="mt-3 h-1.5 rounded-full bg-neutral-100">
+                    <div className="h-1.5 rounded-full bg-primary" style={{ width: `${progressPercent(selectedSubscription.start_date, selectedSubscription.end_date)}%` }} />
+                  </div>
+                  <div className="mt-1.5 flex justify-between text-xs text-neutral-500">
+                    <span>{daysBetween(selectedSubscription.start_date, selectedSubscription.end_date)} days in total</span>
+                    <span>{daysRemaining(selectedSubscription.end_date)} days left</span>
+                  </div>
                 </div>
 
                 <ModuleSection title="Included Modules" modules={selectedSubscription.included_modules} />
                 <ModuleSection title="Add-on Modules" modules={selectedSubscription.addon_modules} onRemove={removeAddon} />
 
                 <div className="rounded-lg border border-neutral-200 p-4">
-                  <h3 className="font-bold text-neutral-900">Dates</h3>
-                  <div className="mt-3 grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
-                    <InfoItem label="Start" value={formatDate(selectedSubscription.start_date)} />
-                    <InfoItem label="End" value={formatDate(selectedSubscription.end_date)} />
-                    <InfoItem label="Grace End" value={formatDate(selectedSubscription.grace_end_date)} />
-                  </div>
-                </div>
-
-                <div className="rounded-lg border border-neutral-200 p-4">
-                  <h3 className="font-bold text-neutral-900">Pending Requests</h3>
+                  <h3 className="text-sm font-semibold text-neutral-900">Pending Requests</h3>
                   <div className="mt-3 space-y-2">
                     {(selectedDetails.requests ?? []).filter((request) => request.status === 'pending').length === 0 ? <p className="text-sm text-neutral-500">No pending requests.</p> : (selectedDetails.requests ?? []).filter((request) => request.status === 'pending').map((request) => (
                       <div key={request.id} className="rounded-lg bg-warning/10 p-3 text-sm text-neutral-700">
@@ -401,7 +374,7 @@ export default function ClientSubscriptions() {
                 </div>
 
                 <div className="rounded-lg border border-neutral-200 p-4">
-                  <h3 className="font-bold text-neutral-900">History Timeline</h3>
+                  <h3 className="text-sm font-semibold text-neutral-900">History Timeline</h3>
                   <div className="mt-3 max-h-80 space-y-3 overflow-y-auto">
                     {selectedDetails.history.length === 0 ? <p className="text-sm text-neutral-500">No history yet.</p> : selectedDetails.history.map((item) => (
                       <div key={item.id} className="border-l-2 border-primary/30 pl-3">
@@ -412,107 +385,111 @@ export default function ClientSubscriptions() {
                   </div>
                 </div>
               </div>
-            )}
-          </aside>
-        </div>
+          )}
+        </Modal>
       )}
 
-      {addonPickerOpen && selectedSubscription && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-2xl rounded-lg bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-neutral-100 p-5">
-              <h2 className="text-xl font-bold text-neutral-900">Add Modules</h2>
-              <button onClick={() => setAddonPickerOpen(false)} className="rounded-lg p-2 text-neutral-400 hover:bg-neutral-50"><i className="fas fa-times" /></button>
-            </div>
-            <div className="max-h-[60vh] overflow-y-auto p-5">
-              {addonOptions.length === 0 ? <p className="text-sm text-neutral-500">No available add-ons for this plan.</p> : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {addonOptions.map((addon) => (
-                    <label key={addon.id} className="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:border-primary/40 hover:bg-primary/5">
-                      <input type="checkbox" checked={selectedAddonKeys.includes(addon.module_key)} onChange={(event) => setSelectedAddonKeys((prev) => event.target.checked ? [...prev, addon.module_key] : prev.filter((key) => key !== addon.module_key))} className="mt-1 h-4 w-4 rounded border-neutral-300 text-primary focus:ring-primary" />
-                      <span>
-                        <span className="block text-sm font-semibold text-neutral-800"><i className={`${addon.icon ?? moduleIcon(addon.module_key)} mr-2 text-primary`} />{addon.display_name}</span>
-                        <span className="text-xs text-neutral-500">{formatCurrency(addon.price)}</span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="flex justify-end gap-3 border-t border-neutral-100 p-5">
-              <button onClick={() => setAddonPickerOpen(false)} className="rounded-lg border border-neutral-200 px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-50">Cancel</button>
-              <button onClick={() => void saveAddons()} disabled={selectedAddonKeys.length === 0} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-60">Add Selected</button>
-            </div>
-          </div>
-        </div>
+      {selectedSubscription && (
+        <Modal
+          isOpen={addonPickerOpen}
+          onClose={() => setAddonPickerOpen(false)}
+          title="Add Modules"
+          size="lg"
+          footer={
+            <ModalActions>
+              <Button variant="secondary" onClick={() => setAddonPickerOpen(false)}>Cancel</Button>
+              <Button disabled={selectedAddonKeys.length === 0} onClick={() => void saveAddons()}>Add Selected</Button>
+            </ModalActions>
+          }
+        >
+          {addonOptions.length === 0 ? (
+            <Alert tone="info">This organization already has every module.</Alert>
+          ) : (
+            <AddonPicker
+              addons={addonOptions}
+              selected={selectedAddonKeys}
+              onToggle={(key) => setSelectedAddonKeys((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]))}
+            />
+          )}
+        </Modal>
       )}
 
-      {editOpen && selectedSubscription && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-4">
-          <form onSubmit={saveEdit} className="w-full max-w-xl rounded-lg bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-neutral-100 p-5">
-              <h2 className="text-xl font-bold text-neutral-900">Edit Subscription</h2>
-              <button type="button" onClick={() => setEditOpen(false)} className="rounded-lg p-2 text-neutral-400 hover:bg-neutral-50"><i className="fas fa-times" /></button>
-            </div>
-            <div className="space-y-4 p-5">
-              <label className="space-y-1 text-sm font-semibold text-neutral-700">
-                <span>Plan</span>
-                <select value={editForm.plan_template_id ?? ''} onChange={(event) => setEditForm((prev) => ({ ...prev, plan_template_id: event.target.value }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
-                  {plans.filter((plan) => plan.is_active || plan.id === selectedSubscription.plan_template_id).map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
-                </select>
-              </label>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <label className="space-y-1 text-sm font-semibold text-neutral-700"><span>Type</span><select value={editForm.subscription_type ?? 'subscription'} onChange={(event) => setEditForm((prev) => ({ ...prev, subscription_type: event.target.value as SubscriptionType }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2"><option value="trial">Trial</option><option value="subscription">Subscription</option></select></label>
-                <label className="space-y-1 text-sm font-semibold text-neutral-700"><span>Status</span><select value={editForm.status ?? 'active'} onChange={(event) => setEditForm((prev) => ({ ...prev, status: event.target.value as SubscriptionStatus }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2">{statusFilters.filter((item): item is SubscriptionStatus => item !== 'all').map((item) => <option key={item} value={item}>{statusLabel(item)}</option>)}</select></label>
-                <label className="space-y-1 text-sm font-semibold text-neutral-700"><span>Start date</span><input type="date" value={editForm.start_date ?? ''} onChange={(event) => setEditForm((prev) => ({ ...prev, start_date: event.target.value }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2" /></label>
-                <label className="space-y-1 text-sm font-semibold text-neutral-700"><span>End date</span><input type="date" value={editForm.end_date ?? ''} onChange={(event) => setEditForm((prev) => ({ ...prev, end_date: event.target.value }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2" /></label>
-                <label className="space-y-1 text-sm font-semibold text-neutral-700"><span>Grace days</span><input type="number" min={0} value={editForm.grace_period_days ?? 0} onChange={(event) => setEditForm((prev) => ({ ...prev, grace_period_days: Number(event.target.value) }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2" /></label>
-                <label className="space-y-1 text-sm font-semibold text-neutral-700">
-                  <span>Max users</span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={editForm.max_users ?? 0}
-                    onChange={(event) => setEditForm((prev) => ({ ...prev, max_users: Number(event.target.value) }))}
-                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+      {selectedSubscription && (
+        <Modal
+          isOpen={editOpen}
+          onClose={() => setEditOpen(false)}
+          title="Edit Subscription"
+          size="md"
+          footer={
+            <ModalActions>
+              <Button variant="secondary" onClick={() => setEditOpen(false)}>Cancel</Button>
+              <Button type="submit" form="subscription-form">Save Changes</Button>
+            </ModalActions>
+          }
+        >
+          <Form id="subscription-form" onSubmit={() => void saveEdit()}>
+            <FormGrid columns={2}>
+              <FormFieldSpan>
+                <FormField label="Plan">
+                  <Select
+                    value={editForm.plan_template_id ?? ''}
+                    options={plans
+                      .filter((plan) => plan.is_active || plan.id === selectedSubscription.plan_template_id)
+                      .map((plan) => ({ value: plan.id, label: plan.name }))}
+                    onChange={(event) => patchEdit({ plan_template_id: event.target.value })}
                   />
-                  <span className="text-xs font-normal text-neutral-400">
-                    0 = plan default ({selectedSubscription.plan_template?.max_users === 0 ? 'Unlimited' : `${selectedSubscription.plan_template?.max_users ?? 0}`})
-                  </span>
-                </label>
-              </div>
-              <label className="space-y-1 text-sm font-semibold text-neutral-700"><span>Notes</span><textarea value={editForm.notes ?? ''} onChange={(event) => setEditForm((prev) => ({ ...prev, notes: event.target.value }))} rows={3} className="w-full rounded-lg border border-neutral-200 px-3 py-2" /></label>
-            </div>
-            <div className="flex justify-end gap-3 border-t border-neutral-100 p-5">
-              <button type="button" onClick={() => setEditOpen(false)} className="rounded-lg border border-neutral-200 px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-50">Cancel</button>
-              <button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark">Save Changes</button>
-            </div>
-          </form>
-        </div>
+                </FormField>
+              </FormFieldSpan>
+              <FormField label="Type">
+                <Select
+                  value={editForm.subscription_type ?? 'subscription'}
+                  options={[{ value: 'trial', label: 'Trial' }, { value: 'subscription', label: 'Subscription' }]}
+                  onChange={(event) => patchEdit({ subscription_type: event.target.value as SubscriptionType })}
+                />
+              </FormField>
+              <FormField label="Status">
+                <Select
+                  value={editForm.status ?? 'active'}
+                  options={statusFilters.filter((item) => item !== 'all').map((item) => ({ value: item, label: statusLabel(item) }))}
+                  onChange={(event) => patchEdit({ status: event.target.value as SubscriptionStatus })}
+                />
+              </FormField>
+              <FormField label="Start date">
+                <Input type="date" value={editForm.start_date ?? ''} onChange={(event) => patchEdit({ start_date: event.target.value })} />
+              </FormField>
+              <FormField label="End date">
+                <Input type="date" value={editForm.end_date ?? ''} onChange={(event) => patchEdit({ end_date: event.target.value })} />
+              </FormField>
+              <FormField label="Grace period (days)">
+                <Input type="number" min={0} value={editForm.grace_period_days ?? 0} onChange={(event) => patchEdit({ grace_period_days: Number(event.target.value) })} />
+              </FormField>
+              <FormField
+                label="Maximum users"
+                hint={`0 uses the plan limit (${selectedSubscription.plan_template?.max_users === 0 ? 'unlimited' : selectedSubscription.plan_template?.max_users ?? 0}).`}
+              >
+                <Input type="number" min={0} value={editForm.max_users ?? 0} onChange={(event) => patchEdit({ max_users: Number(event.target.value) })} />
+              </FormField>
+              <FormFieldSpan>
+                <FormField label="Notes">
+                  <Textarea value={editForm.notes ?? ''} onChange={(event) => patchEdit({ notes: event.target.value })} />
+                </FormField>
+              </FormFieldSpan>
+            </FormGrid>
+          </Form>
+        </Modal>
       )}
     </div>
   )
 }
 
-function StatCard({ icon, label, value, tone = 'neutral' }: { icon: string; label: string; value: number; tone?: 'neutral' | 'success' | 'warning' | 'primary' }) {
-  const toneClass = tone === 'success' ? 'text-success bg-success/10' : tone === 'warning' ? 'text-warning bg-warning/10' : tone === 'primary' ? 'text-primary-700 bg-primary/10' : 'text-neutral-600 bg-neutral-100'
-  return (
-    <div className="rounded-lg bg-white p-4 shadow-sm ring-1 ring-neutral-200">
-      <div className="flex items-center gap-3">
-        <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${toneClass}`}><i className={icon} /></div>
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{label}</div>
-          <div className="text-2xl font-bold text-neutral-900">{value}</div>
-        </div>
-      </div>
-    </div>
-  )
+function SubscriptionStatusBadge({ status }: { status: SubscriptionStatus }) {
+  return <StatusBadge status={status} tone={STATUS_TONES[status]} label={statusLabel(status)} />
 }
 
 function ModuleSection({ title, modules, onRemove }: { title: string; modules: CRMFeature[]; onRemove?: (moduleKey: CRMFeature) => Promise<void> }) {
   return (
     <div className="rounded-lg border border-neutral-200 p-4">
-      <h3 className="font-bold text-neutral-900">{title}</h3>
+      <h3 className="text-sm font-semibold text-neutral-900">{title}</h3>
       <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
         {modules.length === 0 ? <p className="text-sm text-neutral-500">None.</p> : modules.map((moduleKey) => (
           <div key={moduleKey} className="flex items-center justify-between gap-3 rounded-lg bg-neutral-50 px-3 py-2">

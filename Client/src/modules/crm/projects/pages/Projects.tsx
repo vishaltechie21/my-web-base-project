@@ -11,6 +11,7 @@ import type { Project } from '@shared/types/project'
 import Swal from 'sweetalert2'
 import { formatDate } from '@shared/utils/dateFormat'
 import PageBanner from '@shared/components/ui/PageBanner'
+import { Button } from '@shared/components/ui/Button'
 import { StatCard } from '@shared/components/StatCards'
 import { calculateGridDimensions } from '@crm/projects/utils/gridCalculations'
 
@@ -421,13 +422,13 @@ export default function Projects() {
         }
         actions={
           hasPermission('can_add_projects') ? (
-            <button
+            <Button
+              size="sm"
+              icon="fas fa-plus"
               onClick={handleAddProject}
-              className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
             >
-              <i className="fas fa-plus text-xs"></i>
-              <span>Add Project</span>
-            </button>
+              Add Project
+            </Button>
           ) : undefined
         }
       />

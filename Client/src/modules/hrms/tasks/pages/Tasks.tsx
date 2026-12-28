@@ -1,4 +1,6 @@
 import { runAtMostEvery, TEN_MINUTES_MS } from '@shared/utils/runAtMostEvery'
+import { TableHeader } from "@shared/components/ui/TableHeader";
+import { Pagination } from "@shared/components/ui/Pagination";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useProfile } from "@shared/hooks/useProfile";
 import { hasFeatureSync } from "@shared/utils/features";
@@ -191,9 +193,9 @@ function ChartCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className={`rounded-xl border bg-background-secondary p-4 shadow-lg sm:p-6 ${className}`}>
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="flex items-center text-base font-semibold text-neutral-900 sm:text-lg">
+    <div className={`rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs ${className}`}>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="flex items-center text-sm font-semibold text-neutral-900">
           <i className={`fas ${icon} mr-2 w-5 text-neutral-600`} />
           {title}
         </h2>
@@ -226,68 +228,6 @@ function ChartTooltip({
   return (
     <div className="rounded-lg border border-neutral-200 bg-white p-3 shadow-lg">
       {render(payload[0].payload)}
-    </div>
-  );
-}
-
-function PagerButton({
-  onClick,
-  disabled,
-  children,
-  hideOnMobile = false,
-}: {
-  onClick: () => void;
-  disabled: boolean;
-  children: React.ReactNode;
-  hideOnMobile?: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`${
-        hideOnMobile ? "hidden sm:inline-flex" : "inline-flex"
-      } cursor-pointer items-center justify-center gap-1 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-700 transition-colors hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Pagination({
-  currentPage,
-  totalPages,
-  onChange,
-}: {
-  currentPage: number;
-  totalPages: number;
-  onChange: (page: number) => void;
-}) {
-  const atStart = currentPage === 1;
-  const atEnd = currentPage === totalPages;
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
-        <PagerButton hideOnMobile onClick={() => onChange(1)} disabled={atStart}>
-          <i className="fas fa-angle-double-left"></i>First
-        </PagerButton>
-        <PagerButton onClick={() => onChange(Math.max(1, currentPage - 1))} disabled={atStart}>
-          <i className="fas fa-angle-left"></i>
-          <span className="hidden sm:inline">Previous</span>
-          <span className="sm:hidden">Prev</span>
-        </PagerButton>
-      </div>
-      <span className="whitespace-nowrap text-sm text-neutral-600">
-        Page {currentPage} of {totalPages}
-      </span>
-      <div className="flex items-center gap-2">
-        <PagerButton onClick={() => onChange(Math.min(totalPages, currentPage + 1))} disabled={atEnd}>
-          Next<i className="fas fa-angle-right"></i>
-        </PagerButton>
-        <PagerButton hideOnMobile onClick={() => onChange(totalPages)} disabled={atEnd}>
-          Last<i className="fas fa-angle-double-right"></i>
-        </PagerButton>
-      </div>
     </div>
   );
 }
@@ -1070,7 +1010,7 @@ export default function Tasks() {
 
       {/* min-w-0 stops wide content from stretching the page on mobile */}
       <div className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-7xl pb-6 pt-0">
+        <div className="mx-auto w-full max-w-7xl">
           <PageBanner
             title="Task Management"
             subtitle="Manage employee tasks and track performance"
@@ -1105,7 +1045,7 @@ export default function Tasks() {
 
           {/* ======================= Charts ======================= */}
           <div
-            className={`mb-6 grid grid-cols-1 gap-4 sm:mb-8 sm:gap-6 ${
+            className={`mb-3 grid grid-cols-1 gap-3 ${
               isEmployeeSelfViewing ? "md:grid-cols-2" : "lg:grid-cols-3"
             }`}
           >
@@ -1114,7 +1054,7 @@ export default function Tasks() {
               icon={isEmployeeSelfViewing ? "fa-chart-pie" : "fa-chart-line"}
               className={isEmployeeSelfViewing ? "" : "lg:col-span-2"}
             >
-              <div className="h-[260px] sm:h-[310px]">
+              <div className="h-40">
                 <ResponsiveContainer width="100%" height="100%">
                   {isEmployeeSelfViewing ? (
                     <PieChart>
@@ -1122,7 +1062,7 @@ export default function Tasks() {
                         data={selfPieData}
                         cx="50%"
                         cy="50%"
-                        innerRadius="50%"
+                        innerRadius="60%"
                         outerRadius="85%"
                         dataKey="value"
                         stroke="none"
@@ -1216,7 +1156,7 @@ export default function Tasks() {
                 </ResponsiveContainer>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
                 {isEmployeeSelfViewing ? (
                   <>
                     <LegendDot color={COLORS.success} label="Completed" />
@@ -1241,7 +1181,7 @@ export default function Tasks() {
                 </span>
               }
             >
-              <div className="h-[260px] sm:h-[310px]">
+              <div className="h-40">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={priorityBreakdownData} margin={{ top: 10, right: 10, left: -16, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
@@ -1279,7 +1219,7 @@ export default function Tasks() {
 
           {/* ======================= Tabs + inline filters toggle ======================= */}
           <div className="mb-4 flex flex-col gap-3 border-b border-neutral-200 md:flex-row md:items-center md:justify-between">
-            <div className="-mx-3 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+            <div className="-mx-3 overflow-x-auto overflow-y-hidden px-3 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
               <nav className="-mb-px flex min-w-max space-x-6 sm:space-x-8" aria-label="Tabs">
                 {(
                   [
@@ -1290,7 +1230,7 @@ export default function Tasks() {
                   <button
                     key={tab.key}
                     onClick={() => setActiveTab(tab.key)}
-                    className={`flex items-center whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium cursor-pointer sm:py-4 ${
+                    className={`flex items-center whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium cursor-pointer ${
                       activeTab === tab.key
                         ? "border-primary text-primary"
                         : "border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-700"
@@ -1396,14 +1336,11 @@ export default function Tasks() {
           )}
 
           {/* ======================= Tasks list ======================= */}
-          <div className="overflow-hidden rounded-xl border bg-background-secondary shadow-lg">
-            <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-semibold text-neutral-900">Tasks</h2>
-                <span className="text-sm text-neutral-500">
-                  ({inlineFilteredTasks.length} task{inlineFilteredTasks.length !== 1 ? "s" : ""})
-                </span>
-              </div>
+          <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+            <TableHeader
+              title="Tasks"
+              subtitle={`${inlineFilteredTasks.length} task${inlineFilteredTasks.length !== 1 ? "s" : ""}`}
+            >
               <select
                 value={itemsPerPage}
                 onChange={(e) => {
@@ -1417,7 +1354,7 @@ export default function Tasks() {
                 <option value={20}>Show: 20</option>
                 <option value={50}>Show: 50</option>
               </select>
-            </div>
+            </TableHeader>
 
             {paginatedTasks.length === 0 ? (
               <div className="px-4 py-12 text-center">
@@ -1595,9 +1532,14 @@ export default function Tasks() {
             )}
 
             {inlineFilteredTasks.length > 0 && (
-              <div className="border-t border-neutral-200 bg-background-secondary px-4 py-3 sm:px-6 sm:py-4">
-                <Pagination currentPage={safePage} totalPages={totalPages} onChange={setCurrentPage} />
-              </div>
+              <Pagination
+                page={safePage}
+                limit={itemsPerPage}
+                total={inlineFilteredTasks.length}
+                itemLabel="tasks"
+                onPageChange={setCurrentPage}
+                className="px-4"
+              />
             )}
           </div>
         </div>

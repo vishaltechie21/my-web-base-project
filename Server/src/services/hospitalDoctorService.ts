@@ -1009,6 +1009,8 @@ export class HospitalDoctorService {
     const embeddedUser = Array.isArray(row.user) ? row.user[0] : row.user;
     const embeddedDept = Array.isArray(row.department) ? row.department[0] : row.department;
 
+    const todayIst = new Date(Date.now() + 330 * MS_PER_MINUTE).toISOString().slice(0, 10);
+
     const [orgResult, scheduleResult] = await Promise.all([
       supabase
         .from('users')
@@ -1022,6 +1024,8 @@ export class HospitalDoctorService {
         .eq('doctor_id', doctorId)
         .eq('record_type', 'recurring')
         .eq('status', 'available')
+        // Timings that have ended give no slots, so they are not advertised.
+        .or(`end_date.is.null,end_date.gte.${todayIst}`)
         .order('day_of_week', { ascending: true })
         .order('start_time', { ascending: true }),
     ]);
@@ -1097,11 +1101,13 @@ export class HospitalDoctorService {
     }
 
     const slots = await HospitalDoctorService.getSlots(null, doctorId, date);
+    const now = Date.now();
     return slots.map(({ start_at, end_at, slot_minutes, is_available, consultation_mode }) => ({
       start_at,
       end_at,
       slot_minutes,
-      is_available,
+      // A time that has already started today cannot be booked.
+      is_available: is_available && Date.parse(start_at) > now,
       consultation_mode,
     }));
   }

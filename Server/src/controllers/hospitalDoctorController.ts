@@ -7,6 +7,8 @@ import {
   HospitalDoctorService,
   HospitalDoctorServiceError,
 } from '../services/hospitalDoctorService.js';
+import { HospitalPublicBookingService } from '../services/hospitalPublicBookingService.js';
+import { isServiceError } from '../utils/serviceHelpers.js';
 
 /**
  * HTTP layer for /api/hospital/doctors.
@@ -418,6 +420,28 @@ export class HospitalDoctorController {
       res.json({ success: true, data: slots });
     } catch (error) {
       sendError(res, error);
+    }
+  }
+
+  /** POST /api/public/hospital/doctors/:id/appointments (unauthenticated) */
+  static async bookPublicAppointment(req: Request, res: Response): Promise<void> {
+    try {
+      const booking = await HospitalPublicBookingService.book(
+        req.params['id'] ?? '',
+        (req.body ?? {}) as Record<string, unknown>
+      );
+      res.status(201).json({ success: true, data: booking });
+    } catch (error) {
+      if (isServiceError(error) && error.status < 500) {
+        res.status(error.status).json({ success: false, error: error.message });
+        return;
+      }
+      // The caller is anonymous: log the cause, never send it.
+      console.error('[HospitalDoctorController] Public booking failed:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Could not book the appointment. Please try again or call the hospital.',
+      });
     }
   }
 }

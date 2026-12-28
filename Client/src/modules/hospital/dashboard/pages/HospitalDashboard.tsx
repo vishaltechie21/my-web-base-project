@@ -25,6 +25,7 @@ import {
   appointmentStatusView,
   appointmentTypeLabel,
 } from '@hospital/appointments/components/appointmentStatus';
+import { Button } from '@shared/components/ui/Button';
 
 const QUEUE_SIZE = 10;
 
@@ -243,24 +244,28 @@ export default function HospitalDashboard() {
 
   if (loading) {
     return (
-      <div className="p-4 sm:p-6">
+      <div className="pt-2 sm:p-6">
         <Loader label="Loading hospital dashboard..." embedded />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+    <div className="mx-auto max-w-7xl space-y-5 pt-2 sm:p-6">
       <PageHeader
         title="Hospital Dashboard"
         subtitle="Patients, OPD queue, revenue and stock at a glance."
         icon="fa-solid fa-hospital"
         actions={
           <>
-            <button type="button" onClick={() => void load()} className={SECONDARY_BUTTON_CLASS}>
-              <i className="fa-solid fa-rotate-right text-[11px]" aria-hidden />
-              <span>Refresh</span>
-            </button>
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon="fa-solid fa-rotate-right"
+              aria-label="Refresh"
+              onClick={() => void load()}
+            />
             <button
               type="button"
               onClick={() => navigate('/hospital/patients/new')}

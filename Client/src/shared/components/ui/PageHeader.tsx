@@ -1,15 +1,9 @@
 import React from 'react'
 
-export interface PageHeaderBreadcrumb {
-  label: string
-  href?: string
-}
-
 export interface PageHeaderProps {
   title: React.ReactNode
   subtitle?: React.ReactNode
   icon?: string | React.ReactNode
-  breadcrumbs?: PageHeaderBreadcrumb[]
   actions?: React.ReactNode
   /** Shows a back arrow before the title. */
   onBack?: () => void
@@ -20,32 +14,15 @@ export function PageHeader({
   title,
   subtitle,
   icon,
-  breadcrumbs,
   actions,
   onBack,
   className = '',
 }: PageHeaderProps) {
   return (
     <div
-      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 mb-4 border-b border-neutral-200/80 ${className}`}
+      className={`print-hide flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-2.5 mb-3 sm:pb-3 sm:mb-4 border-b border-neutral-200/80 ${className}`}
     >
-      <div className="min-w-0 flex-1">
-        {breadcrumbs && breadcrumbs.length > 0 && (
-          <nav aria-label="Breadcrumb" className="mb-1 flex items-center gap-1.5 text-xs text-neutral-400">
-            {breadcrumbs.map((crumb, idx) => (
-              <React.Fragment key={idx}>
-                {idx > 0 && <i className="fa-solid fa-chevron-right text-[8px] opacity-60" aria-hidden />}
-                {crumb.href ? (
-                  <a href={crumb.href} className="hover:text-primary transition-colors truncate">
-                    {crumb.label}
-                  </a>
-                ) : (
-                  <span className="font-semibold text-neutral-600 truncate">{crumb.label}</span>
-                )}
-              </React.Fragment>
-            ))}
-          </nav>
-        )}
+      <div className="min-w-[9rem] flex-1">
         <div className="flex items-center gap-2.5">
           {onBack && (
             <button
@@ -64,7 +41,7 @@ export function PageHeader({
             </div>
           )}
           <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold text-neutral-900 tracking-tight leading-tight truncate">
+            <h1 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight leading-snug truncate">
               {title}
             </h1>
             {subtitle && (
@@ -77,7 +54,7 @@ export function PageHeader({
       </div>
 
       {actions && (
-        <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+        <div className="page-header-actions ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
           {actions}
         </div>
       )}

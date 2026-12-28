@@ -258,6 +258,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   manage_hospital_lab: 'hospital',
   enter_hospital_lab_results: 'hospital',
   manage_hospital_lab_catalog: 'hospital',
+  approve_hospital_lab_reports: 'hospital',
   access_hospital_pharmacy: 'hospital',
   manage_hospital_pharmacy: 'hospital',
   dispense_hospital_pharmacy: 'hospital',

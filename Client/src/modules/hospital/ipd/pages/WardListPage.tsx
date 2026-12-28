@@ -85,13 +85,11 @@ export default function WardListPage() {
       {
         key: 'floor',
         header: 'Floor',
-        inDl: true,
         cell: (ward) => <span className="text-xs text-neutral-700">{ward.floor || '—'}</span>,
       },
       {
         key: 'department_name',
         header: 'Department',
-        inDl: true,
         cell: (ward) => (
           <span className="text-xs text-neutral-700">{ward.department_name || '—'}</span>
         ),
@@ -99,7 +97,6 @@ export default function WardListPage() {
       {
         key: 'total_beds',
         header: 'Beds',
-        inDl: true,
         cell: (ward) => (
           <span className="text-xs font-semibold text-neutral-800">{ward.total_beds ?? 0}</span>
         ),
@@ -107,7 +104,6 @@ export default function WardListPage() {
       {
         key: 'occupied_beds',
         header: 'Occupancy',
-        inDl: true,
         cell: (ward) => {
           const rate = ward.occupancy_rate ?? 0
           return (
@@ -124,7 +120,6 @@ export default function WardListPage() {
       {
         key: 'is_active',
         header: 'Status',
-        inDl: true,
         cell: (ward) => (
           <StatusBadge
             label={ward.is_active ? 'Active' : 'Inactive'}
@@ -143,7 +138,6 @@ export default function WardListPage() {
         title="Wards"
         subtitle="Wards, their beds and how full they are"
         icon="fa-solid fa-hospital"
-        breadcrumbs={[{ label: 'Hospital', href: '/hospital/dashboard' }, { label: 'Wards' }]}
         actions={
           <>
             <button
@@ -201,9 +195,7 @@ export default function WardListPage() {
         searchKeys={['name', 'code', 'floor']}
         defaultItemsPerPage={10}
         itemsPerPageOptions={[10, 25, 50]}
-        defaultDensity="compact"
         stickyHeader
-        mobileFallback
         rowActions={(ward) => (
           <div className="flex items-center gap-1.5">
             <button

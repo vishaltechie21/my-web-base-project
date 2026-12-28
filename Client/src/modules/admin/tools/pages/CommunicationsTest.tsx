@@ -3,6 +3,7 @@ import { useProfile } from '@shared/hooks/useProfile';
 import { EmailService } from '@admin/tools/api/emailService';
 import { NotificationService } from '@shared/api/notificationService';
 import Swal from 'sweetalert2';
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 export default function CommunicationsTest() {
   const { data: profile } = useProfile();
@@ -167,26 +168,17 @@ export default function CommunicationsTest() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header Section */}
-      <div className="mb-8">
-        <div className="flex items-center mb-4">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-tools text-white text-xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Communication Tools</h1>
-            <p className="text-neutral-600 text-lg">
-              Test and configure email and browser notifications for your CRM.
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Communication Test"
+        subtitle="Send a test email or browser notification."
+        icon="fas fa-paper-plane"
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Browser Notification Section */}
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+        <div className="rounded-xl border border-neutral-200 bg-white p-4 h-full flex flex-col">
           <div className="mb-6">
-            <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+            <h2 className="text-sm font-semibold text-neutral-900 flex items-center">
               <i className="fas fa-bell w-5 h-5 mr-2 text-neutral-600"></i>
               Browser Notifications
             </h2>
@@ -265,9 +257,9 @@ export default function CommunicationsTest() {
         </div>
 
         {/* Email Testing Section */}
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+        <div className="rounded-xl border border-neutral-200 bg-white p-4 h-full flex flex-col">
           <div className="mb-6">
-            <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+            <h2 className="text-sm font-semibold text-neutral-900 flex items-center">
               <i className="fas fa-envelope w-5 h-5 mr-2 text-neutral-600"></i>
               Email Test (SendGrid)
             </h2>

@@ -210,6 +210,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'hospital.lab.order': 'manage_hospital_lab',
   'hospital.lab.result': 'enter_hospital_lab_results',
   'hospital.lab.catalog': 'manage_hospital_lab_catalog',
+  'hospital.lab.approve': 'approve_hospital_lab_reports',
 
   'hospital.pharmacy.view': ['access_hospital_pharmacy', 'manage_hospital_pharmacy'],
   'hospital.pharmacy.manage': 'manage_hospital_pharmacy',

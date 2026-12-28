@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import { getChartColors } from '@hrms/dashboard/utils/cssVars'
@@ -24,6 +25,7 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
 }
 
 export default function EmployeeDistributionWidget({ organizationId, totalEmployees = 0 }: Props) {
+  const navigate = useNavigate()
   const [data, setData] = useState<DeptEntry[]>([])
   const [loading, setLoading] = useState(true)
   const chartColors = useMemo(() => getChartColors(), [])
@@ -69,7 +71,7 @@ export default function EmployeeDistributionWidget({ organizationId, totalEmploy
           <span className="hrms-widget-title-icon"><i className="fas fa-users" /></span>
           Employee Distribution
         </span>
-        <button className="hrms-widget-action" onClick={() => (window.location.href = '/hrms/employees')}>
+        <button type="button" className="hrms-widget-action" onClick={() => navigate('/hrms/employees')}>
           View All
         </button>
       </div>
@@ -83,12 +85,12 @@ export default function EmployeeDistributionWidget({ organizationId, totalEmploy
           No data available
         </div>
       ) : (
-        <div className="flex flex-col sm:flex-row items-center gap-4 flex-1 min-h-0">
+        <div className="flex flex-col sm:flex-row items-center gap-3.5 flex-1 min-h-0">
           {/* Donut */}
-          <div className="w-full sm:w-[160px] h-[160px] flex-shrink-0 relative">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="w-[136px] h-[136px] sm:w-[144px] sm:h-[144px] mx-auto sm:mx-0 flex-shrink-0 relative">
+            <ResponsiveContainer width="100%" height={136} minWidth={120}>
               <PieChart>
-                <Pie data={data} cx="50%" cy="50%" innerRadius={50} outerRadius={72}
+                <Pie data={data} cx="50%" cy="50%" innerRadius={44} outerRadius={62}
                   paddingAngle={2} dataKey="count" nameKey="name" strokeWidth={0}>
                   {data.map((_, i) => (
                     <Cell key={i} fill={chartColors[i % chartColors.length]} />

@@ -284,7 +284,7 @@ export default function PayrollMonthlyRunPage() {
       effectiveOrgId={effectiveOrgId}
       loadingLabel="Loading Monthly Payroll Run..."
     >
-      <div className="mx-auto w-full max-w-7xl pt-0 pb-6 space-y-4">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
         <PageBanner
           title={`Monthly Payroll Run — ${MONTH_NAMES[month - 1]} ${year}`}
           subtitle={`${organization?.name || 'Organization'} — Guided 6-step cycle: Attendance, Inputs, Calculate, Approve, Pay & Close`}
@@ -414,7 +414,7 @@ export default function PayrollMonthlyRunPage() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => navigate('/hrms/leaves/approvals')}
+                        onClick={() => navigate('/hrms/leaves/team')}
                         className="text-[11px] font-bold text-amber-800 hover:underline cursor-pointer"
                       >
                         Review Leaves →
@@ -1252,7 +1252,7 @@ export default function PayrollMonthlyRunPage() {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/hrms/payroll/dashboard')}
+                onClick={() => navigate('/hrms/payroll')}
                 className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold cursor-pointer"
               >
                 Back to Payroll Dashboard

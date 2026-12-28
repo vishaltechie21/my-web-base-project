@@ -78,7 +78,6 @@ export default function FollowUpsTable({ doctorId }: FollowUpsTableProps) {
       {
         key: 'mobile',
         header: 'Mobile',
-        inDl: true,
         cell: (prescription) => {
           const mobile = prescription.patient_mobile;
           return mobile ? (
@@ -97,7 +96,6 @@ export default function FollowUpsTable({ doctorId }: FollowUpsTableProps) {
       {
         key: 'doctor_name',
         header: 'Doctor',
-        inDl: true,
         cell: (prescription) => (
           <span className="text-xs text-neutral-700 truncate">
             {prescription.doctor_name || 'Not recorded'}
@@ -107,7 +105,6 @@ export default function FollowUpsTable({ doctorId }: FollowUpsTableProps) {
       {
         key: 'follow_up_date',
         header: 'Follow-up date',
-        inDl: true,
         cell: (prescription) => (
           <span className="text-xs font-semibold text-neutral-900 whitespace-nowrap">
             {formatDate(prescription.follow_up_date)}
@@ -119,7 +116,6 @@ export default function FollowUpsTable({ doctorId }: FollowUpsTableProps) {
         header: 'Overdue',
         align: 'right',
         isBadge: true,
-        inDl: true,
         cell: (prescription) => {
           const overdue = daysOverdue(prescription.follow_up_date);
           if (overdue === null) return <span className="text-xs text-neutral-400">—</span>;
@@ -141,7 +137,6 @@ export default function FollowUpsTable({ doctorId }: FollowUpsTableProps) {
       {
         key: 'diagnosis',
         header: 'Diagnosis',
-        inDl: true,
         cell: (prescription) => (
           <span className="text-xs text-neutral-600 line-clamp-2">
             {prescription.diagnosis || prescription.condition_name || '—'}
@@ -176,12 +171,12 @@ export default function FollowUpsTable({ doctorId }: FollowUpsTableProps) {
           <Button
             variant="secondary"
             size="sm"
+            iconOnly
             icon="fa-solid fa-rotate"
+            aria-label="Refresh"
             loading={loading}
             onClick={() => void loadFollowUps()}
-          >
-            Refresh
-          </Button>
+          />
         }
         data={prescriptions}
         columns={columns}
@@ -207,9 +202,7 @@ export default function FollowUpsTable({ doctorId }: FollowUpsTableProps) {
         showSearch={false}
         showItemsPerPageSelector={false}
         defaultItemsPerPage={PAGE_SIZE}
-        defaultDensity="compact"
         stickyHeader
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-calendar-check"

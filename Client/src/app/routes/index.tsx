@@ -5,6 +5,7 @@ import AppLayout from '@app/layout/AppLayout';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 import SubscriptionGuard from './guards/SubscriptionGuard';
 import { RoleBasedRedirect } from './guards/RoleBasedRedirect';
+import { HospitalOnlyGate } from './guards/HospitalOnlyGate';
 import { useProfile } from '@shared/hooks/useProfile';
 import { usePermissions } from '@core/auth/permissions-context';
 import { useFeatures } from '@shared/hooks/useFeatures';
@@ -28,8 +29,10 @@ const Support = lazy(() => import('@app/pages/auth/Support'));
 const PublicDoctorProfilePage = lazy(
   () => import('@hospital/doctors/pages/PublicDoctorProfilePage')
 );
+const PublicLabReportPage = lazy(() => import('@hospital/lab/pages/PublicLabReportPage'));
 const NoAccess = lazy(() => import('@app/pages/NoAccess'));
 const Dashboard = lazy(() => import('@crm/dashboard/pages/Dashboard'));
+const WhatsAppWebPage = lazy(() => import('../../modules/whatsapp/pages/WhatsAppWebPage'));
 
 const CrmRoutes = lazy(() => import('./crm.routes'));
 const HrmsRoutes = lazy(() => import('./hrms.routes'));
@@ -102,37 +105,58 @@ function LoadError({ message }: { message?: string | null }) {
 function ProtectedModuleDispatcher() {
   const { pathname } = useLocation();
 
-  if (matchesAny(pathname, ACCOUNTS_ROUTE_PATHS)) {
+  if (matchesAny(pathname, HOSPITAL_ROUTE_PATHS)) {
     return (
-      <Suspense fallback={<Loader fullScreen />}>
-        <AccountsRoutes />
+      <Suspense fallback={<Loader embedded />}>
+        <HospitalRoutes />
       </Suspense>
     );
   }
-  if (matchesAny(pathname, HOSPITAL_ROUTE_PATHS)) {
+  // Your own profile belongs to no module, so hospital-only logins open it too.
+  if (pathname === '/profile') {
+    return <OtherModules pathname={pathname} />;
+  }
+  // Shared in-app WhatsApp Web view (QR Linked Device, no API key required)
+  // available from Hospital, HRMS, Accounts, and CRM without requiring full CRM.
+  if (pathname === '/whatsapp') {
     return (
-      <Suspense fallback={<Loader fullScreen />}>
-        <HospitalRoutes />
+      <Suspense fallback={<Loader embedded />}>
+        <WhatsAppWebPage />
+      </Suspense>
+    );
+  }
+  return (
+    <HospitalOnlyGate>
+      <OtherModules pathname={pathname} />
+    </HospitalOnlyGate>
+  );
+}
+
+function OtherModules({ pathname }: { pathname: string }) {
+  if (matchesAny(pathname, ACCOUNTS_ROUTE_PATHS)) {
+    return (
+      <Suspense fallback={<Loader embedded />}>
+        <AccountsRoutes />
       </Suspense>
     );
   }
   if (matchesAny(pathname, HRMS_ROUTE_PATHS)) {
     return (
-      <Suspense fallback={<Loader fullScreen />}>
+      <Suspense fallback={<Loader embedded />}>
         <HrmsRoutes />
       </Suspense>
     );
   }
   if (matchesAny(pathname, ADMIN_ROUTE_PATHS)) {
     return (
-      <Suspense fallback={<Loader fullScreen />}>
+      <Suspense fallback={<Loader embedded />}>
         <AdminRoutes />
       </Suspense>
     );
   }
   if (matchesAny(pathname, CRM_ROUTE_PATHS)) {
     return (
-      <Suspense fallback={<Loader fullScreen />}>
+      <Suspense fallback={<Loader embedded />}>
         <CrmRoutes />
       </Suspense>
     );
@@ -269,6 +293,7 @@ export default function AppRoutes() {
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/support" element={<Support />} />
         <Route path="/dr/:id" element={<PublicDoctorProfilePage />} />
+        <Route path="/lab-report/:token" element={<PublicLabReportPage />} />
         <Route
           element={
             <ProtectedRoute>

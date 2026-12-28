@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { TableHeader } from '@shared/components/ui/TableHeader'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '@shared/hooks/useProfile'
 import { UserService } from '@shared/api/userService'
@@ -147,7 +148,7 @@ export default function TeamPerformance() {
     }
 
     return (
-        <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+        <div className="space-y-3 mx-auto w-full max-w-7xl">
             {/* Page Header */}
             <PageHeader
                 title="Team Performance"
@@ -188,11 +189,8 @@ export default function TeamPerformance() {
             </div>
 
             {/* Team Performance Overview */}
-            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-xs">
-                <h2 className="text-sm font-semibold text-neutral-900 mb-4 flex items-center">
-                    <i className="fas fa-table w-4 h-4 mr-2 text-neutral-500" />
-                    Team Performance Overview
-                </h2>
+            <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+                <TableHeader title="Team Performance Overview" subtitle={`${summaries.length} employee${summaries.length !== 1 ? 's' : ''}`} />
 
                 {summaries.length === 0 ? (
                     <div className="text-center py-12">
@@ -204,7 +202,7 @@ export default function TeamPerformance() {
                 ) : (
                     <>
                         {/* Mobile Card List (sm:hidden) */}
-                        <div className="divide-y divide-neutral-100 sm:hidden">
+                        <div className="divide-y divide-neutral-100 px-4 sm:hidden">
                             {summaries.map((emp) => (
                                 <div key={emp.employeeId} className="py-3.5 space-y-2.5">
                                     <div className="flex items-start justify-between gap-2">

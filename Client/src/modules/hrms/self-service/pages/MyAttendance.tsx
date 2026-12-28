@@ -170,7 +170,7 @@ export default function MyAttendance() {
   const totalHours = attendanceRecords.reduce((acc, r) => acc + (Number(r.total_work_hours) || 0), 0)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="My Attendance"
         subtitle="Track daily punches, request regularisations, and view your shift roster."

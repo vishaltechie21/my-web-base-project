@@ -47,7 +47,7 @@ export default function MyOffboardingStatus() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="My Offboarding Status"
         titleSize="lg"
@@ -63,7 +63,7 @@ export default function MyOffboardingStatus() {
       )}
 
       {!offboarding ? (
-        <div className="rounded-xl border border-neutral-200 bg-background-secondary p-6 sm:p-8 text-center text-neutral-600 shadow-sm">
+        <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 text-center text-neutral-600">
           <p className="text-base sm:text-lg font-semibold text-neutral-800 mb-2">No active offboarding</p>
           <p className="text-sm sm:text-base">
             You do not have an offboarding in progress. If you believe this is an error, please contact your HR
@@ -72,7 +72,7 @@ export default function MyOffboardingStatus() {
         </div>
       ) : (
         <>
-          <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-sm p-4 sm:p-6 mb-4 sm:mb-6">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 mb-4 sm:mb-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-neutral-500 text-xs sm:text-sm mb-1">Exit Date</p>
@@ -94,7 +94,7 @@ export default function MyOffboardingStatus() {
             )}
           </div>
 
-          <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-sm p-4 sm:p-6">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
             <h2 className="text-base sm:text-lg font-semibold text-neutral-900 mb-4">Checklist</h2>
             {offboarding.checklist_template?.items?.length ? (
               <div className="space-y-3">

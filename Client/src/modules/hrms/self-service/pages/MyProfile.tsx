@@ -179,7 +179,7 @@ export default function MyProfile() {
   const pendingCount = changeRequests.filter((r) => r.status === 'pending').length
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="My Profile"
         subtitle="Manage your personal information, contact address, and HR-reviewed change requests."
@@ -279,7 +279,7 @@ export default function MyProfile() {
               />
             </FormField>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <FormField label="City">
                 <Input
                   value={formData.city}
@@ -305,7 +305,7 @@ export default function MyProfile() {
 
             <div className="pt-2 border-t border-neutral-100 space-y-3">
               <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Emergency Contact</p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <FormField label="Contact Name">
                   <Input
                     value={formData.emergency_contact_name}

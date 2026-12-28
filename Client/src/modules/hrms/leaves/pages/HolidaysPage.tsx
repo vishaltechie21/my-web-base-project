@@ -12,7 +12,7 @@ import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import { FilterBar } from '@shared/components/ui/FilterBar'
 import { HolidayDetailsModal, HolidayFormModal } from './LeaveModals'
-import { FormField, Select } from '@shared/components/ui'
+import { Button, Select } from '@shared/components/ui'
 
 type HolidayScopeFilter = 'all' | 'upcoming' | 'custom' | 'fixed'
 
@@ -213,7 +213,6 @@ export default function HolidaysPage() {
         key: 'date',
         header: 'Date',
         widthClassName: 'w-[18%]',
-        inDl: true,
         render: (_, row) => (
           <span className="font-medium text-neutral-800 whitespace-nowrap tabular-nums">
             {formatLeaveDate(row.date)}
@@ -224,7 +223,6 @@ export default function HolidaysPage() {
         key: 'weekday',
         header: 'Day',
         widthClassName: 'w-[16%]',
-        inDl: true,
         render: (_, row) => {
           const d = parseISO(row.date)
           return (
@@ -253,7 +251,7 @@ export default function HolidaysPage() {
   const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 1 + i)
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="Holidays"
         titleSize="lg"
@@ -263,8 +261,10 @@ export default function HolidaysPage() {
         onRefreshClick={() => void loadHolidays()}
         isRefreshing={loading}
         actions={
-          <FormField inline label="Select Year" htmlFor="holidays-year-select">
+          <div className="flex items-center gap-2">
             <Select
+              className="w-24"
+              aria-label="Year"
               id="holidays-year-select"
               value={year}
               onChange={(e) => setYear(parseInt(e.target.value, 10))}
@@ -276,19 +276,18 @@ export default function HolidaysPage() {
               ))}
             </Select>
             {canManageHolidays && (
-              <button
-                type="button"
+              <Button
+                size="sm"
+                icon="fas fa-plus"
                 onClick={() => {
                   setSelectedHoliday(null)
                   setShowHolidayForm(true)
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer shadow-xs"
               >
-                <i className="fas fa-plus text-[10px]" aria-hidden="true" />
-                <span>Add Holiday</span>
-              </button>
+                Add Holiday
+              </Button>
             )}
-          </FormField>
+          </div>
         }
       >
         <StatCardRow items={statItems} columns={4} loading={loading && holidays.length === 0} />
@@ -371,13 +370,10 @@ export default function HolidaysPage() {
         fixedLayout={true}
         stickyHeader={true}
         striped={true}
-        defaultDensity="compact"
-        showDensityToggle={true}
         showSearch={false}
         loading={loading}
         defaultItemsPerPage={10}
         itemsPerPageOptions={[10, 25, 50]}
-        mobileFallback={true}
         emptyIcon="fa-umbrella-beach"
         emptyTitle="No holidays found"
         emptyDescription={

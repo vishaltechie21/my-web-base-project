@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { Modal } from '@shared/components/ui/Modal';
 import { FormActions } from '@shared/components/ui/FormActions';
 import FormField from '@shared/components/ui/FormField';
+import { FormSurfaceContext } from '@shared/components/ui/form-surface';
 import EmptyState from '@shared/components/ui/EmptyState';
 import { hospitalBillingApi } from '@shared/api/hospitalApi';
 import type {
@@ -271,8 +272,8 @@ export default function InvoiceBuilderModal({
                 Invoice details
               </h3>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <FormField label="Patient" htmlFor="invoice-patient" required>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <FormField label="Patient" htmlFor="invoice-patient" required className="sm:col-span-2">
                   <PatientPicker inputId="invoice-patient" value={selectedPatient} onChange={setSelectedPatient} />
                 </FormField>
 
@@ -359,6 +360,8 @@ export default function InvoiceBuilderModal({
                 </p>
               )}
 
+              {/* These cells are too narrow for a label beside each box. */}
+              <FormSurfaceContext.Provider value="dialog">
               <div className="space-y-3">
                 {lines.map((line, index) => {
                   const lineTotals = previewLineTotals({
@@ -508,6 +511,7 @@ export default function InvoiceBuilderModal({
                   );
                 })}
               </div>
+              </FormSurfaceContext.Provider>
 
               {lines.length === 0 && (
                 <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-50/60">

@@ -1,4 +1,5 @@
 import type { AttendanceRecord, AttendanceSummary, WorkingShift } from '@hrms/types'
+import { TableHeader } from '@shared/components/ui/TableHeader'
 import { ShiftService } from '@hrms/attendance/api/shiftService'
 import type { ZohoFilterData, FieldFilter } from '@shared/components/filters/FilterSlidebar'
 import { FormField, Select } from '@shared/components/ui'
@@ -95,7 +96,7 @@ export default function MyAttendanceView({
   return (
     <>
       {/* Employee Check-in/Check-out Widget */}
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
+      <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 mb-6">
         <div className="w-full flex justify-between">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
             <i className="fas fa-clock w-5 h-5 mr-2 text-neutral-600"></i>
@@ -334,39 +335,32 @@ export default function MyAttendanceView({
       </div>
 
       {/* Personal Attendance History Table */}
-      <div className="bg-background-secondary p-2.5 sm:p-6 rounded-xl sm:rounded-lg shadow-sm sm:shadow-lg border">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 mb-3 sm:mb-4">
-          <div className="flex items-center justify-between sm:justify-start gap-2">
-            <h2 className="text-sm sm:text-lg font-bold text-neutral-900">My Attendance History</h2>
-            {attendanceRecords.length > 0 && (
-              <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 bg-primary/10 text-primary-700 rounded-full">
-                {filteredRecords.length}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 sm:gap-3 justify-between sm:justify-end">
-            {canViewPreviousMonth && (
-              <FormField inline label="Month:">
-                <Select value={selectedMonth} onChange={(e) => onMonthChange(e.target.value)}>
-                  {monthOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-            )}
-            {attendanceRecords.length > 0 && (
-              <p className="text-xs sm:text-sm text-neutral-500 hidden sm:block whitespace-nowrap">
-                Showing {filteredRecords.length}
-                {filteredRecords.length !== attendanceRecords.length
-                  ? ` of ${attendanceRecords.length}`
-                  : ''}{' '}
-                record{filteredRecords.length !== 1 ? 's' : ''}
-              </p>
-            )}
-          </div>
-        </div>
+      <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+        <TableHeader
+          title="My Attendance History"
+          subtitle={`Showing ${filteredRecords.length} of ${attendanceRecords.length} records`}
+        >
+          {canViewPreviousMonth && (
+            <FormField inline label="Month:">
+              <Select value={selectedMonth} onChange={(e) => onMonthChange(e.target.value)}>
+                {monthOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          )}
+          {attendanceRecords.length > 0 && (
+            <p className="text-xs sm:text-sm text-neutral-500 hidden sm:block whitespace-nowrap">
+              Showing {filteredRecords.length}
+              {filteredRecords.length !== attendanceRecords.length
+                ? ` of ${attendanceRecords.length}`
+                : ''}{' '}
+              record{filteredRecords.length !== 1 ? 's' : ''}
+            </p>
+          )}
+        </TableHeader>
 
         {attendanceRecords.length === 0 ? (
           <div className="text-center py-12">
@@ -382,7 +376,7 @@ export default function MyAttendanceView({
           <>
             {/* Desktop Table (md+) */}
             <div
-              className="hidden md:block overflow-x-auto -mx-6 px-6"
+              className="hidden md:block overflow-x-auto"
               style={{ WebkitOverflowScrolling: 'touch', scrollbarWidth: 'thin' }}
               onTouchStart={(e) => {
                 const target = e.currentTarget
@@ -560,7 +554,7 @@ export default function MyAttendanceView({
             </div>
 
             {/* Mobile Card List (< md) */}
-            <div className="md:hidden space-y-2">
+            <div className="md:hidden space-y-2 p-2.5">
               {filteredRecords.length === 0 ? (
                 <div className="py-8 text-center bg-white rounded-xl border border-neutral-200">
                   <i className="fas fa-filter text-neutral-300 text-xl mb-2"></i>

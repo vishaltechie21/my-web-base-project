@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@shared/components/ui/Button';
 
 interface GoogleAdsSyncIndicatorProps {
   lastSyncedAt: Date | null;
@@ -61,16 +62,15 @@ export default function GoogleAdsSyncIndicator({
         </span>
       </div>
 
-      <button
+      <Button
+        variant="secondary"
+        size="sm"
+        iconOnly
+        icon={`fas fa-sync-alt ${isSyncing ? 'animate-spin' : ''}`}
+        aria-label="Refresh Data"
         onClick={handleSync}
         disabled={isSyncing}
-        className="inline-flex items-center px-3 py-1.5 text-sm font-medium text-primary-700 bg-primary/10 border border-primary/20 rounded-md hover:bg-primary/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-      >
-        <i
-          className={`fas fa-sync-alt mr-2 ${isSyncing ? 'animate-spin' : ''}`}
-        ></i>
-        {isSyncing ? 'Syncing...' : 'Refresh Data'}
-      </button>
+      />
     </div>
   );
 }

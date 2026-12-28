@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { TableHeader } from '@shared/components/ui/TableHeader'
+import { Pagination } from '@shared/components/ui/Pagination'
 import { useProfile } from '@shared/hooks/useProfile'
 import { DocumentService } from '@shared/api/documentService'
 import { UserService } from '@shared/api/userService'
@@ -14,6 +16,7 @@ import {
 } from '@shared/utils/inputSanitizers'
 import { StatCard } from '@shared/components/StatCards'
 import { PageHeader } from '@shared/components/ui/PageHeader'
+import { FilterBar } from '@shared/components/ui/FilterBar'
 import { hasTeamVisibility } from '@shared/utils/teamVisibility'
 import { Button, Input, Modal, ModalActions, Select, FormField } from '@shared/components/ui'
 
@@ -157,74 +160,6 @@ function DocActions({
       >
         <i className="fas fa-trash text-sm"></i>
       </button>
-    </div>
-  )
-}
-
-function PagerButton({
-  onClick,
-  disabled,
-  children,
-  hideOnMobile = false
-}: {
-  onClick: () => void
-  disabled: boolean
-  children: React.ReactNode
-  hideOnMobile?: boolean
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`${
-        hideOnMobile ? 'hidden sm:inline-flex' : 'inline-flex'
-      } cursor-pointer items-center justify-center gap-1 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50`}
-    >
-      {children}
-    </button>
-  )
-}
-
-function Pagination({
-  currentPage,
-  totalPages,
-  onChange
-}: {
-  currentPage: number
-  totalPages: number
-  onChange: (page: number) => void
-}) {
-  const atStart = currentPage === 1
-  const atEnd = currentPage === totalPages
-
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
-        <PagerButton hideOnMobile onClick={() => onChange(1)} disabled={atStart}>
-          <i className="fas fa-angle-double-left"></i>
-          First
-        </PagerButton>
-        <PagerButton onClick={() => onChange(Math.max(1, currentPage - 1))} disabled={atStart}>
-          <i className="fas fa-angle-left"></i>
-          <span className="hidden sm:inline">Previous</span>
-          <span className="sm:hidden">Prev</span>
-        </PagerButton>
-      </div>
-
-      <span className="whitespace-nowrap text-sm text-neutral-600">
-        Page {currentPage} of {totalPages}
-      </span>
-
-      <div className="flex items-center gap-2">
-        <PagerButton onClick={() => onChange(Math.min(totalPages, currentPage + 1))} disabled={atEnd}>
-          Next
-          <i className="fas fa-angle-right"></i>
-        </PagerButton>
-        <PagerButton hideOnMobile onClick={() => onChange(totalPages)} disabled={atEnd}>
-          Last
-          <i className="fas fa-angle-double-right"></i>
-        </PagerButton>
-      </div>
     </div>
   )
 }
@@ -503,16 +438,12 @@ export default function TeamDocuments() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+    <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <PageHeader
         title="My Team Documents"
         subtitle="View and manage documents uploaded by your team members"
         icon="fa-solid fa-folder-open"
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Team Documents' }
-        ]}
         actions={
           <button
             onClick={() => setShowUploadForm(true)}
@@ -523,19 +454,6 @@ export default function TeamDocuments() {
           </button>
         }
       />
-
-      <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="relative w-full sm:w-72">
-          <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
-          <input
-            type="text"
-            placeholder="Search team files..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full rounded-lg border border-neutral-300 bg-white py-1.5 pl-8 pr-3 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 shadow-2xs"
-          />
-        </div>
-      </div>
 
       {/* Stat cards */}
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
@@ -556,33 +474,25 @@ export default function TeamDocuments() {
         })}
       </div>
 
-      {/* Team member selector */}
-      <div className="mb-5 rounded-xl border bg-background-secondary p-4 shadow-lg sm:mb-6 sm:p-6">
-        <label className="mb-1.5 block text-sm font-semibold text-neutral-700">Select Team Member</label>
-        <Select
-          value={selectedEmployee || ''}
-          onChange={(e) => setSelectedEmployee(e.target.value || null)}
-          className="md:max-w-md"
-        >
-          <option value="">All Team Members</option>
-          {teamMembers.map((emp) => (
-            <option key={emp.id} value={emp.id}>
-              {emp.name} ({emp.role})
-            </option>
-          ))}
-        </Select>
-      </div>
+      <FilterBar
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Search team files..."
+        selectFilters={[
+          {
+            id: 'member',
+            label: 'Team member',
+            value: selectedEmployee ?? 'all',
+            onChange: (value) => setSelectedEmployee(value === 'all' ? null : value),
+            allLabel: 'All Team Members',
+            options: teamMembers.map((emp) => ({ value: emp.id, label: emp.name })),
+          },
+        ]}
+      />
 
       {/* Documents */}
-      <div className="overflow-hidden rounded-xl border bg-background-secondary shadow-lg">
-        <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold text-neutral-900">Documents List</h2>
-            {filteredDocuments.length > 0 && (
-              <span className="text-sm text-neutral-500">({filteredDocuments.length})</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
+      <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+        <TableHeader title="Documents" subtitle={`${filteredDocuments.length} document${filteredDocuments.length !== 1 ? 's' : ''}`}>
             <span className="text-sm text-neutral-600">Show:</span>
             <select
               value={itemsPerPage}
@@ -593,8 +503,7 @@ export default function TeamDocuments() {
               <option value={10}>10 items</option>
               <option value={20}>20 items</option>
             </select>
-          </div>
-        </div>
+        </TableHeader>
 
         {loading ? (
           <div className="py-16 text-center text-neutral-500">
@@ -715,9 +624,14 @@ export default function TeamDocuments() {
         )}
 
         {totalPages > 1 && !loading && (
-          <div className="border-t border-neutral-200 bg-background-secondary px-4 py-3 sm:px-6 sm:py-4">
-            <Pagination currentPage={safePage} totalPages={totalPages} onChange={setCurrentPage} />
-          </div>
+          <Pagination
+            page={safePage}
+            limit={itemsPerPage}
+            total={filteredDocuments.length}
+            itemLabel="documents"
+            onPageChange={setCurrentPage}
+            className="px-4"
+          />
         )}
       </div>
 

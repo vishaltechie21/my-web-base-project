@@ -41,6 +41,7 @@ import { useDoctorList } from '@hospital/shared/components/selects/useDoctorList
 import { useFormValidation } from '@shared/validation/useFormValidation';
 import { bookingSchema } from '@hospital/shared/validation/schemas';
 import { FormErrorsContext } from '@shared/components/ui/form-errors';
+import { Button } from '@shared/components/ui/Button';
 
 export interface BookAppointmentModalProps {
   isOpen: boolean;
@@ -229,18 +230,15 @@ export default function BookAppointmentModal({
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-neutral-700">Available slots</span>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon={`fa-solid fa-rotate-right ${slotsLoading ? 'fa-spin' : ''}`}
+              aria-label="Refresh"
               onClick={() => void loadSlots()}
               disabled={!doctorId || slotsLoading}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <i
-                className={`fa-solid fa-rotate-right text-[10px] ${slotsLoading ? 'fa-spin' : ''}`}
-                aria-hidden
-              />
-              <span>Refresh</span>
-            </button>
+            />
           </div>
 
           {!doctorId ? (

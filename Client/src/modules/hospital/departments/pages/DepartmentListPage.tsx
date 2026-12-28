@@ -102,7 +102,6 @@ export default function DepartmentListPage() {
       {
         key: 'description',
         header: 'Description',
-        inDl: true,
         cell: (department) => (
           <span className="text-xs text-neutral-600 line-clamp-2">
             {department.description || '—'}
@@ -112,7 +111,6 @@ export default function DepartmentListPage() {
       {
         key: 'phone',
         header: 'Phone',
-        inDl: true,
         cell: (department) => (
           <span className="text-xs text-neutral-700 whitespace-nowrap">
             {department.phone || '—'}
@@ -122,7 +120,6 @@ export default function DepartmentListPage() {
       {
         key: 'head_doctor_id',
         header: 'Head doctor',
-        inDl: true,
         cell: (department) => (
           <span className="text-xs text-neutral-700 truncate">
             {department.head_doctor_id
@@ -135,7 +132,6 @@ export default function DepartmentListPage() {
         key: 'doctor_count',
         header: 'Doctors',
         align: 'center',
-        inDl: true,
         cell: (department) => (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[11px] font-semibold text-neutral-700 tabular-nums">
             <i className="fa-solid fa-user-doctor text-[9px] text-primary" aria-hidden="true" />
@@ -147,7 +143,6 @@ export default function DepartmentListPage() {
         key: 'consultation_fee',
         header: 'Consultation fee',
         align: 'right',
-        inDl: true,
         cell: (department) => (
           <span className="text-xs font-semibold tabular-nums text-neutral-900">
             {formatMoney(department.consultation_fee)}
@@ -173,7 +168,6 @@ export default function DepartmentListPage() {
         title="Departments"
         subtitle="Clinical departments, their heads and default consultation fees"
         icon="fa-solid fa-sitemap"
-        breadcrumbs={[{ label: 'Hospital', href: '/hospital/dashboard' }, { label: 'Departments' }]}
         actions={
           <>
             <button
@@ -237,9 +231,7 @@ export default function DepartmentListPage() {
         searchKeys={['name', 'code', 'location', 'description']}
         defaultItemsPerPage={10}
         itemsPerPageOptions={[10, 25, 50]}
-        defaultDensity="compact"
         stickyHeader
-        mobileFallback
         rowActions={canManage ? (department) => (
           <div className="flex items-center gap-1.5">
             <button

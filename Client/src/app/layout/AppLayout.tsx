@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router-dom'
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import ScreenOutlet from './ScreenOutlet'
 import SidebarNav from './SidebarNav'
 import HRMSSidebarNav from './HRMSSidebarNav'
@@ -20,14 +20,16 @@ import CallOverlay from '@crm/calls/components/CallOverlay'
 import Swal from 'sweetalert2'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
-import { resolveHospitalHome } from '@shared/utils/hospitalNav'
-import { canAccessCrmModule, canAccessHospitalModule, canAccessHrmsModule, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
+import { HOSPITAL_NAV, resolveHospitalHome } from '@shared/utils/hospitalNav'
+import { canAccessCrmModule, canAccessHospitalModule, canAccessHrmsModule, isLimitedToHospital, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
 import VLogoLoader from '@shared/components/VLogoLoader'
 import { TabsProvider } from '@app/providers/TabsContext'
 import WorkspaceTabBar from './tabs/WorkspaceTabBar'
-import TableCompactEnhancer from './TableCompactEnhancer'
+import TableEnhancer from './TableEnhancer'
+import PhoneTableCards from './PhoneTableCards'
+import { adminPageInfo } from './adminPageInfo'
 import GlobalCommandPalette from './GlobalCommandPalette'
 import { clearActiveTabSession, getStoredSession } from '@core/auth/sessionPersistence'
 import { readStoredSessionRaw } from '@core/http/api'
@@ -36,7 +38,10 @@ export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
   const [addNewOpen, setAddNewOpen] = useState(false)
+  const [moduleMenuOpen, setModuleMenuOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
+  const addNewRef = useRef<HTMLDivElement>(null)
+  const moduleMenuRef = useRef<HTMLDivElement>(null)
   
   const [autoSidebarMode, setAutoSidebarMode] = useState(true)
   const [userData, setUserData] = useState<{
@@ -59,15 +64,18 @@ export default function AppLayout() {
   const { can } = useAuthorizationAccess()
   const showCrmModule = canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)
   const showHrmsModule = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
-  const showAccountsModule = true
   const showHospitalModule = canAccessHospitalModule(profile ?? null, hasPermission, hasFeature)
-  // A nurse or doctor whose login is for the hospital alone has nothing to switch to.
+  // A login for the hospital alone has no other module to switch to.
+  const hospitalOnly = isLimitedToHospital(profile ?? null, hasPermission, hasFeature, can)
+  const showAccountsModule = !hospitalOnly
+  const visibleModuleCount =
+    Number(showCrmModule) +
+    Number(showHrmsModule) +
+    Number(showAccountsModule) +
+    Number(showHospitalModule)
   const showModuleToggle =
-    !showHospitalModule ||
-    showCrmModule ||
-    showHrmsModule ||
-    profile?.role === 'organization' ||
-    profile?.role === 'administrator'
+    !hospitalOnly &&
+    (visibleModuleCount > 1 || (profile?.role === 'administrator' && availableOrgsCount > 1))
 
   const location = useLocation()
 
@@ -77,14 +85,36 @@ export default function AppLayout() {
         e.preventDefault()
         setCommandOpen((prev) => !prev)
       }
+      if (e.key === 'Escape') {
+        setAddNewOpen(false)
+        setModuleMenuOpen(false)
+      }
+    }
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node
+      if (addNewRef.current && !addNewRef.current.contains(target)) {
+        setAddNewOpen(false)
+      }
+      if (moduleMenuRef.current && !moduleMenuRef.current.contains(target)) {
+        setModuleMenuOpen(false)
+      }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    document.addEventListener('mousedown', onMouseDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('mousedown', onMouseDown)
+    }
   }, [])
 
   const pageHint = useMemo(() => {
     const path = location.pathname
     if (path.startsWith('/organizations/') && path.endsWith('/team')) return 'My Organization'
+    const adminPage = adminPageInfo(path)
+    if (adminPage) return adminPage.title
+    if (path === '/whatsapp') return 'WhatsApp'
+    const hospitalPage = HOSPITAL_NAV.flatMap(({ items }) => items).find(({ to }) => to === path)
+    if (hospitalPage) return hospitalPage.label
     if (path === '/dashboard') return 'Dashboard'
     if (path.includes('/inventory/dashboard')) return 'Inventory Dashboard'
     if (path === '/hrms' || path === '/hrms/') return 'HRMS Dashboard'
@@ -385,11 +415,7 @@ export default function AppLayout() {
 
   const handleSidebarLogoClick = async () => {
     const targetPath = isHRMSModule ? '/hrms' : '/dashboard'
-    const ok = await attemptNavigation(targetPath)
-    if (ok) {
-      // Force a full hard refresh so the entire application state is reset
-      window.location.href = targetPath
-    }
+    await attemptNavigation(targetPath)
   }
 
   const handleSelectOrganizationForHRMS = async () => {
@@ -518,12 +544,18 @@ export default function AppLayout() {
 
         
         {sidebarOpen && (
-          <div className="fixed inset-0 z-[100] lg:hidden" aria-hidden="true">
+          <div className="fixed inset-0 z-[100] lg:hidden">
             <div
               className="absolute inset-0 bg-black/30 transition-opacity duration-300"
+              aria-hidden="true"
               onClick={() => setSidebarOpen(false)}
             ></div>
-            <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0 flex flex-col overflow-hidden">
+            <aside
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
+              className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0 flex flex-col overflow-hidden"
+            >
               <div className="h-11 shrink-0 border-b border-neutral-200 px-4 font-semibold text-primary-700 flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
                 <div
                   className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity duration-200"
@@ -559,7 +591,7 @@ export default function AppLayout() {
                   <i className="fa-solid fa-xmark text-sm" aria-hidden></i>
                 </button>
               </div>
-              <div className="flex-1 min-h-0 h-auto overflow-hidden pt-4">
+              <div className="flex-1 min-h-0 h-auto overflow-hidden pt-2">
                 {activeModule === 'hrms' ? (
                   <HRMSSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 ) : activeModule === 'accounts' ? (
@@ -576,15 +608,16 @@ export default function AppLayout() {
 
         
         <main className="flex-1 flex flex-col h-dvh overflow-x-hidden min-w-0">
-          <header className="relative z-[42] flex h-11 shrink-0 w-full items-center justify-between gap-2 sm:gap-3 bg-gradient-to-r from-primary-50/30 via-white to-primary-50/20 border-b border-primary-100/40 shadow-2xs px-3 lg:px-5">
+          <header className="relative z-[42] flex h-12 shrink-0 w-full items-center justify-between gap-2 bg-white border-b border-neutral-200/80 px-3 sm:px-4 lg:px-5">
 
-            {/* ── Left: hamburger + logo/user info ── */}
-            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+            {/* Left: menu trigger, module switcher, page title */}
+            <div className="flex min-w-0 flex-1 items-center gap-2">
 
               {/* Mobile hamburger */}
               <button
+                type="button"
                 aria-label="Open sidebar"
-                className="rounded-xl p-1.5 text-neutral-500 hover:bg-neutral-100 transition-colors lg:hidden cursor-pointer disabled:opacity-40"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 transition-colors lg:hidden cursor-pointer disabled:opacity-40"
                 onClick={() => setSidebarOpen(true)}
                 disabled={shouldDisableNavigation}
               >
@@ -594,167 +627,238 @@ export default function AppLayout() {
               {/* Desktop sidebar expand (manual mode) */}
               {!isSidebarExpanded && !autoSidebarMode && (
                 <button
+                  type="button"
                   onClick={handleManualSidebarOpen}
                   title="Open sidebar"
                   aria-label="Open sidebar"
-                  className="hidden lg:inline-flex items-center justify-center h-7 w-7 rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:border-primary/30 hover:text-primary transition-all cursor-pointer disabled:opacity-40 shrink-0"
+                  className="hidden lg:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800 transition-colors cursor-pointer disabled:opacity-40"
                   disabled={shouldDisableNavigation}
                 >
-                  <i className="fas fa-chevron-right text-[10px]" />
+                  <i className="fas fa-chevron-right text-[10px]" aria-hidden />
                 </button>
               )}
 
-              {/* Page Breadcrumb / Navigation Info */}
-              <div className="hidden lg:flex flex-col justify-center min-w-0">
-                <div className="flex items-center gap-1.5 text-[9px] font-bold text-neutral-400 uppercase tracking-widest leading-none">
-                  <span>{activeModule === 'accounts' ? 'ACCOUNTS' : activeModule === 'hospital' ? 'HOSPITAL' : isHRMSModule ? 'HRMS' : 'CRM'}</span>
-                  <i className="fa-solid fa-chevron-right text-[7px] opacity-60" />
-                  <span className="text-primary font-bold">{pageHint}</span>
-                </div>
-                <span className="truncate text-[10px] text-neutral-400 font-medium mt-0.5 leading-none">
-                  {location.pathname === '/dashboard'
-                    ? `Welcome back, ${displayName}!`
-                    : `Viewing ${pageHint.toLowerCase()} section`}
-                </span>
-              </div>
-            </div>
-
-            {/* ── Right: module toggle + actions + notifications + profile ── */}
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-
-              {/* Module toggle */}
+              {/* Compact Module Switcher dropdown */}
               {showModuleToggle && (
-                <div className="flex items-center gap-0.5 bg-neutral-50 rounded-xl p-0.5 border border-neutral-200/60 mr-1 animate-fade-in">
-                  {/* CRM tab */}
+                <div className="relative shrink-0" ref={moduleMenuRef}>
                   <button
-                    onClick={async () => {
-                      const target = resolveCrmEntryRoute(profile ?? null, hasPermission, hasFeature, can)
-                      const ok = await attemptNavigation(target)
-                      if (ok) setActiveModule('crm')
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
-                      activeModule === 'crm'
-                        ? 'bg-white text-primary shadow-sm border border-primary/10'
-                        : 'text-neutral-500 hover:text-neutral-700'
-                    }`}
-                    title="Switch to CRM"
+                    type="button"
+                    onClick={() => setModuleMenuOpen((prev) => !prev)}
+                    aria-haspopup="menu"
+                    aria-expanded={moduleMenuOpen}
+                    aria-label="Switch module"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-neutral-200/90 bg-neutral-50/80 px-2.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 hover:border-neutral-300 transition-colors cursor-pointer"
                   >
-                    <i className="fas fa-briefcase text-[10px]" />
-                    <span className="hidden sm:inline">CRM</span>
+                    <i
+                      className={`${
+                        activeModule === 'accounts'
+                          ? 'fa-solid fa-wallet'
+                          : activeModule === 'hospital'
+                            ? 'fa-solid fa-house-medical'
+                            : isHRMSModule
+                              ? 'fas fa-user-tie'
+                              : 'fas fa-briefcase'
+                      } text-[11px] text-primary`}
+                      aria-hidden
+                    />
+                    <span>
+                      {activeModule === 'accounts'
+                        ? 'Accounts'
+                        : activeModule === 'hospital'
+                          ? 'Hospital'
+                          : isHRMSModule
+                            ? 'HRMS'
+                            : 'CRM'}
+                    </span>
+                    <i
+                      className={`fa-solid fa-chevron-down text-[9px] text-neutral-400 transition-transform duration-150 ${
+                        moduleMenuOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden
+                    />
                   </button>
 
-                  {/* HRMS tab */}
-                  {profile?.role === 'administrator' && selectedOrgForHRMS ? (
-                    <div className="flex items-center gap-0.5">
-                      <button
-                        onClick={async () => {
-                          const ok = await attemptNavigation('/hrms')
-                          if (ok) setActiveModule('hrms')
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
-                          activeModule === 'hrms'
-                            ? 'bg-white text-primary shadow-sm border border-primary/10'
-                            : 'text-neutral-500 hover:text-neutral-700'
-                        }`}
-                        title={`HRMS — ${selectedOrgForHRMS.name}`}
-                      >
-                        <i className="fas fa-user-tie text-[10px]" />
-                        <span className="hidden sm:inline">HRMS</span>
-                      </button>
-                      {availableOrgsCount > 1 && (
+                  {moduleMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute left-0 top-full mt-1.5 w-52 rounded-xl border border-neutral-200 bg-white p-1 shadow-lg z-[100]"
+                    >
+                      {showCrmModule && (
                         <button
-                          onClick={async () => await handleSelectOrganizationForHRMS()}
-                          className="h-6 w-6 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-white hover:text-primary transition-all cursor-pointer"
-                          title="Change Organisation"
+                          type="button"
+                          role="menuitem"
+                          title="Switch to CRM"
+                          onClick={async () => {
+                            setModuleMenuOpen(false)
+                            const target = resolveCrmEntryRoute(profile ?? null, hasPermission, hasFeature, can)
+                            const ok = await attemptNavigation(target)
+                            if (ok) setActiveModule('crm')
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                            activeModule === 'crm'
+                              ? 'bg-primary/10 text-primary font-semibold'
+                              : 'text-neutral-700 hover:bg-neutral-100'
+                          }`}
                         >
-                          <i className="fas fa-exchange-alt text-[10px]" />
+                          <span className="flex items-center gap-2.5">
+                            <i className="fas fa-briefcase w-4 text-center text-[11px]" aria-hidden />
+                            <span>CRM</span>
+                          </span>
+                          {activeModule === 'crm' && <i className="fa-solid fa-check text-[10px]" aria-hidden />}
                         </button>
                       )}
+
+                      {showHrmsModule && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          title={
+                            profile?.role === 'administrator' && selectedOrgForHRMS
+                              ? `HRMS — ${selectedOrgForHRMS.name}`
+                              : 'Switch to HRMS'
+                          }
+                          onClick={async () => {
+                            setModuleMenuOpen(false)
+                            if (profile?.role === 'administrator' && !selectedOrgForHRMS) {
+                              await handleSelectOrganizationForHRMS()
+                              return
+                            }
+                            const ok = await attemptNavigation('/hrms')
+                            if (ok) setActiveModule('hrms')
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                            activeModule === 'hrms'
+                              ? 'bg-primary/10 text-primary font-semibold'
+                              : 'text-neutral-700 hover:bg-neutral-100'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <i className="fas fa-user-tie w-4 text-center text-[11px]" aria-hidden />
+                            <span className="truncate">HRMS</span>
+                          </span>
+                          {activeModule === 'hrms' && <i className="fa-solid fa-check text-[10px] shrink-0" aria-hidden />}
+                        </button>
+                      )}
+
+                      {showAccountsModule && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          title="Switch to Accounts"
+                          onClick={async () => {
+                            setModuleMenuOpen(false)
+                            const ok = await attemptNavigation('/accounts/dashboard')
+                            if (ok) setActiveModule('accounts')
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                            activeModule === 'accounts'
+                              ? 'bg-primary/10 text-primary font-semibold'
+                              : 'text-neutral-700 hover:bg-neutral-100'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <i className="fa-solid fa-wallet w-4 text-center text-[11px]" aria-hidden />
+                            <span>Accounts</span>
+                          </span>
+                          {activeModule === 'accounts' && <i className="fa-solid fa-check text-[10px]" aria-hidden />}
+                        </button>
+                      )}
+
+                      {showHospitalModule && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          title="Switch to Hospital"
+                          onClick={async () => {
+                            setModuleMenuOpen(false)
+                            const ok = await attemptNavigation(resolveHospitalHome(hasPermission) ?? '/hospital')
+                            if (ok) setActiveModule('hospital')
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                            activeModule === 'hospital'
+                              ? 'bg-primary/10 text-primary font-semibold'
+                              : 'text-neutral-700 hover:bg-neutral-100'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <i className="fa-solid fa-house-medical w-4 text-center text-[11px]" aria-hidden />
+                            <span>Hospital</span>
+                          </span>
+                          {activeModule === 'hospital' && <i className="fa-solid fa-check text-[10px]" aria-hidden />}
+                        </button>
+                      )}
+
+                      {profile?.role === 'administrator' && selectedOrgForHRMS && availableOrgsCount > 1 && (
+                        <>
+                          <div className="my-1 border-t border-neutral-100" />
+                          <button
+                            type="button"
+                            role="menuitem"
+                            title="Change Organisation"
+                            onClick={async () => {
+                              setModuleMenuOpen(false)
+                              await handleSelectOrganizationForHRMS()
+                            }}
+                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer"
+                          >
+                            <i className="fas fa-exchange-alt w-4 text-center text-[11px] text-neutral-400" aria-hidden />
+                            <span className="truncate">Change Org</span>
+                          </button>
+                        </>
+                      )}
                     </div>
-                  ) : (
-                    <button
-                      onClick={async () => {
-                        if (profile?.role === 'administrator') { await handleSelectOrganizationForHRMS(); return }
-                        const ok = await attemptNavigation('/hrms')
-                        if (ok) setActiveModule('hrms')
-                      }}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
-                        activeModule === 'hrms'
-                          ? 'bg-white text-primary shadow-sm border border-primary/10'
-                          : 'text-neutral-500 hover:text-neutral-700'
-                      }`}
-                      title="Switch to HRMS"
-                    >
-                      <i className="fas fa-user-tie text-[10px]" />
-                      <span className="hidden sm:inline">HRMS</span>
-                    </button>
-                  )}
-
-                  {/* Accounts tab */}
-                  {showAccountsModule && (
-                    <button
-                      onClick={async () => {
-                        const ok = await attemptNavigation('/accounts/dashboard')
-                        if (ok) setActiveModule('accounts')
-                      }}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
-                        activeModule === 'accounts'
-                          ? 'bg-white text-primary shadow-sm border border-primary/10'
-                          : 'text-neutral-500 hover:text-neutral-700'
-                      }`}
-                      title="Switch to Accounts"
-                    >
-                      <i className="fa-solid fa-wallet text-[10px]" />
-                      <span className="hidden sm:inline">ACCOUNTS</span>
-                    </button>
-                  )}
-
-                  {/* Hospital tab */}
-                  {showHospitalModule && (
-                    <button
-                      onClick={async () => {
-                        const ok = await attemptNavigation(resolveHospitalHome(hasPermission) ?? '/hospital')
-                        if (ok) setActiveModule('hospital')
-                      }}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
-                        activeModule === 'hospital'
-                          ? 'bg-white text-primary shadow-sm border border-primary/10'
-                          : 'text-neutral-500 hover:text-neutral-700'
-                      }`}
-                      title="Switch to Hospital"
-                    >
-                      <i className="fa-solid fa-house-medical text-[10px]" />
-                      <span className="hidden sm:inline">HOSPITAL</span>
-                    </button>
                   )}
                 </div>
               )}
 
+              {showModuleToggle && (
+                <span className="hidden sm:block h-4 w-px bg-neutral-200 shrink-0" aria-hidden />
+              )}
+
+              {/* Simple single-line page title */}
+              <span className="hidden sm:block truncate text-sm font-semibold text-neutral-800">
+                {pageHint}
+              </span>
+            </div>
+
+            {/* Right: quick add, search, notifications, profile */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+
               {/* Add New (dashboard only) */}
               {location.pathname === '/dashboard' && (
-                <div className="relative">
+                <div className="relative" ref={addNewRef}>
                   <button
-                    onClick={() => setAddNewOpen(!addNewOpen)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white hover:bg-primary-dark transition-colors shadow-sm cursor-pointer"
+                    type="button"
+                    onClick={() => setAddNewOpen((prev) => !prev)}
+                    aria-label="Add new"
+                    aria-haspopup="menu"
+                    aria-expanded={addNewOpen}
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-semibold text-white hover:bg-primary-dark transition-colors cursor-pointer"
                   >
-                    <i className="fas fa-plus text-[10px]" />
-                    <span className="hidden sm:inline">Add New</span>
-                    <i className="fas fa-chevron-down text-[9px] opacity-70" />
+                    <i className="fas fa-plus text-[10px]" aria-hidden />
+                    <span className="hidden sm:inline">New</span>
                   </button>
                   {addNewOpen && (
-                    <div className="absolute top-full mt-2 right-0 w-44 rounded-xl bg-white text-neutral-800 shadow-xl border border-neutral-100 py-1.5 z-[100]">
+                    <div
+                      role="menu"
+                      className="absolute top-full mt-1.5 right-0 w-44 rounded-xl bg-white text-neutral-800 shadow-lg border border-neutral-200 p-1 z-[100]"
+                    >
                       <button
+                        type="button"
+                        role="menuitem"
                         onClick={async () => { setAddNewOpen(false); await attemptNavigation('/leads') }}
-                        className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-neutral-50 transition-colors flex items-center gap-2"
+                        className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-neutral-100 transition-colors flex items-center gap-2.5 cursor-pointer"
                       >
-                        <i className="fas fa-user-plus text-neutral-400 w-4" />
+                        <i className="fas fa-user-plus text-neutral-400 w-4 text-center" aria-hidden />
                         Add New Lead
                       </button>
                       <button
+                        type="button"
+                        role="menuitem"
                         onClick={async () => { setAddNewOpen(false); await attemptNavigation('/activities') }}
-                        className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-neutral-50 transition-colors flex items-center gap-2"
+                        className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-neutral-100 transition-colors flex items-center gap-2.5 cursor-pointer"
                       >
-                        <i className="fas fa-tasks text-neutral-400 w-4" />
+                        <i className="fas fa-tasks text-neutral-400 w-4 text-center" aria-hidden />
                         Create Task
                       </button>
                     </div>
@@ -762,21 +866,35 @@ export default function AppLayout() {
                 </div>
               )}
 
-
-
               {/* Quick Search (Ctrl+K) */}
               <button
                 type="button"
                 onClick={() => setCommandOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-neutral-200/90 bg-white px-2.5 py-1 text-xs text-neutral-500 shadow-2xs transition hover:border-primary/40 hover:text-neutral-800 cursor-pointer"
+                className="inline-flex h-8 w-8 lg:w-auto items-center justify-center gap-2 rounded-lg lg:border lg:border-neutral-200/90 lg:bg-neutral-50/80 lg:px-2.5 text-xs text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 lg:hover:border-neutral-300 cursor-pointer"
                 title="Search menu (Ctrl+K)"
                 aria-label="Open quick search menu"
               >
-                <i className="fa-solid fa-magnifying-glass text-[11px] text-neutral-400" aria-hidden />
-                <span className="hidden md:inline font-medium">Search...</span>
-                <kbd className="hidden sm:inline rounded border border-neutral-200 bg-neutral-50 px-1 py-0.5 font-mono text-[9px] font-bold text-neutral-400">
+                <i className="fa-solid fa-magnifying-glass text-xs text-neutral-500 lg:text-[11px] lg:text-neutral-400" aria-hidden />
+                <span className="hidden lg:inline font-medium">Search</span>
+                <kbd className="hidden lg:inline rounded border border-neutral-200 bg-white px-1 py-0.5 font-mono text-[9px] font-semibold text-neutral-400 leading-none">
                   Ctrl K
                 </kbd>
+              </button>
+
+              {/* Quick WhatsApp (available across all modules) */}
+              <button
+                type="button"
+                onClick={() => void attemptNavigation('/whatsapp')}
+                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  location.pathname === '/whatsapp'
+                    ? 'border-emerald-400 bg-emerald-100 text-emerald-800'
+                    : 'border-emerald-200/90 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300'
+                }`}
+                title="Open WhatsApp"
+                aria-label="Open WhatsApp"
+              >
+                <i className="fab fa-whatsapp text-sm" aria-hidden />
+                <span className="hidden xl:inline">WhatsApp</span>
               </button>
 
               {/* Notifications */}
@@ -803,7 +921,8 @@ export default function AppLayout() {
             </div>
           </div>
           <CallOverlay />
-          <TableCompactEnhancer />
+          <TableEnhancer />
+          <PhoneTableCards />
           <GlobalCommandPalette
             open={commandOpen}
             onClose={() => setCommandOpen(false)}

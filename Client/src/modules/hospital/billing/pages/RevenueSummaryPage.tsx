@@ -24,6 +24,7 @@ import {
   formatMoney,
   paymentMethodLabel,
 } from '../components/billingFormat';
+import { Button } from '@shared/components/ui/Button';
 
 /** Distinguishable at a glance, but every series is also labelled in text. */
 const SERIES_COLORS = [
@@ -171,16 +172,11 @@ export default function RevenueSummaryPage() {
     : 'No collections recorded.';
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-3 sm:p-6">
+    <div className="mx-auto max-w-6xl space-y-4 pt-2 sm:p-6">
       <PageHeader
         title="Revenue Summary"
         subtitle="What has been collected, and what is still owed."
         icon="fa-solid fa-chart-pie"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Billing' },
-          { label: 'Revenue' },
-        ]}
         actions={
           <>
             <button
@@ -191,18 +187,15 @@ export default function RevenueSummaryPage() {
               <i className="fa-solid fa-hourglass-half text-[11px]" aria-hidden />
               Outstanding
             </button>
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
+              iconOnly
+              icon={`fa-solid fa-rotate-right ${loading ? 'fa-spin' : ''}`}
+              aria-label="Refresh"
               onClick={() => void loadSummary()}
               disabled={loading}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-dark disabled:opacity-50"
-            >
-              <i
-                className={`fa-solid fa-rotate-right text-[11px] ${loading ? 'fa-spin' : ''}`}
-                aria-hidden
-              />
-              Refresh
-            </button>
+            />
           </>
         }
       />

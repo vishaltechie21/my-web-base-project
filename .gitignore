@@ -11,6 +11,10 @@ dist-ssr
 .env.*
 !.env.example
 
+# Local WhatsApp Web linked-device sessions & chat stores
+server/.wa-sessions/
+.wa-sessions/
+
 # OS files
 .DS_Store
 Thumbs.db

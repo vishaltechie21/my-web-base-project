@@ -69,11 +69,7 @@ export default function AdmissionDetailPage() {
         title={admission.admission_no}
         subtitle={admission.patient_name ?? undefined}
         icon="fa-solid fa-bed-pulse"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Admissions', href: '/hospital/ipd/admissions' },
-          { label: admission.admission_no },
-        ]}
+        onBack={() => navigate('/hospital/ipd/admissions')}
         actions={
           isOpen ? (
             <>

@@ -16,6 +16,7 @@ import EmptyState from '@shared/components/ui/EmptyState';
 import Loader from '@shared/components/Loader';
 import PageHeader from '@shared/components/ui/PageHeader';
 import StatusBadge from '@shared/components/ui/StatusBadge';
+import { WhatsAppButton } from '@shared/components/ui';
 import { hospitalPatientApi, type PatientHistory } from '@shared/api/hospitalApi';
 import type {
   HmsAppointment,
@@ -359,7 +360,7 @@ export default function PatientDetailPage() {
 
   if (loading) {
     return (
-      <div className="p-4 sm:p-6">
+      <div className="pt-2 sm:p-6">
         <Loader label="Loading patient record..." embedded />
       </div>
     );
@@ -367,14 +368,10 @@ export default function PatientDetailPage() {
 
   if (!patient) {
     return (
-      <div className="mx-auto max-w-7xl p-4 sm:p-6">
+      <div className="mx-auto max-w-7xl pt-2 sm:p-6">
         <PageHeader
           title="Patient"
           icon="fa-solid fa-hospital-user"
-          breadcrumbs={[
-            { label: 'Hospital', href: '/hospital/dashboard' },
-            { label: 'Patients', href: '/hospital/patients' },
-          ]}
         />
         <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
           <EmptyState
@@ -418,18 +415,15 @@ export default function PatientDetailPage() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
+    <div className="mx-auto max-w-7xl space-y-4 pt-2 sm:p-6">
       <PageHeader
         title={patient.full_name}
         subtitle={`${patient.uhid} · ${ageGenderLabel(patient)} · ${patient.mobile}`}
         icon="fa-solid fa-hospital-user"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Patients', href: '/hospital/patients' },
-          { label: patient.full_name },
-        ]}
+        onBack={() => navigate('/hospital/patients')}
         actions={
           <>
+            <WhatsAppButton iconOnly label="Message on WhatsApp" phone={patient.mobile} message={() => `Hello ${patient.full_name},`} />
             {hasPermission('manage_hospital_appointments') && (
               <button
                 type="button"

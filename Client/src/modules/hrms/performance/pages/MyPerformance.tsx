@@ -221,8 +221,8 @@ function Panel({
   children: React.ReactNode
 }) {
   return (
-    <div className="mb-6 rounded-xl border bg-background-secondary p-4 shadow-lg sm:mb-8 sm:p-6">
-      <h2 className="mb-4 flex items-center text-base font-semibold text-neutral-900 sm:text-lg">
+    <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
+      <h2 className="mb-2 flex items-center text-sm font-semibold text-neutral-900">
         <i className={`fas ${icon} mr-2 w-5 text-neutral-600`} />
         {title}
       </h2>
@@ -662,7 +662,7 @@ export default function MyPerformance() {
   /* ----------------------------- Render ----------------------------- */
 
   return (
-    <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+    <div className="space-y-3 mx-auto w-full max-w-7xl">
       {/* Header */}
       <PageHeader
         title={title}
@@ -696,7 +696,7 @@ export default function MyPerformance() {
       ) : (
         <>
           {/* ======================= Summary cards ======================= */}
-          <div className="mb-6 grid grid-cols-2 gap-3 sm:mb-8 md:gap-6 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {cardOrder.map((key, index) => {
               const card = statCards[key]
               if (!card) return null
@@ -721,7 +721,7 @@ export default function MyPerformance() {
               {/* Combo chart: scrolls sideways on phones */}
               <div className="min-w-0 lg:col-span-2">
                 <div className="overflow-x-auto pb-2">
-                  <div className="h-[320px] sm:h-[350px]" style={{ minWidth: comboMinWidth }}>
+                  <div className="h-64" style={{ minWidth: comboMinWidth }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <ComposedChart
                         data={chartData}
@@ -791,7 +791,7 @@ export default function MyPerformance() {
 
               {/* Donut + legend */}
               <div className="flex flex-col items-center border-t border-neutral-200 pt-6 lg:border-l lg:border-t-0 lg:pt-0">
-                <div className="h-[240px] w-full sm:h-[260px] lg:h-[300px]">
+                <div className="h-48 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -853,14 +853,14 @@ export default function MyPerformance() {
           </Panel>
 
           {/* ======================= Pipeline ======================= */}
-          <div className="mb-6 sm:mb-8">
-            <h2 className="mb-4 flex items-center text-base font-semibold text-neutral-900 sm:mb-6 sm:text-lg">
+          <div>
+            <h2 className="mb-1 flex items-center text-sm font-semibold text-neutral-900">
               <i className="fas fa-columns mr-2 w-5 text-neutral-600" />
               Performance Pipeline
             </h2>
 
             {/* Tabs + page size */}
-            <div className="mb-5 flex flex-col gap-3 border-b border-neutral-200 sm:mb-6 md:flex-row md:items-center md:justify-between">
+            <div className="mb-3 flex flex-col gap-2 border-b border-neutral-200 md:flex-row md:items-center md:justify-between">
               <div className="-mx-3 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
                 <div className="flex min-w-max space-x-1">
                   {pipelineColumns.map((col) => (
@@ -907,14 +907,14 @@ export default function MyPerformance() {
             </div>
 
             {!activeCol ? null : activeEmployees.length === 0 ? (
-              <div className="rounded-xl border bg-background-secondary p-8 text-center shadow-lg">
+              <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 text-center">
                 <p className="text-neutral-500">
                   No employees in the <span className="font-semibold">{activeCol.title}</span> category
                 </p>
               </div>
             ) : (
               <>
-                <div className="overflow-hidden rounded-xl border bg-background-secondary shadow-lg">
+                <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs overflow-hidden">
                   {/* Desktop header */}
                   <div className="hidden grid-cols-12 items-center gap-4 border-b border-neutral-200 bg-neutral-50 px-6 py-3 md:grid">
                     <div className="col-span-3 text-xs font-semibold uppercase tracking-wider text-neutral-500">Employee</div>
@@ -1022,7 +1022,7 @@ export default function MyPerformance() {
                   </div>
                 </div>
 
-                <div className="mt-4 rounded-xl border bg-background-secondary px-4 py-3 shadow-sm sm:mt-6 sm:px-6 sm:py-4">
+                <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs mt-4 px-4 py-3 sm:mt-6 sm:px-6 sm:py-4">
                   <Pagination
                     currentPage={safePage}
                     totalPages={totalPages}

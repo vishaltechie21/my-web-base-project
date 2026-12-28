@@ -1,5 +1,10 @@
 import { FEATURE_DESCRIPTIONS, FEATURE_ICONS } from './features'
-import type { SubscriptionStatus, SubscriptionType } from '@shared/types/subscription'
+import type {
+  SubscriptionAddonModule,
+  SubscriptionPlanTemplate,
+  SubscriptionStatus,
+  SubscriptionType,
+} from '@shared/types/subscription'
 import type { CRMFeature } from '@shared/types/user'
 
 export function formatCurrency(value: number): string {
@@ -8,6 +13,17 @@ export function formatCurrency(value: number): string {
     currency: 'INR',
     maximumFractionDigits: 0,
   }).format(value)
+}
+
+/** What a plan costs: its base price plus the price of every module in it. */
+export function planTotalPrice(
+  plan: Pick<SubscriptionPlanTemplate, 'base_price' | 'included_modules'>,
+  addons: SubscriptionAddonModule[]
+): number {
+  return addons.reduce(
+    (total, addon) => (plan.included_modules.includes(addon.module_key) ? total + addon.price : total),
+    plan.base_price
+  )
 }
 
 export function formatDate(value: string | null | undefined): string {
@@ -43,7 +59,10 @@ export function progressPercent(start: string, end: string): number {
 }
 
 export function moduleLabel(moduleKey: CRMFeature | string): string {
-  return moduleKey.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+  return moduleKey
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase())
+    .replace(/\bHrms\b/g, 'HRMS')
 }
 
 export function moduleIcon(moduleKey: CRMFeature | string): string {

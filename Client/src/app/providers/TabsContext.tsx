@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { adminPageInfo } from '@app/layout/adminPageInfo'
 
 export interface WorkspaceTab {
   id: string
@@ -49,10 +50,10 @@ function normalizePathname(path: string): string {
 function getTabRouteKey(path: string): string {
   const { pathname, searchParams } = parseRoutePath(path)
   if (pathname === '/hrms/attendance/today' || pathname === '/hrms/today-attendance') {
-    return '/hrms/today-attendance'
+    return '/hrms/attendance/today'
   }
   if (pathname === '/hrms/payroll' || pathname === '/hrms/payroll/dashboard') {
-    return '/hrms/payroll/dashboard'
+    return '/hrms/payroll'
   }
   if (pathname === '/hrms/leaves/policy') {
     return '/hrms/leaves/types'
@@ -71,9 +72,10 @@ function getTabRouteKey(path: string): string {
   return pathname
 }
 
-function normalizeLeaveTabMeta(tab: WorkspaceTab): WorkspaceTab {
+/** Refreshes names saved in the browser before the page had a proper one. */
+function normalizeTabMeta(tab: WorkspaceTab): WorkspaceTab {
   const pathname = normalizePathname(tab.path)
-  if (pathname === '/hr/leaves' || pathname.startsWith('/hrms/leaves')) {
+  if (pathname === '/hr/leaves' || pathname.startsWith('/hrms/leaves') || (!tab.isPinned && adminPageInfo(pathname))) {
     const resolved = resolveRouteInfo(tab.path)
     if (tab.title !== resolved.title || tab.icon !== resolved.icon) {
       return {
@@ -93,7 +95,7 @@ function dedupeModuleTabs(tabs: WorkspaceTab[], homeTab: WorkspaceTab): Workspac
 
   for (const rawTab of tabs) {
     if (!rawTab || typeof rawTab.path !== 'string') continue
-    const tab = normalizeLeaveTabMeta(rawTab)
+    const tab = normalizeTabMeta(rawTab)
     const key = getTabRouteKey(tab.path)
     const existingIdx = keyToIndex.get(key)
 
@@ -136,6 +138,9 @@ function resolveModuleFromPath(pathname: string): 'crm' | 'hrms' | 'accounts' {
 function resolveRouteInfo(path: string): { title: string; icon: string } {
   const { pathname: normalizedPath, searchParams } = parseRoutePath(path)
 
+  const adminPage = adminPageInfo(normalizedPath)
+  if (adminPage) return adminPage
+
   // CRM Routes
   if (normalizedPath === '/dashboard') return { title: 'Dashboard', icon: 'fas fa-chart-pie' }
   if (normalizedPath.startsWith('/deals') || normalizedPath.startsWith('/crm/deals')) return { title: 'Deals', icon: 'fas fa-handshake' }
@@ -175,14 +180,15 @@ function resolveRouteInfo(path: string): { title: string; icon: string } {
   }
   if (normalizedPath === '/hrms/leaves/apply') return { title: 'Apply Leave', icon: 'fas fa-paper-plane' }
   if (normalizedPath === '/hrms/leaves/balance') return { title: 'Leave Balance', icon: 'fas fa-chart-pie' }
-  if (normalizedPath === '/hrms/leaves/team') return { title: 'Team Requests', icon: 'fas fa-users-cog' }
-  if (normalizedPath === '/hrms/leaves/approvals') return { title: 'Leave Approvals', icon: 'fas fa-clipboard-check' }
+  if (normalizedPath === '/hrms/leaves/team' || normalizedPath === '/hrms/leaves/approvals' || normalizedPath === '/hr/leaves') {
+    return { title: 'Team Requests', icon: 'fas fa-users-cog' }
+  }
   if (normalizedPath === '/hrms/leaves/calendar') return { title: 'Leave Calendar', icon: 'fas fa-calendar-alt' }
   if (normalizedPath === '/hrms/leaves/holidays') return { title: 'Holidays', icon: 'fas fa-umbrella-beach' }
   if (normalizedPath === '/hrms/leaves/types' || normalizedPath === '/hrms/leaves/policy') {
     return { title: 'Leave Types', icon: 'fas fa-sliders-h' }
   }
-  if (normalizedPath.startsWith('/hrms/leaves')) return { title: 'My Leaves', icon: 'fas fa-calendar-minus' }
+  if (normalizedPath.startsWith('/hrms/leaves')) return { title: 'Leave Requests', icon: 'fas fa-calendar-minus' }
   if (normalizedPath.startsWith('/hrms/tasks')) return { title: 'Tasks', icon: 'fas fa-list-check' }
   if (normalizedPath.startsWith('/hrms/team-performance')) return { title: 'Team Performance', icon: 'fas fa-users-cog' }
   if (normalizedPath.startsWith('/hrms/appraisal')) return { title: 'Appraisal Center', icon: 'fas fa-award' }
@@ -200,6 +206,9 @@ function resolveRouteInfo(path: string): { title: string; icon: string } {
   }
   if (normalizedPath.startsWith('/hrms/payroll/payslips')) {
     return { title: 'Payslips', icon: 'fas fa-file-invoice-dollar' }
+  }
+  if (normalizedPath.startsWith('/hrms/payroll/form-16')) {
+    return { title: 'Form 16', icon: 'fas fa-file-invoice' }
   }
   if (normalizedPath.startsWith('/hrms/payroll/reports')) {
     return { title: 'Payroll Reports', icon: 'fas fa-chart-line' }
@@ -254,6 +263,7 @@ if (normalizedPath === '/hrms/me/approvals') return { title: 'Approvals Inbox', 
   if (normalizedPath === '/hospital/prescriptions/follow-ups') return { title: 'Follow-ups', icon: 'fas fa-calendar-plus' }
   if (normalizedPath === '/hospital/prescriptions') return { title: 'Prescriptions', icon: 'fas fa-file-prescription' }
   if (normalizedPath.startsWith('/hospital/prescriptions/')) return { title: 'Prescription Detail', icon: 'fas fa-file-prescription' }
+  if (normalizedPath === '/hospital/pharmacy/pos') return { title: 'Billing Counter', icon: 'fas fa-cash-register' }
   if (normalizedPath === '/hospital/pharmacy/dispense') return { title: 'Dispense Medicine', icon: 'fas fa-prescription-bottle-medical' }
   if (normalizedPath === '/hospital/pharmacy/movements') return { title: 'Stock Movements', icon: 'fas fa-right-left' }
   if (normalizedPath === '/hospital/pharmacy/low-stock') return { title: 'Low Stock', icon: 'fas fa-triangle-exclamation' }
@@ -262,12 +272,18 @@ if (normalizedPath === '/hrms/me/approvals') return { title: 'Approvals Inbox', 
   if (normalizedPath.startsWith('/hospital/pharmacy/inventory/')) return { title: 'Inventory Item', icon: 'fas fa-pills' }
   if (normalizedPath === '/hospital/billing/invoices') return { title: 'Invoices', icon: 'fas fa-file-invoice-dollar' }
   if (normalizedPath.startsWith('/hospital/billing/invoices/')) return { title: 'Invoice Detail', icon: 'fas fa-file-invoice-dollar' }
+  if (normalizedPath === '/hospital/billing/reports') return { title: 'Sales Reports', icon: 'fas fa-chart-column' }
+  if (normalizedPath === '/hospital/pharmacy/purchases') return { title: 'Purchase Bills', icon: 'fas fa-truck-ramp-box' }
+  if (normalizedPath === '/hospital/pharmacy/suppliers') return { title: 'Suppliers', icon: 'fas fa-truck' }
+  if (normalizedPath === '/hospital/pharmacy/drug-register') return { title: 'Drug Register', icon: 'fas fa-book-medical' }
   if (normalizedPath === '/hospital/billing/outstanding') return { title: 'Outstanding Dues', icon: 'fas fa-hand-holding-dollar' }
   if (normalizedPath === '/hospital/billing/revenue') return { title: 'Revenue Summary', icon: 'fas fa-chart-line' }
   if (normalizedPath.startsWith('/hospital/lab')) return { title: 'Laboratory', icon: 'fas fa-flask' }
   if (normalizedPath.startsWith('/hospital/ipd')) return { title: 'IPD & Wards', icon: 'fas fa-bed-pulse' }
   if (normalizedPath.startsWith('/hospital/staff')) return { title: 'Staff Logins', icon: 'fas fa-user-shield' }
   if (normalizedPath.startsWith('/hospital')) return { title: 'Hospital', icon: 'fas fa-hospital' }
+
+  if (normalizedPath === '/whatsapp') return { title: 'WhatsApp', icon: 'fab fa-whatsapp text-emerald-500' }
 
   // Accounts Routes
   if (normalizedPath.startsWith('/accounts')) return { title: 'Accounts', icon: 'fas fa-file-invoice-dollar' }
@@ -401,7 +417,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
             : fullPath
         const nextTabs = moduleTabs.map((t, idx) =>
           idx === matchedIndex
-            ? normalizeLeaveTabMeta({ ...t, path: nextPath, updatedAt: Date.now() })
+            ? normalizeTabMeta({ ...t, path: nextPath, updatedAt: Date.now() })
             : t
         )
         return {
@@ -491,7 +507,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           [mod]: moduleTabs.map((t, idx) =>
             idx === existingIndex
-              ? normalizeLeaveTabMeta({ ...t, path: tabInput.path, updatedAt: Date.now() })
+              ? normalizeTabMeta({ ...t, path: tabInput.path, updatedAt: Date.now() })
               : t
           )
         }

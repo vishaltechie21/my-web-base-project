@@ -71,7 +71,7 @@ export function EntrySearch<T>({
       entry={panes}
       search={panes}
       // The page scrolls, not the pane, so dropdowns are never cut off by it.
-      className="rounded-lg border border-neutral-200 bg-white [&>div:last-child]:overflow-visible"
+      className="border-neutral-200 sm:rounded-lg sm:border sm:bg-white [&>div:last-child]:overflow-visible"
     />
   )
 }

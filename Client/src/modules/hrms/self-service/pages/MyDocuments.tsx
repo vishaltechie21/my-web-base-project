@@ -4,6 +4,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { DocumentService } from '@shared/api/documentService'
 import type { HRMSDocument, DocumentType } from '@shared/types/hrms'
 import PageHeader from '@shared/components/ui/PageHeader'
+import { FilterBar } from '@shared/components/ui/FilterBar'
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable'
 import { StatCardRow } from '@shared/components/StatCards'
 import StatusBadge from '@shared/components/ui/StatusBadge'
@@ -226,7 +227,7 @@ export default function MyDocuments() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="My Documents"
         subtitle="Manage and access your official employment documents, letters, and identity proofs."
@@ -282,62 +283,42 @@ export default function MyDocuments() {
       />
 
       {/* Filter and Table Container */}
-      <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs p-4 sm:p-6 space-y-4">
-        {/* Category Pills & Search */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 md:pb-0 scrollbar-none">
-            {DOCUMENT_CATEGORIES.map((cat) => {
-              const active = selectedCategory === cat.value
-              return (
-                <button
-                  key={cat.value}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.value)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                    active
-                      ? 'bg-primary-600 text-white shadow-xs'
-                      : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              )
-            })}
-          </div>
+      <FilterBar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search documents..."
+        selectFilters={[
+          {
+            id: 'category',
+            label: 'Category',
+            value: selectedCategory,
+            onChange: (value) => setSelectedCategory(value as DocumentType | 'all'),
+            options: DOCUMENT_CATEGORIES,
+          },
+        ]}
+      />
 
-          <div className="relative w-full md:w-64">
-            <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
-            <input
-              type="text"
-              placeholder="Search documents..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 border-none focus:ring-2 focus:ring-primary-500 text-neutral-800 placeholder-neutral-400"
-            />
-          </div>
-        </div>
-
-        {/* DataTable */}
-        <DataTable
-          columns={columns}
-          data={filteredDocs}
-          loading={isLoading}
-          keyExtractor={(item: HRMSDocument) => item.id}
-          emptyState={
-            <EmptyState
-              icon="fa-regular fa-folder-open"
-              title="No documents found"
-              description={
-                selectedCategory !== 'all'
-                  ? 'No documents under this category. Upload one to get started.'
-                  : 'You have not uploaded or received any documents yet.'
-              }
-              actionLabel="Upload Document"
-              onAction={() => setIsUploadOpen(true)}
-            />
-          }
-        />
-      </div>
+      <DataTable
+        title="Documents"
+        showSearch={false}
+        columns={columns}
+        data={filteredDocs}
+        loading={isLoading}
+        keyExtractor={(item: HRMSDocument) => item.id}
+        emptyState={
+          <EmptyState
+            icon="fa-regular fa-folder-open"
+            title="No documents found"
+            description={
+              selectedCategory !== 'all'
+                ? 'No documents under this category. Upload one to get started.'
+                : 'You have not uploaded or received any documents yet.'
+            }
+            actionLabel="Upload Document"
+            onAction={() => setIsUploadOpen(true)}
+          />
+        }
+      />
 
       {/* Upload Document Responsive Modal */}
       {isUploadOpen && (

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@shared/utils/cn';
 import { EntrySection } from '@shared/components/workbench/entry/EntrySection';
+import { PHONE_SAVE_BAR } from '@shared/components/workbench/tokens';
 import { Button } from './Button';
 import { FormSurfaceContext, useFormSurface } from './form-surface';
 
@@ -68,12 +69,12 @@ function InlineForm({ isOpen, title, subtitle, icon, children, footer, bodyClass
           {subtitle && <p className="mb-2 text-[11px] text-neutral-500">{subtitle}</p>}
           {children}
         </div>
-        {footer && (
-          <div className="rounded-b-lg border-t border-neutral-200 bg-neutral-50/80 px-3 py-2">
-            {footer}
-          </div>
-        )}
       </FormSurfaceContext.Provider>
+      {footer && (
+        <div className={cn('rounded-b-lg border-t border-neutral-200 bg-neutral-50/80 px-3 py-2', PHONE_SAVE_BAR)}>
+          {footer}
+        </div>
+      )}
     </EntrySection>
   );
 }
@@ -220,7 +221,7 @@ function DialogModal({
   );
 }
 
-/** The usual right-aligned action row, stacked full-width on mobile. */
+/** The usual right-aligned action row; side by side and full width on a phone. */
 export function ModalActions({
   children,
   className,
@@ -228,10 +229,12 @@ export function ModalActions({
   children: React.ReactNode;
   className?: string;
 }) {
+  const surface = useFormSurface();
   return (
     <div
       className={cn(
-        'flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end',
+        'flex flex-wrap items-center gap-2 max-sm:[&>button]:min-h-11 max-sm:[&>button]:flex-1 sm:justify-end',
+        surface === 'entry' && PHONE_SAVE_BAR,
         className
       )}
     >

@@ -36,6 +36,11 @@ function getOrgEntitlements(
   );
 }
 
+/** The modules an organization has, from the same cache as its permissions. */
+export async function getOrganizationFeatures(organizationId: string): Promise<string[]> {
+  return (await getOrgEntitlements(organizationId)).features;
+}
+
 function resolveEffectiveEntitlements(
   row: UserAuthRow,
   orgEntitlements: { permissions: string[]; features: string[] } | null

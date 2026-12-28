@@ -6,7 +6,12 @@ import { Modal } from '@shared/components/ui/Modal';
 import { FormActions } from '@shared/components/ui/FormActions';
 import FormField from '@shared/components/ui/FormField';
 import { hospitalPharmacyApi } from '@shared/api/hospitalApi';
-import type { HmsInventoryCategory, HmsInventoryItem } from '@hospital/types';
+import type { HmsDrugSchedule, HmsInventoryCategory, HmsInventoryItem } from '@hospital/types';
+import { Select } from '@shared/components/ui';
+import { useBarcodeScanner } from '@shared/hooks/useBarcodeScanner';
+import { parseBarcode } from '@shared/utils/barcode';
+import { useQueryClient } from '@tanstack/react-query';
+import { stockChanged } from '@hospital/pharmacy/counter/useCounterCatalog';
 import {
   INVENTORY_CATEGORIES,
   categoryLabel,
@@ -38,6 +43,9 @@ interface ItemFormState {
   reorder_level: string;
   hsn_code: string;
   gst_rate: string;
+  barcode: string;
+  rack_location: string;
+  schedule_type: HmsDrugSchedule;
   is_prescription_required: boolean;
   is_active: boolean;
 }
@@ -53,10 +61,21 @@ const EMPTY_FORM: ItemFormState = {
   strips_per_box: '',
   reorder_level: '10',
   hsn_code: '',
-  gst_rate: '12',
+  // Most medicines moved from 12% to 5% on 22 September 2025.
+  gst_rate: '5',
+  barcode: '',
+  rack_location: '',
+  schedule_type: 'none',
   is_prescription_required: false,
   is_active: true,
 };
+
+const SCHEDULES: Array<{ value: HmsDrugSchedule; label: string }> = [
+  { value: 'none', label: 'Not scheduled' },
+  { value: 'H', label: 'Schedule H' },
+  { value: 'H1', label: 'Schedule H1 (register needed)' },
+  { value: 'X', label: 'Schedule X (register needed)' },
+];
 
 const INPUT_CLASS =
   'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 placeholder-neutral-400 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20';
@@ -94,6 +113,9 @@ export default function InventoryItemFormModal({
             reorder_level: String(item.reorder_level ?? 0),
             hsn_code: item.hsn_code ?? '',
             gst_rate: String(item.gst_rate ?? 0),
+            barcode: item.barcode ?? '',
+            rack_location: item.rack_location ?? '',
+            schedule_type: item.schedule_type ?? 'none',
             is_prescription_required: Boolean(item.is_prescription_required),
             is_active: item.is_active !== false,
           }
@@ -104,6 +126,9 @@ export default function InventoryItemFormModal({
   const update = <K extends keyof ItemFormState>(key: K, value: ItemFormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
+
+  const client = useQueryClient();
+  useBarcodeScanner((code) => update('barcode', parseBarcode(code).code), open);
 
   const validation = useFormValidation(inventoryItemSchema, {
     'item-name': form.name,
@@ -134,6 +159,12 @@ export default function InventoryItemFormModal({
       is_prescription_required: form.is_prescription_required,
       is_active: form.is_active,
     };
+    // Left out when untouched, so items can still be saved before migration 103.
+    const barcode = form.barcode.trim() || null;
+    const rack = form.rack_location.trim() || null;
+    if (barcode !== (item?.barcode ?? null)) payload.barcode = barcode;
+    if (rack !== (item?.rack_location ?? null)) payload.rack_location = rack;
+    if (form.schedule_type !== (item?.schedule_type ?? 'none')) payload.schedule_type = form.schedule_type;
 
     setSaving(true);
     setError(null);
@@ -142,6 +173,7 @@ export default function InventoryItemFormModal({
         ? await hospitalPharmacyApi.updateItem(item.id, payload)
         : await hospitalPharmacyApi.createItem(payload);
       toast.success(`${payload.name} ${item ? 'updated' : 'added to the item master'}`);
+      stockChanged(client);
       onSaved(saved);
       onClose();
     } catch (err) {
@@ -190,6 +222,46 @@ export default function InventoryItemFormModal({
                   placeholder="e.g. Paracetamol 500mg"
                   className={INPUT_CLASS}
                   required
+                />
+              </FormField>
+
+              <FormField label="Barcode" htmlFor="item-barcode" hint="Scan the pack, or type the number under the bars">
+                <input
+                  id="item-barcode"
+                  type="text"
+                  value={form.barcode}
+                  maxLength={60}
+                  onChange={(e) => update('barcode', e.target.value)}
+                  placeholder="8901234567890"
+                  className={INPUT_CLASS}
+                />
+              </FormField>
+
+              <FormField label="Rack" htmlFor="item-rack" hint="Where it is kept">
+                <input
+                  id="item-rack"
+                  type="text"
+                  value={form.rack_location}
+                  maxLength={40}
+                  onChange={(e) => update('rack_location', e.target.value)}
+                  placeholder="A-3"
+                  className={INPUT_CLASS}
+                />
+              </FormField>
+
+              <FormField label="Drug Schedule" htmlFor="item-schedule">
+                <Select
+                  id="item-schedule"
+                  value={form.schedule_type}
+                  options={SCHEDULES}
+                  onChange={(e) => {
+                    const schedule = e.target.value as HmsDrugSchedule;
+                    setForm((current) => ({
+                      ...current,
+                      schedule_type: schedule,
+                      is_prescription_required: schedule !== 'none' || current.is_prescription_required,
+                    }));
+                  }}
                 />
               </FormField>
 

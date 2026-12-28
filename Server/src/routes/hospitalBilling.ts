@@ -8,6 +8,7 @@
 
 import { Router } from 'express';
 import { HospitalBillingController } from '../controllers/hospitalBillingController.js';
+import { HospitalCounterController } from '../controllers/hospitalCounterController.js';
 import { authenticateJWT } from '../middleware/auth.js';
 import { authz } from '../authorization/routeAuthorizers.js';
 
@@ -17,6 +18,7 @@ router.use(authenticateJWT);
 
 // --- Revenue summary -------------------------------------------------------
 router.get('/summary', authz.hospital.billingView, HospitalBillingController.getSummary);
+router.get('/reports/sales', authz.hospital.billingView, HospitalCounterController.salesReport);
 
 // --- Invoices --------------------------------------------------------------
 router.get('/invoices/outstanding', authz.hospital.billingView, HospitalBillingController.listOutstandingInvoices);

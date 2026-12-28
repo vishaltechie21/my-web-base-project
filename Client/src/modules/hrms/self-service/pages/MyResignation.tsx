@@ -50,7 +50,7 @@ export default function MyResignation() {
   const ob = offboarding as Record<string, unknown> | null
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="Resignation & Exit"
         subtitle="Submit a resignation notice or track your exit clearance checklist."

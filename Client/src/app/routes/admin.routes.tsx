@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthorizedRoute } from './guards/AuthorizedRoute';
 import { RoleOnlyRoute } from './guards/RoleOnlyRoute';
 import TeamPageRouter from '@app/layout/TeamPageRouter';
@@ -15,6 +15,7 @@ const UsersList = lazy(() => import('@admin/users/pages/UsersList'));
 const ManageChannelPartners = lazy(() => import('@admin/users/pages/ManageChannelPartners'));
 const ManageIndependentTeam = lazy(() => import('@admin/users/pages/ManageIndependentTeam'));
 const ProfileSettings = lazy(() => import('@admin/profile/pages/ProfileSettings'));
+const PrintFormatsPage = lazy(() => import('@admin/print-formats/pages/PrintFormatsPage'));
 const DatabaseStudio = lazy(() => import('@admin/database-studio/pages/DatabaseStudio'));
 const ManageInventory = lazy(() => import('@admin/manager/pages/ManageInventory'));
 const OrganizationAnalyticsCRM = lazy(() => import('@admin/analytics/pages/Analytics'));
@@ -96,8 +97,16 @@ export default function AdminRoutes() {
         element={<Organizations />}
       />
       <Route
+        path="/organizations/create"
+        element={
+          <RoleOnlyRoute roles={["administrator"]}>
+            <AddOrganization />
+          </RoleOnlyRoute>
+        }
+      />
+      <Route
         path="/organizations/updateAdmin"
-        element={<AddOrganization />}
+        element={<Navigate to="/organizations/create" replace />}
       />
       <Route
         path="/organizations/:id"
@@ -310,13 +319,16 @@ export default function AdminRoutes() {
         }
       />
       <Route
-        path="/superadmin/organizations/alsdmlaiwwo4gdfogoenereo"
+        path="/superadmin/organizations/create"
         element={
-          <AuthorizedRoute
-          >
+          <RoleOnlyRoute roles={["administrator"]}>
             <AddOrganization />
-          </AuthorizedRoute>
+          </RoleOnlyRoute>
         }
+      />
+      <Route
+        path="/superadmin/organizations/alsdmlaiwwo4gdfogoenereo"
+        element={<Navigate to="/superadmin/organizations/create" replace />}
       />
       <Route
         path="/superadmin/organizations/tokens"
@@ -401,6 +413,11 @@ export default function AdminRoutes() {
         >
           <ReportsPage />
         </AuthorizedRoute>
+      } />
+      <Route path="/settings/print-formats" element={
+        <RoleOnlyRoute roles={['administrator']}>
+          <PrintFormatsPage />
+        </RoleOnlyRoute>
       } />
       <Route path="/settings/database-studio" element={
         <RoleOnlyRoute roles={['administrator']}>

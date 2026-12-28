@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { TableHeader } from '@shared/components/ui/TableHeader';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@core/supabase/client';
 import { useProfile } from '@shared/hooks/useProfile';
@@ -1009,36 +1010,31 @@ export default function CallerDeskPage() {
                                     </div>
                                 </div>
                             )}
-                            <div className="bg-background-secondary rounded-lg shadow-lg border">
-                                <div className="px-6 py-4 border-b border-neutral-200">
-                                    <div className="flex justify-between items-center">
-                                        <div>
-                                            <h2 className="text-lg font-semibold text-neutral-900">Caller Desk Calls (30 Days)</h2>
-                                            <p className="text-sm text-neutral-500 mt-1">
-                                                View {startIndex}-{endIndex} of total {totalCallsCount} calls
-                                            </p>
-                                        </div>
-                                        <FormField inline label="Show:">
-                                          <Select
-                                            value={callLimit}
-                                            onChange={(e) => {
-                                                const nextValue = Number(e.target.value);
-                                                setCallLimit(nextValue);
-                                                const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue);
-                                                if (nextSearchParams.toString() !== searchParams.toString()) {
-                                                    setSearchParams(nextSearchParams, { replace: true });
-                                                }
-                                                setCurrentPage(1);
-                                            }}
-                                          >
-                                            <option value={10}>10 calls</option>
-                                            <option value={20}>20 calls</option>
-                                            <option value={50}>50 calls</option>
-                                            <option value={100}>100 calls</option>
-                                          </Select>
-                                        </FormField>
-                                    </div>
-                                </div>
+                            <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+                                <TableHeader
+                                  title="Caller Desk Calls (30 Days)"
+                                  subtitle={`Showing ${startIndex}–${endIndex} of ${totalCallsCount} calls`}
+                                >
+                                  <FormField inline label="Show:">
+                                            <Select
+                                              value={callLimit}
+                                              onChange={(e) => {
+                                                  const nextValue = Number(e.target.value);
+                                                  setCallLimit(nextValue);
+                                                  const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue);
+                                                  if (nextSearchParams.toString() !== searchParams.toString()) {
+                                                      setSearchParams(nextSearchParams, { replace: true });
+                                                  }
+                                                  setCurrentPage(1);
+                                              }}
+                                            >
+                                              <option value={10}>10 calls</option>
+                                              <option value={20}>20 calls</option>
+                                              <option value={50}>50 calls</option>
+                                              <option value={100}>100 calls</option>
+                                            </Select>
+                                          </FormField>
+                                </TableHeader>
 
                                 {callLogs.length === 0 ? (
                                     <div className="p-8 text-center">

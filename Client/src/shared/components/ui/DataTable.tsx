@@ -1,11 +1,10 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import { EmptyState } from './EmptyState'
 import { TableSkeleton } from './TableSkeleton'
+import { TableHeader } from './TableHeader'
 import { useFormSurface } from './form-surface'
+import { useTableDensity } from '@shared/hooks/useTableDensity'
 import { TABLE_HEADER } from '@shared/components/workbench/tokens'
-import { ResponsiveMobileCards, type ResponsiveTableColumn } from './ResponsiveTable'
-
-export type TableDensity = 'compact' | 'comfortable'
 
 export interface DataTableColumn<T> {
   key: keyof T | string
@@ -19,11 +18,12 @@ export interface DataTableColumn<T> {
   headerClassName?: string
   widthClassName?: string
   align?: 'left' | 'center' | 'right'
-  // Optional metadata when mobileFallback is enabled
+  /** On a phone each row is a card: this column heads it. Defaults to the first. */
   isTitle?: boolean
+  /** On a phone, shown at the top right of the card. Defaults to Status. */
   isBadge?: boolean
-  inDl?: boolean
-  renderDl?: (item: T, index: number) => React.ReactNode
+  /** On a phone, always on the card (true) or behind "All details" (false). Otherwise chosen from the header. */
+  phone?: boolean
 }
 
 export interface DataTableBulkAction<T> {
@@ -73,21 +73,13 @@ export interface DataTableProps<T> {
   emptyDescription?: string
   emptyIcon?: string
 
-  // Layout, Sticky Header & Density
+  // Layout & Sticky Header
   stickyHeader?: boolean
   maxHeightClassName?: string
-  density?: TableDensity
-  defaultDensity?: TableDensity
-  onDensityChange?: (density: TableDensity) => void
-  showDensityToggle?: boolean
   striped?: boolean
   fixedLayout?: boolean
   rowClassName?: (item: T, index: number) => string
   containerClassName?: string
-
-  // Mobile fallback via ResponsiveTable
-  mobileFallback?: boolean
-  renderMobileCard?: (item: T, index: number) => React.ReactNode
 
   // Backward compatibility aliases
   searchable?: boolean
@@ -126,16 +118,10 @@ export default function DataTable<T extends { id: string | number }>({
   emptyIcon = 'fa-folder-open',
   stickyHeader = false,
   maxHeightClassName = '',
-  density: controlledDensity,
-  defaultDensity = 'comfortable',
-  onDensityChange,
-  showDensityToggle = false,
   striped = false,
   fixedLayout = false,
   rowClassName,
   containerClassName = '',
-  mobileFallback = false,
-  renderMobileCard,
 }: DataTableProps<T>) {
   const inSearchTab = useFormSurface() === 'search'
   const emptyTitle = initialEmptyTitle || emptyMessage || 'No records match your filters'
@@ -146,18 +132,8 @@ export default function DataTable<T extends { id: string | number }>({
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(defaultItemsPerPage)
   const [visibleCount, setVisibleCount] = useState(defaultItemsPerPage)
-  const [internalDensity, setInternalDensity] = useState<TableDensity>(defaultDensity)
 
-  const activeDensity = controlledDensity ?? internalDensity
-  const isCompact = activeDensity === 'compact'
-
-  const toggleDensity = () => {
-    const next: TableDensity = activeDensity === 'compact' ? 'comfortable' : 'compact'
-    if (controlledDensity === undefined) {
-      setInternalDensity(next)
-    }
-    onDensityChange?.(next)
-  }
+  const { isCompact } = useTableDensity()
 
   // Selection State (for Bulk Actions)
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set())
@@ -245,33 +221,6 @@ export default function DataTable<T extends { id: string | number }>({
     return sourceData.filter((item) => selectedIds.has(item.id))
   }, [sourceData, selectedIds])
 
-  const responsiveColumns = useMemo<ResponsiveTableColumn<T>[]>(() => {
-    const cols: ResponsiveTableColumn<T>[] = columns.map((col, idx) => ({
-      key: String(col.key),
-      header: col.header,
-      className: col.className,
-      isTitle: col.isTitle ?? idx === 0,
-      isBadge: col.isBadge,
-      inDl: col.inDl ?? idx > 0,
-      renderDl: col.renderDl,
-      render: (item, rowIdx) => {
-        if (col.cell) return col.cell(item)
-        const rawVal = (item as Record<string, unknown>)[String(col.key)]
-        return col.render ? col.render(rawVal, item, rowIdx) : ((rawVal ?? '—') as React.ReactNode)
-      },
-    }))
-
-    if (rowActions) {
-      cols.push({
-        key: '__actions__',
-        header: rowActionsHeader,
-        inDl: true,
-        render: (item, rowIdx) => rowActions(item, rowIdx),
-      })
-    }
-    return cols
-  }, [columns, rowActions, rowActionsHeader])
-
   const resolveKey = (item: T, idx: number) =>
     keyExtractor ? keyExtractor(item, idx) : String(item.id ?? idx)
 
@@ -293,41 +242,27 @@ export default function DataTable<T extends { id: string | number }>({
     isSearchActive ||
     Boolean(bulkActions && bulkActions.length > 0) ||
     showItemsPerPageSelector ||
-    showDensityToggle ||
     Boolean(headerActions)
 
   return (
     <div
+      data-table-card
       className={`bg-white rounded-2xl border border-neutral-200/80 shadow-2xs flex flex-col overflow-hidden ${containerClassName}`}
     >
       {/* Table Header Section */}
       {showHeader && (title || subtitle || titleBadge || hasHeaderToolbar) && (
-        <div className="px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-neutral-100">
-          {(title || subtitle || titleBadge) && (
-            <div className="min-w-0">
-              {title && (
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base font-bold text-neutral-900 flex items-center gap-2">
-                    <span
-                      className="h-2 w-2 rounded-full bg-primary-500 shrink-0 inline-block"
-                      aria-hidden="true"
-                    />
-                    <span>{title}</span>
-                  </h2>
-                  {titleBadge}
-                </div>
-              )}
-              <p className="text-xs text-neutral-600 font-medium mt-0.5">
-                {subtitle || `Showing ${startIndex}–${endIndex} of ${totalItems} items`}
-              </p>
-            </div>
-          )}
-
+        <TableHeader
+          title={title}
+          badge={titleBadge}
+          subtitle={
+            (title || subtitle || titleBadge) && (subtitle || `Showing ${startIndex}–${endIndex} of ${totalItems} items`)
+          }
+        >
           {hasHeaderToolbar && (
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <>
               {/* Optional Table Search Input */}
               {isSearchActive && (
-                <div className="relative min-w-[200px] sm:min-w-[220px]">
+                <div className="relative min-w-40 flex-1 sm:min-w-[220px]">
                   <input
                     type="search"
                     value={searchQuery}
@@ -341,27 +276,6 @@ export default function DataTable<T extends { id: string | number }>({
                     aria-hidden="true"
                   />
                 </div>
-              )}
-
-              {/* Density Toggle */}
-              {showDensityToggle && (
-                <button
-                  type="button"
-                  onClick={toggleDensity}
-                  aria-pressed={isCompact}
-                  aria-label={`Switch to ${isCompact ? 'comfortable' : 'compact'} row spacing`}
-                  className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
-                    isCompact
-                      ? 'bg-primary-50 text-primary-800 border-primary-200'
-                      : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50'
-                  }`}
-                >
-                  <i
-                    className={`fas ${isCompact ? 'fa-compress-alt' : 'fa-expand-alt'} text-[11px]`}
-                    aria-hidden="true"
-                  />
-                  <span>{isCompact ? 'Compact' : 'Comfortable'}</span>
-                </button>
               )}
 
               {/* Bulk Actions Dropdown */}
@@ -470,9 +384,9 @@ export default function DataTable<T extends { id: string | number }>({
               )}
 
               {headerActions}
-            </div>
+            </>
           )}
-        </div>
+        </TableHeader>
       )}
 
       {/* Loading / Empty / Data Body */}
@@ -494,10 +408,8 @@ export default function DataTable<T extends { id: string | number }>({
         )
       ) : (
         <>
-          {/* Desktop Table View */}
           <div
-            className={`${mobileFallback ? 'hidden md:block' : ''} overflow-x-auto ${maxHeightClassName}`}
-            style={{ scrollbarWidth: 'thin' }}
+            className={`table-fit overflow-x-auto ${maxHeightClassName}`}
           >
             <table className={`w-full text-left border-collapse ${fixedLayout ? 'table-fixed' : ''}`}>
               <thead className={stickyHeader ? 'sticky top-0 z-10 shadow-[0_1px_0_0_rgba(0,0,0,0.06)]' : ''}>
@@ -528,6 +440,8 @@ export default function DataTable<T extends { id: string | number }>({
                   {columns.map((col, idx) => (
                     <th
                       key={String(col.key) || idx}
+                      data-role={col.isTitle ? 'title' : col.isBadge ? 'badge' : undefined}
+                      data-phone={col.phone === undefined ? undefined : col.phone ? 'show' : 'hide'}
                       className={`${headerPaddingClass} font-bold border-b border-neutral-200 whitespace-nowrap ${getAlignmentClass(col.align)} ${col.widthClassName || ''} ${col.headerClassName || col.className || ''}`}
                     >
                       <div className={`flex items-center gap-1.5 ${getHeaderJustifyClass(col.align)}`}>
@@ -544,7 +458,7 @@ export default function DataTable<T extends { id: string | number }>({
 
                   {rowActions && (
                     <th
-                      className={`${headerPaddingClass} font-bold border-b border-neutral-200 whitespace-nowrap ${rowActionsClassName}`}
+                      className={`table-fit-actions ${headerPaddingClass} font-bold border-b border-neutral-200 whitespace-nowrap ${rowActionsClassName}`}
                     >
                       {rowActionsHeader}
                     </th>
@@ -563,8 +477,21 @@ export default function DataTable<T extends { id: string | number }>({
                     <tr
                       key={resolveKey(item, rowIdx)}
                       onClick={() => onRowClick?.(item)}
+                      tabIndex={onRowClick ? 0 : undefined}
+                      onKeyDown={
+                        onRowClick
+                          ? (event) => {
+                              // Only the row itself: Enter on a button inside belongs to it.
+                              if (event.key === 'Enter' && event.target === event.currentTarget) {
+                                onRowClick(item)
+                              }
+                            }
+                          : undefined
+                      }
                       className={`hover:bg-primary-50/80 transition-colors duration-150 group ${
-                        onRowClick ? 'cursor-pointer' : ''
+                        onRowClick
+                          ? 'cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary'
+                          : ''
                       } ${isSelected ? 'bg-primary-50/40' : customRowClass || stripeClass}`}
                     >
                       {bulkActions && bulkActions.length > 0 && (
@@ -601,7 +528,7 @@ export default function DataTable<T extends { id: string | number }>({
 
                       {rowActions && (
                         <td
-                          className={`${cellPaddingClass} align-middle ${rowActionsClassName}`}
+                          className={`table-fit-actions ${cellPaddingClass} align-middle ${rowActionsClassName}`}
                           onClick={(e) => e.stopPropagation()}
                         >
                           {rowActions(item, rowIdx)}
@@ -613,17 +540,6 @@ export default function DataTable<T extends { id: string | number }>({
               </tbody>
             </table>
           </div>
-
-          {/* Mobile Card Fallback via ResponsiveTable */}
-          {mobileFallback && (
-            <ResponsiveMobileCards
-              data={displayedData}
-              columns={responsiveColumns}
-              keyExtractor={resolveKey}
-              renderMobileCard={renderMobileCard}
-              onRowClick={onRowClick ? (item) => onRowClick(item) : undefined}
-            />
-          )}
 
           {/* Pagination / Load More Footer */}
           {paginationMode === 'loadMore' && visibleCount < totalItems ? (

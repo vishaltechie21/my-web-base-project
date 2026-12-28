@@ -216,26 +216,12 @@ export default function CreateOffboarding() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+    <div className="mx-auto w-full max-w-7xl">
       <PageHeader
         title="Create Offboarding"
         subtitle="Plan exit workflow and assign ownership"
         icon="fa-solid fa-user-minus"
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Offboarding', href: '/hrms/offboarding' },
-          { label: 'Create' }
-        ]}
-        actions={
-          <button
-            type="button"
-            onClick={() => void attemptNavigation('/hrms/offboarding')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-lg shadow-2xs transition-colors cursor-pointer"
-          >
-            <i className="fas fa-arrow-left text-xs"></i>
-            <span>Back to Offboarding</span>
-          </button>
-        }
+        onBack={() => void attemptNavigation('/hrms/offboarding')}
       />
 
       {error && (

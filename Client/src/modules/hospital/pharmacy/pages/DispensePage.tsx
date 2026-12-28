@@ -1,6 +1,6 @@
 /**
- * The pharmacy counter. Either load a prescription and dispense what is still
- * outstanding on it, or build a free list of items.
+ * Hands out what is still outstanding on a prescription and leaves the bill for
+ * the billing desk. Sales with payment are made at the Billing Counter.
  *
  * The server dispenses first-expiry-first-out and refuses the whole request
  * when any line is short, so nothing here is marked dispensed optimistically:
@@ -10,6 +10,7 @@ import { StatTile } from '@hospital/shared/components/StatTile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { Button } from '@shared/components/ui/Button';
 import FormField from '@shared/components/ui/FormField';
 import EmptyState from '@shared/components/ui/EmptyState';
 import {
@@ -19,12 +20,12 @@ import {
 } from '@shared/api/hospitalApi';
 import type {
   HmsInventoryItem,
-  HmsPatient,
   HmsPrescription,
   HmsDispenseResult,
 } from '@hospital/types';
-import PatientPicker from '@hospital/shared/components/PatientPicker';
 import ItemPicker from '@hospital/pharmacy/components/ItemPicker';
+import PrescriptionPicker from '@hospital/pharmacy/components/PrescriptionPicker';
+import { matchPrescribed, pendingMedicines } from '@hospital/pharmacy/counter/cart';
 import {
   errorMessage,
   formatCount,
@@ -33,8 +34,6 @@ import {
   shortId,
   toNumber,
 } from '@hospital/pharmacy/components/pharmacyFormat';
-
-type DispenseMode = 'prescription' | 'counter';
 
 interface DispenseLine {
   key: string;
@@ -51,21 +50,11 @@ function newLine(partial: Partial<DispenseLine> = {}): DispenseLine {
   return { key: `line-${lineCounter}`, item_id: '', quantity: '', ...partial };
 }
 
-const SEARCH_DEBOUNCE_MS = 350;
-
 export default function DispensePage() {
-  const [mode, setMode] = useState<DispenseMode>('prescription');
-
   const [items, setItems] = useState<HmsInventoryItem[]>([]);
   const [itemsLoading, setItemsLoading] = useState(true);
 
-  const [rxQuery, setRxQuery] = useState('');
-  const [rxResults, setRxResults] = useState<HmsPrescription[]>([]);
-  const [rxSearching, setRxSearching] = useState(false);
   const [prescription, setPrescription] = useState<HmsPrescription | null>(null);
-  const [rxLoading, setRxLoading] = useState(false);
-
-  const [patient, setPatient] = useState<HmsPatient | null>(null);
   const [lines, setLines] = useState<DispenseLine[]>([newLine()]);
 
   const [submitting, setSubmitting] = useState(false);
@@ -75,12 +64,7 @@ export default function DispensePage() {
   const loadItems = useCallback(async () => {
     setItemsLoading(true);
     try {
-      const result = await hospitalPharmacyApi.listItems({
-        limit: 500,
-        sortBy: 'name',
-        sortOrder: 'asc',
-      });
-      setItems(result?.data ?? []);
+      setItems(await hospitalPharmacyApi.allItems());
     } catch (err) {
       toast.error(errorMessage(err));
       setItems([]);
@@ -93,132 +77,32 @@ export default function DispensePage() {
     void loadItems();
   }, [loadItems]);
 
-  // Prescription type-ahead: by prescription number or patient.
-  useEffect(() => {
-    if (mode !== 'prescription' || prescription) return;
-    const trimmed = rxQuery.trim();
-    if (trimmed.length < 2) {
-      setRxResults([]);
-      return;
-    }
-
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      setRxSearching(true);
-      hospitalPrescriptionApi
-        .list({ search: trimmed, limit: 8, sortBy: 'prescribed_on', sortOrder: 'desc' })
-        .then((result) => {
-          if (!cancelled) setRxResults(result?.data ?? []);
-        })
-        .catch((err: unknown) => {
-          if (!cancelled) toast.error(errorMessage(err));
-        })
-        .finally(() => {
-          if (!cancelled) setRxSearching(false);
-        });
-    }, SEARCH_DEBOUNCE_MS);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [rxQuery, mode, prescription]);
-
-  /** Best-effort match of a prescribed drug to something on the shelf. */
-  const matchItem = useCallback(
-    (drugName: string | null | undefined, inventoryItemId: string | null): string => {
-      if (inventoryItemId && items.some((item) => item.id === inventoryItemId)) {
-        return inventoryItemId;
-      }
-      if (!drugName) return '';
-      const needle = drugName.trim().toLowerCase();
-      if (!needle) return '';
-      const exact = items.find((item) => item.name.trim().toLowerCase() === needle);
-      if (exact) return exact.id;
-      const partial = items.find(
-        (item) =>
-          item.name.toLowerCase().includes(needle) || needle.includes(item.name.toLowerCase()),
-      );
-      return partial?.id ?? '';
-    },
+  const linesFromPrescription = useCallback(
+    (source: HmsPrescription): DispenseLine[] =>
+      pendingMedicines(source).map(({ entry, quantity, prescribedAs, instructions }) =>
+        newLine({
+          item_id: matchPrescribed(items, entry.drug_name, entry.inventory_item_id)?.id ?? '',
+          quantity: quantity > 0 ? String(quantity) : '',
+          prescribedAs,
+          instructions: instructions || undefined,
+        }),
+      ),
     [items],
   );
 
-  const linesFromPrescription = useCallback(
-    (source: HmsPrescription): DispenseLine[] => {
-      const pending = (source.items ?? []).filter((entry) => !entry.is_dispensed);
-      if (pending.length === 0) return [];
-      return pending.map((entry) => {
-        const remaining =
-          typeof entry.remaining_quantity === 'number' && entry.remaining_quantity > 0
-            ? entry.remaining_quantity
-            : entry.quantity
-              ? Number(entry.quantity)
-              : 0;
-        const alreadyDispensed =
-          typeof entry.dispensed_quantity === 'number' && entry.dispensed_quantity > 0
-            ? entry.dispensed_quantity
-            : 0;
-        return newLine({
-          item_id: matchItem(entry.drug_name, entry.inventory_item_id),
-          quantity: remaining > 0 ? String(remaining) : '',
-          prescribedAs: [
-            entry.drug_name,
-            entry.strength,
-            entry.form,
-            alreadyDispensed > 0 && entry.quantity
-              ? `(${alreadyDispensed}/${entry.quantity} already dispensed)`
-              : '',
-          ]
-            .filter(Boolean)
-            .join(' '),
-          instructions:
-            [entry.dosage, entry.frequency, entry.duration_days ? `${entry.duration_days} days` : '']
-              .filter(Boolean)
-              .join(' · ') || undefined,
-        });
-      });
-    },
-    [matchItem],
-  );
-
-  const selectPrescription = async (summary: HmsPrescription) => {
-    setRxLoading(true);
+  const selectPrescription = (loaded: HmsPrescription) => {
     setFailure(null);
     setLastDispense(null);
-    try {
-      const full = await hospitalPrescriptionApi.getById(summary.id);
-      const loaded = full ?? summary;
-      setPrescription(loaded);
-      setRxResults([]);
-      setRxQuery('');
-      const prefilled = linesFromPrescription(loaded);
-      setLines(prefilled.length > 0 ? prefilled : [newLine()]);
-      if (prefilled.length === 0) {
-        toast.info('Every medicine on this prescription is already dispensed.');
-      }
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setRxLoading(false);
-    }
+    setPrescription(loaded);
+    const prefilled = linesFromPrescription(loaded);
+    setLines(prefilled.length > 0 ? prefilled : [newLine()]);
+    if (prefilled.length === 0) toast.info('Every medicine on this prescription is already dispensed.');
   };
 
   const clearPrescription = () => {
     setPrescription(null);
     setLines([newLine()]);
     setFailure(null);
-  };
-
-  const switchMode = (next: DispenseMode) => {
-    setMode(next);
-    setFailure(null);
-    setLastDispense(null);
-    setPrescription(null);
-    setPatient(null);
-    setLines([newLine()]);
-    setRxQuery('');
-    setRxResults([]);
   };
 
   const updateLine = (key: string, patch: Partial<DispenseLine>) => {
@@ -253,8 +137,6 @@ export default function DispensePage() {
     return { units, shortLines };
   }, [filledLines, itemById]);
 
-  const patientIdForRequest = prescription?.patient_id ?? patient?.id ?? '';
-
   const handleDispense = async () => {
     setFailure(null);
 
@@ -281,19 +163,19 @@ export default function DispensePage() {
       );
       return;
     }
-    if (mode === 'counter' && !patientIdForRequest) {
-      setFailure('Pick the patient this stock is going to.');
+    if (!prescription) {
+      setFailure('Choose the prescription first.');
       return;
     }
 
     const body: DispenseRequest = {
+      patient_id: prescription.patient_id,
+      prescription_id: prescription.id,
       items: filledLines.map((line) => ({
         item_id: line.item_id,
         quantity: toNumber(line.quantity),
       })),
     };
-    if (patientIdForRequest) body.patient_id = patientIdForRequest;
-    if (prescription?.id) body.prescription_id = prescription.id;
 
     setSubmitting(true);
     try {
@@ -306,22 +188,15 @@ export default function DispensePage() {
       // Only now does anything on screen change: refresh stock, and re-read the
       // prescription so dispensed flags come from the server, not from here.
       await loadItems();
-      if (prescription?.id) {
-        try {
-          const refreshed = await hospitalPrescriptionApi.getById(prescription.id);
-          if (refreshed) {
-            setPrescription(refreshed);
-            const remaining = linesFromPrescription(refreshed);
-            setLines(remaining.length > 0 ? remaining : [newLine()]);
-          }
-        } catch {
-          // The dispense itself succeeded; a stale prescription view is not worth
-          // a second error toast.
-          setLines([newLine()]);
-        }
-      } else {
+      try {
+        const refreshed = await hospitalPrescriptionApi.getById(prescription.id);
+        setPrescription(refreshed);
+        const remaining = linesFromPrescription(refreshed);
+        setLines(remaining.length > 0 ? remaining : [newLine()]);
+      } catch {
+        // The dispense itself succeeded; a stale prescription view is not worth
+        // a second error toast.
         setLines([newLine()]);
-        setPatient(null);
       }
     } catch (err) {
       const message = errorMessage(err);
@@ -339,36 +214,12 @@ export default function DispensePage() {
     <div className="mx-auto w-full max-w-5xl space-y-4 pb-6 pt-2">
       <PageHeader
         title="Dispense Medicine"
-        subtitle="Hand out stock against a prescription, or straight over the counter"
+        subtitle="Hand out medicines on a prescription; the billing desk takes the payment"
         icon="fa-solid fa-prescription-bottle-medical"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Pharmacy' },
-          { label: 'Dispense' },
-        ]}
         actions={
-          <div className="inline-flex rounded-lg border border-neutral-300 bg-white p-0.5">
-            {(
-              [
-                { value: 'prescription', label: 'From Prescription', icon: 'fa-file-prescription' },
-                { value: 'counter', label: 'Counter Sale', icon: 'fa-cash-register' },
-              ] as Array<{ value: DispenseMode; label: string; icon: string }>
-            ).map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => switchMode(option.value)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
-                  mode === option.value
-                    ? 'bg-primary text-white shadow-2xs'
-                    : 'text-neutral-600 hover:bg-neutral-50'
-                }`}
-              >
-                <i className={`fa-solid ${option.icon} text-[11px]`} aria-hidden />
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <Button variant="secondary" size="sm" icon="fa-solid fa-cash-register" to="/hospital/pharmacy/pos">
+            Billing counter
+          </Button>
         }
       />
 
@@ -463,8 +314,7 @@ export default function DispensePage() {
 
       {/* Who it is for */}
       <div className="rounded-xl border border-neutral-200/80 bg-white p-4 shadow-2xs">
-        {mode === 'prescription' ? (
-          prescription ? (
+        {prescription ? (
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -517,85 +367,9 @@ export default function DispensePage() {
               </button>
             </div>
           ) : (
-            <FormField
-              label="Prescription"
-              required
-              htmlFor="rx-search"
-              hint="Search by prescription number or patient name"
-            >
-              <div className="relative">
-                <i
-                  className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400"
-                  aria-hidden
-                />
-                <input
-                  id="rx-search"
-                  type="text"
-                  value={rxQuery}
-                  onChange={(e) => setRxQuery(e.target.value)}
-                  placeholder="RX-2026-0001 or patient name..."
-                  autoComplete="off"
-                  className="w-full rounded-lg border border-neutral-300 bg-white py-2 pl-8 pr-8 text-sm text-neutral-800 placeholder-neutral-400 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                />
-                {(rxSearching || rxLoading) && (
-                  <i
-                    className="fa-solid fa-circle-notch fa-spin absolute right-3 top-1/2 -translate-y-1/2 text-xs text-primary"
-                    aria-hidden
-                  />
-                )}
-              </div>
-
-              {rxResults.length > 0 && (
-                <ul className="mt-2 max-h-56 divide-y divide-neutral-100 overflow-y-auto rounded-lg border border-neutral-200">
-                  {rxResults.map((result) => (
-                    <li key={result.id}>
-                      <button
-                        type="button"
-                        onClick={() => void selectPrescription(result)}
-                        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-primary-50"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-bold text-neutral-900">
-                            {result.prescription_no}
-                            <span className="ml-2 font-normal text-neutral-600">
-                              {result.patient_name || ''}
-                            </span>
-                          </span>
-                          <span className="block truncate text-[11px] text-neutral-500">
-                            {[result.doctor_name, formatDate(result.prescribed_on)]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        </span>
-                        <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold uppercase text-neutral-600">
-                          {result.status}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </FormField>
-          )
-        ) : (
-          <div className="space-y-2.5">
-            <FormField
-              label="Patient"
-              required
-              htmlFor="dispense-patient"
-              hint="Counter sales are still recorded against a patient"
-            >
-              <PatientPicker inputId="dispense-patient" value={patient} onChange={setPatient} />
-            </FormField>
-            {patient?.allergies && (
-              <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-                <p className="font-bold flex items-center gap-1.5">
-                  <i className="fa-solid fa-triangle-exclamation text-rose-600" aria-hidden />
-                  Allergy Alert: {patient.allergies}
-                </p>
-              </div>
-            )}
-          </div>
+          <FormField label="Prescription" required htmlFor="rx-search">
+            <PrescriptionPicker inputId="rx-search" onPick={selectPrescription} />
+          </FormField>
         )}
       </div>
 

@@ -1,27 +1,12 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { usePermissions } from '@core/auth/permissions-context';
-import { DynamicSelect, type DynamicSelectFormProps } from '@shared/components/ui/DynamicSelect';
+import { DynamicSelect } from '@shared/components/ui/DynamicSelect';
 import { hospitalPharmacyApi } from '@shared/api/hospitalApi';
 import InventoryItemFormModal from '@hospital/pharmacy/components/InventoryItemFormModal';
 import type { HmsInventoryItem } from '@hospital/types';
 import type { RecordSelectProps } from './types';
 
 const ITEMS_KEY = ['hms-inventory-items'] as const;
-
-function ItemForm({ record, onClose, onSaved }: DynamicSelectFormProps<HmsInventoryItem>) {
-  const client = useQueryClient();
-  return (
-    <InventoryItemFormModal
-      open
-      item={record}
-      onClose={onClose}
-      onSaved={(saved) => {
-        void client.invalidateQueries({ queryKey: ITEMS_KEY });
-        onSaved(saved);
-      }}
-    />
-  );
-}
 
 export default function InventoryItemSelect({
   initialItem,
@@ -35,9 +20,9 @@ export default function InventoryItemSelect({
   const canManage = usePermissions().hasPermission('manage_hospital_pharmacy');
   const query = useQuery({
     queryKey: ITEMS_KEY,
-    queryFn: () => hospitalPharmacyApi.listItems({ limit: 500, sortBy: 'name', sortOrder: 'asc' }),
+    queryFn: hospitalPharmacyApi.allItems,
   });
-  const loaded = query.data?.data ?? [];
+  const loaded = query.data ?? [];
   const items =
     initialItem && !loaded.some((row) => row.id === initialItem.id)
       ? [initialItem, ...loaded]
@@ -52,7 +37,7 @@ export default function InventoryItemSelect({
       toOption={(item) => ({ label: item.name, sublabel: item.manufacturer ?? undefined })}
       onChange={onChange}
       canManage={canManage}
-      renderForm={(form) => <ItemForm {...form} />}
+      renderForm={({ record, ...form }) => <InventoryItemFormModal open item={record} {...form} />}
     />
   );
 }

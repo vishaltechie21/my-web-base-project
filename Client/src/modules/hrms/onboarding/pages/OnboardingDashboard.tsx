@@ -300,7 +300,6 @@ export default function OnboardingDashboard() {
         header: 'Department',
         icon: 'fa-building',
         widthClassName: 'w-[18%]',
-        inDl: true,
         render: (_, row) => (
           <div className="min-w-0">
             <p className="text-xs sm:text-sm font-medium text-neutral-900 capitalize truncate">
@@ -317,7 +316,6 @@ export default function OnboardingDashboard() {
         header: 'Joined Date',
         icon: 'fa-calendar-alt',
         widthClassName: 'w-[14%]',
-        inDl: true,
         render: (_, row) => (
           <span className="text-xs sm:text-sm text-neutral-700 whitespace-nowrap">
             {formatJoiningDate(row.date_of_joining)}
@@ -337,7 +335,6 @@ export default function OnboardingDashboard() {
         header: 'Progress',
         icon: 'fa-chart-line',
         widthClassName: 'w-[16%]',
-        inDl: true,
         render: (_, row) => {
           const percent = getProgressPercent(row)
           return (
@@ -410,7 +407,7 @@ export default function OnboardingDashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="Boarding Dashboard"
         titleSize="lg"
@@ -467,13 +464,10 @@ export default function OnboardingDashboard() {
         fixedLayout={true}
         stickyHeader={true}
         striped={true}
-        defaultDensity="compact"
-        showDensityToggle={true}
         showSearch={false}
         loading={loading}
         defaultItemsPerPage={defaultItemsPerPage}
         itemsPerPageOptions={[10, 20, 50, 100]}
-        mobileFallback={true}
         emptyIcon="fa-user-plus"
         emptyTitle="No onboardings found"
         emptyDescription={

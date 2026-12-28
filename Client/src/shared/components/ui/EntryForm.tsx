@@ -21,7 +21,7 @@ export function EntryForm({ onCancel, onKeyDown, className, children, ...rest }:
 
   return (
     <FormSurfaceContext.Provider value="entry">
-      <form {...rest} onKeyDown={handleKeyDown} className={cn('space-y-2', className)}>
+      <form {...rest} data-entry-form onKeyDown={handleKeyDown} className={cn('space-y-2', className)}>
         {children}
       </form>
     </FormSurfaceContext.Provider>

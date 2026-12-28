@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import { AttendanceService } from '@hrms/attendance/api/attendanceService'
@@ -66,7 +67,6 @@ function Alert({
 }
 
 function QuickGuide() {
-  // Collapsed on mobile (so the form stays on top), always open on desktop
   const [open, setOpen] = useState(false)
 
   return (
@@ -74,17 +74,17 @@ function QuickGuide() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 p-4 text-left lg:pointer-events-none lg:p-6 lg:pb-0 cursor-pointer"
+        className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left cursor-pointer"
         aria-expanded={open}
       >
-        <h3 className="flex items-center text-base font-semibold text-neutral-900 sm:text-lg">
+        <h3 className="flex items-center text-sm font-semibold text-neutral-900">
           <i className="fas fa-info-circle mr-2 text-primary"></i>
           Quick Guide
         </h3>
-        <i className={`fas fa-chevron-down text-xs text-neutral-500 transition-transform lg:hidden ${open ? 'rotate-180' : ''}`}></i>
+        <i className={`fas fa-chevron-down text-xs text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`}></i>
       </button>
 
-      <div className={`space-y-4 p-4 pt-3 text-sm text-neutral-700 lg:p-6 lg:pt-4 ${open ? 'block' : 'hidden lg:block'}`}>
+      <div className={`space-y-3 px-3 pb-3 text-xs text-neutral-700 ${open ? 'block' : 'hidden'}`}>
         <div>
           <p className="mb-1 font-medium text-neutral-900">Status Options:</p>
           <ul className="ml-4 list-disc space-y-1">
@@ -122,6 +122,7 @@ function QuickGuide() {
  * ========================================================================== */
 
 export default function ManualAttendance() {
+  const navigate = useNavigate()
   const { data: profile } = useProfile()
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
@@ -454,7 +455,7 @@ export default function ManualAttendance() {
 
   if (!hasManualAttendancePerm) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:p-6">
+      <div className="mx-auto w-full max-w-7xl py-6">
         <div className="py-12 text-center">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-error/10">
             <i className="fas fa-ban text-2xl text-error"></i>
@@ -470,13 +471,9 @@ export default function ManualAttendance() {
     <div className="mx-auto w-full max-w-7xl">
       <PageHeader
         title="Manual Attendance"
+        onBack={() => navigate('/hrms/attendance')}
         subtitle="Mark attendance for your assigned employees"
         icon={<i className="fa-solid fa-pen-to-square text-primary text-sm" />}
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Attendance', href: '/hrms/attendance' },
-          { label: 'Manual Attendance' },
-        ]}
       />
 
       {error && (

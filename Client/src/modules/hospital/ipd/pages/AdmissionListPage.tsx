@@ -178,7 +178,6 @@ export default function AdmissionListPage() {
         title="Admissions"
         subtitle="In-patient admissions, bed moves and discharges"
         icon="fa-solid fa-bed-pulse"
-        breadcrumbs={[{ label: 'Hospital', href: '/hospital/dashboard' }, { label: 'Admissions' }]}
         actions={
           <>
             <button
@@ -241,9 +240,7 @@ export default function AdmissionListPage() {
         loading={loading}
         showItemsPerPageSelector={false}
         defaultItemsPerPage={PAGE_SIZE}
-        defaultDensity="compact"
         stickyHeader
-        mobileFallback
         emptyMessage={
           status === 'admitted' ? 'Nobody is admitted right now' : 'No admissions match these filters'
         }

@@ -193,7 +193,7 @@ export default function MyLeaves() {
   )
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="My Leaves"
         subtitle="Real-time leave balances, applications, and approval history."
@@ -249,37 +249,28 @@ export default function MyLeaves() {
       </div>
 
       {/* Leave History Table */}
-      <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-semibold text-neutral-900">Leave History</h3>
-            <p className="text-xs text-neutral-500 mt-0.5">Review submitted applications and cancel pending requests.</p>
-          </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto">
-            {['all', 'pending', 'approved', 'rejected', 'cancelled'].map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStatusFilter(s)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize whitespace-nowrap transition cursor-pointer ${
-                  statusFilter === s ? 'bg-primary-600 text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                }`}
-              >
-                {s}
-              </button>
+      <DataTable
+        title="Leave History"
+        headerActions={
+          <Select
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Status"
+            className="w-36"
+          >
+            {['all', 'pending', 'approved', 'rejected', 'cancelled'].map((status) => (
+              <option key={status} value={status}>
+                {status === 'all' ? 'All statuses' : status[0].toUpperCase() + status.slice(1)}
+              </option>
             ))}
-          </div>
-        </div>
-
-        <DataTable
-          columns={columns}
-          data={filteredRequests}
-          loading={loading}
-          searchPlaceholder="Search leave history..."
-          emptyMessage="No leave requests match this filter."
-          mobileFallback={true}
-        />
-      </div>
+          </Select>
+        }
+        columns={columns}
+        data={filteredRequests}
+        loading={loading}
+        searchPlaceholder="Search leave history..."
+        emptyMessage="No leave requests match this filter."
+      />
 
       {/* Apply Leave Modal */}
       {isApplyDrawerOpen && (

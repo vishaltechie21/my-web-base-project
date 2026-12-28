@@ -34,20 +34,68 @@ export interface PrescriptionItemInput {
 }
 
 export const QUICK_FREQUENCIES = [
-  { code: 'OD', label: 'OD (once a day)', timesPerDay: 1 },
-  { code: 'BD', label: 'BD (twice a day)', timesPerDay: 2 },
-  { code: 'TDS', label: 'TDS (three times a day)', timesPerDay: 3 },
-  { code: 'QID', label: 'QID (four times a day)', timesPerDay: 4 },
-  { code: 'HS', label: 'HS (at bedtime)', timesPerDay: 1 },
-  { code: 'SOS', label: 'SOS (when required)', timesPerDay: 0 },
+  { code: '1-0-1', label: '1-0-1', timesPerDay: 2 },
+  { code: '1-1-1', label: '1-1-1', timesPerDay: 3 },
+  { code: '0-0-1', label: '0-0-1', timesPerDay: 1 },
+  { code: 'SOS', label: 'SOS', timesPerDay: 0 },
 ] as const;
 
+export const MEAL_TIMINGS = [
+  { code: 'BF', label: 'Before food' },
+  { code: 'AF', label: 'After food' },
+] as const;
+
+export const FOLLOW_UP_PRESETS = [
+  { label: '3d', days: 3 },
+  { label: '5d', days: 5 },
+  { label: '1w', days: 7 },
+  { label: '2w', days: 14 },
+  { label: '1m', days: 30 },
+] as const;
+
+export function getActiveMealTiming(instructions: string): 'BF' | 'AF' | null {
+  const lower = instructions.toLowerCase();
+  if (lower.includes('before food') || /\bbf\b/.test(lower)) return 'BF';
+  if (lower.includes('after food') || /\baf\b/.test(lower)) return 'AF';
+  return null;
+}
+
+export function applyMealTiming(instructions: string, code: 'BF' | 'AF'): string {
+  const current = getActiveMealTiming(instructions);
+  const stripped = instructions
+    .replace(/\b(before food|after food|bf|af)\b/gi, '')
+    .replace(/^\s*[,;·\-]\s*|\s*[,;·\-]\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  if (current === code) {
+    return stripped;
+  }
+
+  const label = code === 'BF' ? 'Before food' : 'After food';
+  return stripped ? `${label}, ${stripped}` : label;
+}
+
 export function frequencyTimesPerDay(freq: string): number {
-  const upper = freq.toUpperCase();
+  const trimmed = freq.trim();
+  // Pattern like 1-0-1, 1-1-1, 0-0-1, 1-0-0-1, 0.5-0-0.5
+  if (/^\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?){2,3}$/.test(trimmed)) {
+    return trimmed
+      .split('-')
+      .reduce((sum, part) => sum + (Number.isFinite(Number(part)) ? Number(part) : 0), 0);
+  }
+  const upper = trimmed.toUpperCase();
   if (upper.includes('QID') || upper.includes('FOUR')) return 4;
   if (upper.includes('TDS') || upper.includes('THREE')) return 3;
   if (upper.includes('BD') || upper.includes('TWICE')) return 2;
-  if (upper.includes('OD') || upper.includes('ONCE') || upper.includes('HS') || upper.includes('BEDTIME')) return 1;
+  if (
+    upper.includes('OD') ||
+    upper.includes('ONCE') ||
+    upper.includes('HS') ||
+    upper.includes('BEDTIME')
+  ) {
+    return 1;
+  }
   return 0;
 }
 
@@ -56,13 +104,26 @@ export function extractDosageUnits(dosage: string): number {
   return match ? Number(match[1]) : 1;
 }
 
-export function calculateQuantity(dosage: string, frequency: string, durationDays: string): string | null {
+export function calculateQuantity(
+  dosage: string,
+  frequency: string,
+  durationDays: string,
+): string | null {
   const days = Number(durationDays);
   const times = frequencyTimesPerDay(frequency);
   if (!Number.isFinite(days) || days <= 0 || times <= 0) return null;
   const perDose = extractDosageUnits(dosage);
   const total = Math.ceil(perDose * times * days);
   return total > 0 ? String(total) : null;
+}
+
+export function computeFollowUpDateLabel(prescribedOn: string, daysRaw: string): string | null {
+  const days = Number(daysRaw);
+  if (!prescribedOn || !Number.isFinite(days) || days <= 0 || days > 3650) return null;
+  const base = new Date(`${prescribedOn}T00:00:00`);
+  if (Number.isNaN(base.getTime())) return null;
+  base.setDate(base.getDate() + Math.round(days));
+  return base.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 let rowCounter = 0;
@@ -124,7 +185,7 @@ function optionalNumber(raw: string, label: string, line: number): number | null
  */
 export function medicationRowsToItems(
   rows: MedicationRow[],
-  requireComplete = true
+  requireComplete = true,
 ): MedicationItemsResult {
   const items: PrescriptionItemInput[] = [];
 
@@ -160,7 +221,10 @@ export function medicationRowsToItems(
         return { ok: false, error: `Medication ${line} (${drugName}): frequency is required` };
       }
       if (!duration || duration <= 0) {
-        return { ok: false, error: `Medication ${line} (${drugName}): duration (days) must be greater than 0` };
+        return {
+          ok: false,
+          error: `Medication ${line} (${drugName}): duration (days) must be greater than 0`,
+        };
       }
     }
 

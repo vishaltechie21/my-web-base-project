@@ -609,7 +609,6 @@ export default function Leaves() {
         header: 'Leave Type',
         widthClassName: isSelfLeaveView ? 'w-[20%]' : 'w-[15%]',
         isTitle: isSelfLeaveView,
-        inDl: !isSelfLeaveView,
         render: (_, row) => (
           <LeaveTypeChip name={row.leave_type?.name || 'Leave'} isShortLeave={row.is_short_leave} />
         ),
@@ -618,7 +617,6 @@ export default function Leaves() {
         key: 'dates',
         header: 'Dates',
         widthClassName: isSelfLeaveView ? 'w-[22%]' : 'w-[17%]',
-        inDl: true,
         render: (_, row) => (
           <DateRangeCell
             startDate={row.start_date}
@@ -635,7 +633,6 @@ export default function Leaves() {
         header: 'Days',
         align: 'right',
         widthClassName: 'w-[8%]',
-        inDl: true,
         render: (_, row) => (
           <span className="inline-block font-semibold text-neutral-800 tabular-nums">
             {row.is_short_leave ? `${row.sl_hours ?? 0}h` : row.total_days}
@@ -646,7 +643,6 @@ export default function Leaves() {
         key: 'reason',
         header: 'Reason',
         widthClassName: isSelfLeaveView ? 'w-[24%]' : 'w-[14%]',
-        inDl: true,
         render: (_, row) => (
           <span
             className="block truncate text-xs text-neutral-600"
@@ -809,7 +805,7 @@ export default function Leaves() {
     Boolean(endDateFilter)
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title={pageTitle}
         titleSize="lg"
@@ -859,13 +855,10 @@ export default function Leaves() {
         fixedLayout={true}
         stickyHeader={true}
         striped={true}
-        defaultDensity="compact"
-        showDensityToggle={true}
         showSearch={false}
         loading={loading}
         defaultItemsPerPage={10}
         itemsPerPageOptions={[10, 25, 50, 100]}
-        mobileFallback={true}
         emptyIcon="fa-calendar-times"
         emptyTitle="No leave requests found"
         emptyDescription={

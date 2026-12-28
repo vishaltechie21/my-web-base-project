@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
+import { Button } from '@shared/components/ui'
 import PasswordInput from '@shared/components/PasswordInput'
 import Swal from 'sweetalert2'
 import { supabase } from '@core/supabase/client'
@@ -89,13 +90,9 @@ export default function OrganizationPasswordReset({ organization, className }: P
         placeholder="Enter or generate a new password"
       />
       {error && <p className="mt-1 text-xs text-error" role="alert">{error}</p>}
-      <div className="flex items-center gap-3 mt-3">
-        <button type="button" onClick={generate} className="px-3 py-2 bg-neutral-200 text-neutral-800 text-sm font-medium rounded-md hover:bg-neutral-300 transition-colors">
-          Generate
-        </button>
-        <button type="button" onClick={reset} disabled={loading} className="px-3 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50">
-          Reset Password
-        </button>
+      <div className="mt-2 flex items-center gap-2">
+        <Button size="sm" variant="secondary" onClick={generate}>Generate</Button>
+        <Button size="sm" variant="secondary" icon="fas fa-key" loading={loading} onClick={() => void reset()}>Reset Password</Button>
       </div>
     </div>
   )

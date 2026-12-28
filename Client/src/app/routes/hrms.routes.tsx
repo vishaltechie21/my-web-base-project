@@ -1,5 +1,6 @@
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import Loader from '@shared/components/Loader';
 import { AuthorizedRoute } from './guards/AuthorizedRoute';
 import { HrmsModuleGuard } from './guards/HrmsModuleGuard';
 
@@ -34,13 +35,11 @@ const EmployeePerformancePage = lazy(() => import('@hrms/performance/pages/Emplo
 const OrganizationAnalytics = lazy(() => import('@hrms/performance/pages/OrganizationAnalytics'));
 const TeamPerformance = lazy(() => import('@hrms/performance/pages/TeamPerformance'));
 const HrEmployees = lazy(() => import('@hrms/employees/pages/HrEmployees'));
-const HrLeaves = lazy(() => import('@hrms/leaves/pages/HrLeaves'));
 const ManageNotices = lazy(() => import('@hrms/notices/pages/ManageNotices'));
 const ManualAttendance = lazy(() => import('@hrms/attendance/pages/ManualAttendance'));
 const WorkingShifts = lazy(() => import('@hrms/attendance/pages/WorkingShifts'));
 const EmployeeAttendanceDetail = lazy(() => import('@hrms/attendance/pages/EmployeeAttendanceDetail'));
 const TodayAttendanceManagement = lazy(() => import('@hrms/attendance/pages/TodayAttendanceManagement'));
-const LeaveApprovals = lazy(() => import('@hrms/leaves/pages/LeaveApprovals'));
 const LeaveApply = lazy(() => import('@hrms/leaves/pages/LeaveApply'));
 const LeaveBalance = lazy(() => import('@hrms/leaves/pages/LeaveBalance'));
 const TeamLeaves = lazy(() => import('@hrms/leaves/pages/TeamLeaves'));
@@ -55,6 +54,7 @@ const NativePayrollDashboard = lazy(() => import('@hrms/payroll/pages/NativePayr
 const PayrollMonthlyRunPage = lazy(() => import('@hrms/payroll/pages/PayrollMonthlyRunPage'));
 const EmployeeSalaryPage = lazy(() => import('@hrms/payroll/pages/EmployeeSalaryPage'));
 const PayrollPayslipsPage = lazy(() => import('@hrms/payroll/pages/PayrollPayslipsPage'));
+const PayrollForm16Page = lazy(() => import('@hrms/payroll/pages/PayrollForm16Page'));
 const PayrollReportsPage = lazy(() => import('@hrms/payroll/pages/PayrollReportsPage'));
 const SalarySetupPage = lazy(() => import('@hrms/payroll/pages/SalarySetupPage'));
 const PayrollSettingsPage = lazy(() => import('@hrms/payroll/pages/PayrollSettingsPage'));
@@ -91,7 +91,8 @@ const EssModuleGuard = lazy(() => import('@hrms/self-service/guards/EssModuleGua
 
 export default function HrmsRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={<Loader embedded />}>
+      <Routes>
       <Route
         path="/hrms/performance"
         element={
@@ -214,13 +215,7 @@ export default function HrmsRoutes() {
       />
       <Route
         path="/hrms/today-attendance"
-        element={
-          <AuthorizedRoute
-            feature="hrms_attendance"
-          >
-            <TodayAttendanceManagement />
-          </AuthorizedRoute>
-        }
+        element={<Navigate to="/hrms/attendance/today" replace />}
       />
       <Route
         path="/hrms/leaves"
@@ -244,13 +239,7 @@ export default function HrmsRoutes() {
       />
       <Route
         path="/hrms/leaves/approvals"
-        element={
-          <AuthorizedRoute
-            feature="hrms_leaves"
-          >
-            <LeaveApprovals />
-          </AuthorizedRoute>
-        }
+        element={<Navigate to="/hrms/leaves/team" replace />}
       />
       <Route
         path="/hrms/leaves/apply"
@@ -539,24 +528,11 @@ export default function HrmsRoutes() {
       />
       <Route
         path="/hr/leaves"
-        element={
-          <AuthorizedRoute
-            feature="hrms_leaves"
-          >
-            <HrLeaves />
-          </AuthorizedRoute>
-        }
+        element={<Navigate to="/hrms/leaves/team" replace />}
       />
       <Route
         path="/hr/attendance"
-        element={
-          <AuthorizedRoute
-            feature="hrms_attendance"
-            permissions="manage_attendance"
-          >
-            <Attendance />
-          </AuthorizedRoute>
-        }
+        element={<Navigate to="/hrms/attendance" replace />}
       />
       <Route
         path="/hr/notices"
@@ -600,13 +576,7 @@ export default function HrmsRoutes() {
       />
       <Route
         path="/hrms/payroll/dashboard"
-        element={
-          <AuthorizedRoute
-            feature="hrms_payroll"
-          >
-            <NativePayrollDashboard />
-          </AuthorizedRoute>
-        }
+        element={<Navigate to="/hrms/payroll" replace />}
       />
       <Route
         path="/hrms/payroll/monthly-run"
@@ -635,6 +605,16 @@ export default function HrmsRoutes() {
             feature="hrms_payroll"
           >
             <PayrollPayslipsPage />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/payroll/form-16"
+        element={
+          <AuthorizedRoute
+            feature="hrms_payroll"
+          >
+            <PayrollForm16Page />
           </AuthorizedRoute>
         }
       />
@@ -930,6 +910,7 @@ export default function HrmsRoutes() {
           </HrmsModuleGuard>
         }
       />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

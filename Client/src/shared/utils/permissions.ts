@@ -192,6 +192,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   manage_hospital_lab: 'Create and update laboratory orders',
   enter_hospital_lab_results: 'Enter and amend laboratory test results',
   manage_hospital_lab_catalog: 'Manage the laboratory test catalogue and pricing',
+  approve_hospital_lab_reports: 'Approve, sign and reopen laboratory reports',
   access_hospital_pharmacy: 'View pharmacy stock, batches and movements',
   manage_hospital_pharmacy: 'Manage inventory items and receive stock batches',
   dispense_hospital_pharmacy: 'Dispense medicines against prescriptions',

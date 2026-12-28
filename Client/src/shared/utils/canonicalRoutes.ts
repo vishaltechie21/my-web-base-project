@@ -194,6 +194,7 @@ export function getCanonicalRoute(
   if (role === 'administrator') {
     if (pathname === '/dashboard') return `/superadmin/dashboard${search}`;
     if (pathname === '/organizations') return `/superadmin/organizations${search}`;
+    if (pathname === '/organizations/create') return `/superadmin/organizations/create${search}`;
     if (pathname === '/organizations/tokens') return `/superadmin/organizations/tokens${search}`;
     if (pathname === '/inventory/dashboard') return `/superadmin/inventory/dashboard${search}`;
     if (pathname.startsWith('/inventory')) {

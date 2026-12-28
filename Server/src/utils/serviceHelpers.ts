@@ -98,6 +98,15 @@ export function round2(value: unknown): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
+/**
+ * Round a price per tablet, which needs four decimals: a strip of 10 at
+ * Rs 21.55 is Rs 2.155 each, and two decimals would bill it above its MRP.
+ */
+export function roundRate(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round((n + Number.EPSILON) * 10000) / 10000 : 0;
+}
+
 export interface PageInput {
   page?: unknown;
   limit?: unknown;
@@ -112,13 +121,13 @@ export interface ResolvedPage {
 }
 
 /** Clamp untrusted page/limit input into a range the database can serve. */
-export function resolvePage(input: PageInput): ResolvedPage {
+export function resolvePage(input: PageInput, maxLimit = MAX_PAGE_SIZE): ResolvedPage {
   const rawPage = Number(input.page);
   const rawLimit = Number(input.limit);
   const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
   const limit =
     Number.isFinite(rawLimit) && rawLimit >= 1
-      ? Math.min(Math.floor(rawLimit), MAX_PAGE_SIZE)
+      ? Math.min(Math.floor(rawLimit), maxLimit)
       : DEFAULT_PAGE_SIZE;
   const from = (page - 1) * limit;
   return { page, limit, from, to: from + limit - 1 };

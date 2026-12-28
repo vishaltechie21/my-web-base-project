@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   hospitalDoctorApi,
+  hospitalLabApi,
   hospitalPatientApi,
   hospitalPrescriptionApi,
 } from '@shared/api/hospitalApi';
@@ -25,31 +26,12 @@ import {
   statusBadgeVariant,
 } from '@hospital/prescriptions/components/prescriptionFormat';
 import { doctorIdentity } from '@hospital/doctors/components/doctorFormat';
-
-/**
- * Print rules live with the page that needs them: the app shell is global and
- * is not ours to edit, so printing hides everything but the prescription.
- */
-const PRINT_STYLES = `
-@media print {
-  body * { visibility: hidden !important; }
-  #hms-print-area, #hms-print-area * { visibility: visible !important; }
-  #hms-print-area {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    background: #fff !important;
-  }
-  .hms-no-print { display: none !important; }
-  @page { margin: 14mm; }
-}
-`;
+import { useLabTests } from '@hospital/lab/useLabTests';
+import { Alert } from '@shared/components/ui/Alert';
+import { Button } from '@shared/components/ui/Button';
+import { WhatsAppButton } from '@shared/components/ui';
+import { usePermissions } from '@core/auth/permissions-context';
+import { PrintSheet, sectionClass, usePrintFormat } from '@shared/print';
 
 interface DetailRowProps {
   label: string;
@@ -68,6 +50,9 @@ function DetailRow({ label, value }: DetailRowProps) {
 export default function PrescriptionDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const format = usePrintFormat('hospital_prescription');
+  const { hasPermission } = usePermissions();
+  const canBill = hasPermission('dispense_hospital_pharmacy');
 
   const [prescription, setPrescription] = useState<HmsPrescription | null>(null);
   const [patient, setPatient] = useState<HmsPatient | null>(null);
@@ -75,6 +60,10 @@ export default function PrescriptionDetailPage() {
   const [doctors, setDoctors] = useState<HmsDoctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+
+  const labTestIds = prescription?.lab_test_ids ?? [];
+  const { byId: labTests } = useLabTests(labTestIds.length > 0);
+  const [orderingTests, setOrderingTests] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<HmsPrescriptionStatus | null>(null);
@@ -151,12 +140,34 @@ export default function PrescriptionDetailPage() {
     try {
       const updated = await hospitalPrescriptionApi.setStatus(prescription.id, pendingStatus);
       setPrescription(updated);
+      if (updated.lab_order_error) toast.warning(`Lab tests are not ordered yet: ${updated.lab_order_error}`);
       toast.success(`Prescription marked ${PRESCRIPTION_STATUS_LABELS[pendingStatus]}`);
       setPendingStatus(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setChangingStatus(false);
+    }
+  };
+
+  /** For tests that could not be ordered when the prescription was saved. */
+  const orderTests = async () => {
+    if (!prescription) return;
+    setOrderingTests(true);
+    try {
+      const order = await hospitalLabApi.createOrder({
+        patient_id: prescription.patient_id,
+        doctor_id: prescription.doctor_id,
+        appointment_id: prescription.appointment_id,
+        prescription_id: prescription.id,
+        test_ids: labTestIds,
+      });
+      toast.success(`Lab order ${order.order_no} made`);
+      await loadPrescription();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Something went wrong');
+    } finally {
+      setOrderingTests(false);
     }
   };
 
@@ -183,6 +194,9 @@ export default function PrescriptionDetailPage() {
   }
 
   const items = prescription.items ?? [];
+  const labOrders = prescription.lab_orders ?? [];
+  const notOrdered = labTestIds.flatMap((testId) => labTests.get(testId)?.name ?? []);
+  const testsAdvised = [...labOrders.flatMap((order) => order.tests), ...notOrdered];
   const doctorNameOnFile = doctor ? doctorIdentity(doctor).name : prescription.doctor_name;
   const patientAge = patient?.computed_age ?? patient?.age_years ?? null;
 
@@ -192,30 +206,44 @@ export default function PrescriptionDetailPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl pb-6">
-      <style>{PRINT_STYLES}</style>
-
-      <div className="hms-no-print">
+      <div>
         <PageHeader
           title={prescription.prescription_no}
           subtitle={`${prescription.patient_name || 'Unknown patient'} · ${formatDate(
             prescription.prescribed_on
           )}`}
           icon="fa-solid fa-file-prescription"
-          breadcrumbs={[
-            { label: 'Hospital', href: '/hospital/dashboard' },
-            { label: 'Prescriptions', href: '/hospital/prescriptions' },
-            { label: prescription.prescription_no },
-          ]}
+          onBack={() => navigate('/hospital/prescriptions')}
           actions={
             <>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
+                iconOnly
+                icon="fa-solid fa-print"
+                aria-label="Print"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-700 cursor-pointer"
-              >
-                <i className="fa-solid fa-print text-[11px]" aria-hidden="true" />
-                <span>Print</span>
-              </button>
+              />
+              <WhatsAppButton
+                iconOnly
+                label="Send on WhatsApp"
+                phone={prescription.patient_mobile}
+                message={() =>
+                  [
+                    `Hello ${prescription.patient_name || ''}, your prescription ${prescription.prescription_no} from ${format.name || 'our hospital'}:`,
+                    ...(prescription.items ?? []).map((item) =>
+                      `- ${[item.drug_name, item.strength, item.dosage, item.frequency, item.duration_days ? `${item.duration_days} days` : ''].filter(Boolean).join(', ')}`,
+                    ),
+                    testsAdvised.length > 0 ? `Tests: ${testsAdvised.join(', ')}` : '',
+                    prescription.follow_up_date ? `Next visit: ${formatDate(prescription.follow_up_date)}` : '',
+                  ].filter(Boolean).join('\n')
+                }
+              />
+              {canBill && prescription.status === 'active' && (
+                <Button variant="secondary" size="sm" icon="fa-solid fa-cash-register" to={`/hospital/pharmacy/pos?prescription=${prescription.id}`}>
+                  Bill medicines
+                </Button>
+              )}
               <button
                 type="button"
                 onClick={() => setEditOpen(true)}
@@ -261,16 +289,47 @@ export default function PrescriptionDetailPage() {
               Mark {PRESCRIPTION_STATUS_LABELS[status].toLowerCase()}
             </button>
           ))}
+          {labOrders.map((order) => (
+            <Link
+              key={order.id}
+              to={`/hospital/lab/orders/${order.id}`}
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold text-primary hover:underline"
+            >
+              <i className="fa-solid fa-vials text-[10px]" aria-hidden />
+              Lab order {order.order_no}
+            </Link>
+          ))}
         </div>
+        {labTestIds.length > 0 && prescription.status !== 'draft' && (
+          <Alert
+            tone="warning"
+            className="mb-4"
+            action={
+              hasPermission('manage_hospital_lab') && (
+                <Button size="xs" icon="fa-solid fa-vials" loading={orderingTests} onClick={() => void orderTests()}>
+                  Order tests
+                </Button>
+              )
+            }
+          >
+            These tests are not sent to the lab yet: {notOrdered.join(', ')}
+          </Alert>
+        )}
       </div>
 
-      {/* Everything inside this node is what a printer puts on paper. */}
-      <article
-        id="hms-print-area"
+      <PrintSheet
+        format={format}
+        reference={
+          <>
+            <p className="font-mono text-neutral-700">{prescription.prescription_no}</p>
+            <p>Dated {formatDate(prescription.prescribed_on)}</p>
+          </>
+        }
+        signedBy={doctorNameOnFile || 'Attending doctor'}
         className="rounded-2xl border border-neutral-200/80 bg-white shadow-2xs p-5 sm:p-7"
       >
         {(patient?.allergies || patient?.chronic_conditions || patient?.current_medications || (prescription.allergy_alerts && prescription.allergy_alerts.length > 0)) && (
-          <div className="mb-4 rounded-xl border-2 border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-900 space-y-1">
+          <div className={`mt-4 rounded-xl border-2 border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-900 space-y-1 ${sectionClass(format, 'alerts')}`}>
             <p className="font-bold uppercase tracking-wide text-rose-700 flex items-center gap-1.5">
               <i className="fa-solid fa-triangle-exclamation" aria-hidden />
               Clinical Safety Alerts
@@ -292,11 +351,7 @@ export default function PrescriptionDetailPage() {
           </div>
         )}
 
-        <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-4 border-b-2 border-neutral-800">
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-primary mb-1">
-              Hospital / Clinic Prescription
-            </p>
+        <section className={`pt-4 ${sectionClass(format, 'doctor')}`}>
             <p className="text-lg font-bold text-neutral-900 leading-tight">
               {doctorNameOnFile || 'Attending doctor'}
             </p>
@@ -313,18 +368,7 @@ export default function PrescriptionDetailPage() {
                 Reg. no <span className="font-mono font-bold">{doctor?.registration_no || prescription.doctor_registration_no}</span>
               </p>
             )}
-          </div>
-
-          <div className="sm:text-right shrink-0">
-            <p className="text-sm font-bold uppercase tracking-wide text-neutral-900">
-              Prescription
-            </p>
-            <p className="font-mono text-xs text-neutral-700">{prescription.prescription_no}</p>
-            <p className="text-[11px] text-neutral-500">
-              Dated {formatDate(prescription.prescribed_on)}
-            </p>
-          </div>
-        </header>
+        </section>
 
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-4 border-b border-neutral-200">
           <DetailRow label="Patient" value={patient?.full_name || prescription.patient_name || '—'} />
@@ -341,7 +385,7 @@ export default function PrescriptionDetailPage() {
         </section>
 
         {(prescription.diagnosis || prescription.condition_name || prescription.symptoms) && (
-          <section className="py-4 border-b border-neutral-200 space-y-2">
+          <section className={`py-4 border-b border-neutral-200 space-y-2 ${sectionClass(format, 'clinical')}`}>
             {prescription.diagnosis && (
               <p className="text-xs text-neutral-800">
                 <span className="font-bold uppercase tracking-wide text-[10px] text-neutral-500 mr-1.5">
@@ -375,7 +419,7 @@ export default function PrescriptionDetailPage() {
           </p>
 
           {items.length === 0 ? (
-            <p className="text-xs text-neutral-500">No medications on this prescription.</p>
+            <p className="text-xs text-neutral-500">No medicines on this prescription.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
@@ -427,8 +471,17 @@ export default function PrescriptionDetailPage() {
           )}
         </section>
 
+        {testsAdvised.length > 0 && (
+          <section className={`print-block py-4 border-t border-neutral-200 ${sectionClass(format, 'tests')}`}>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-neutral-500">Lab tests advised</p>
+            <ul className="mt-1 list-disc pl-4 text-xs text-neutral-900">
+              {testsAdvised.map((name) => <li key={name}>{name}</li>)}
+            </ul>
+          </section>
+        )}
+
         {(prescription.advice || prescription.instructions) && (
-          <section className="py-4 border-t border-neutral-200 space-y-2">
+          <section className={`py-4 border-t border-neutral-200 space-y-2 ${sectionClass(format, 'advice')}`}>
             {prescription.advice && (
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wide text-neutral-500">
@@ -452,8 +505,7 @@ export default function PrescriptionDetailPage() {
           </section>
         )}
 
-        <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 pt-5 border-t border-neutral-200">
-          <div>
+        <section className={`pt-4 border-t border-neutral-200 ${sectionClass(format, 'follow_up')}`}>
             <p className="text-[10px] font-bold uppercase tracking-wide text-neutral-500">
               Follow-up
             </p>
@@ -464,18 +516,8 @@ export default function PrescriptionDetailPage() {
                   }`
                 : 'No follow-up scheduled'}
             </p>
-          </div>
-
-          <div className="sm:text-right">
-            <div className="h-10 w-44 border-b border-neutral-400 sm:ml-auto" aria-hidden="true" />
-            <p className="mt-1 text-xs font-semibold text-neutral-900">
-              {doctorNameOnFile || 'Attending doctor'}
-            </p>
-            <p className="text-[11px] text-neutral-500">Signature &amp; seal</p>
-          </div>
         </section>
-      </article>
-
+      </PrintSheet>
 
       <ConfirmDialog
         isOpen={pendingStatus !== null}

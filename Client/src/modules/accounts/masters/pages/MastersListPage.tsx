@@ -7,6 +7,7 @@ import AccountsTableView, { type AccountsTableColumn } from '@accounts/dashboard
 import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBanner';
 import { accountsApi } from '@shared/api/accountsApi';
 import type { AccLedger } from '@accounts/types';
+import { PrintableScreen } from '@shared/print';
 
 export const MastersListPage: React.FC = () => {
   const { entity = 'ledgers' } = useParams<{ entity: string }>();
@@ -126,7 +127,7 @@ export const MastersListPage: React.FC = () => {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
+    <PrintableScreen document="accounts_report" title={entityTitle} className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
       <AccountsPageHeader
         title={`${entityTitle}`}
         subtitle="Tenant-scoped Chart of Accounts covering CRM (Real Estate), HRMS (Payroll), and Hospital (HMS)."
@@ -176,7 +177,7 @@ export const MastersListPage: React.FC = () => {
         onEmptyAction={error ? undefined : () => void handleSeedCoa()}
         emptyActionLabel="Seed Default Indian CoA"
       />
-    </div>
+    </PrintableScreen>
   );
 };
 

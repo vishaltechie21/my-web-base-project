@@ -548,7 +548,6 @@ export default function TeamLeaves() {
         key: 'leave_type',
         header: 'Leave Type',
         widthClassName: 'w-[15%]',
-        inDl: true,
         render: (_, row) => (
           <LeaveTypeChip name={row.leave_type?.name || 'N/A'} isShortLeave={row.is_short_leave} />
         ),
@@ -557,7 +556,6 @@ export default function TeamLeaves() {
         key: 'dates',
         header: 'Dates',
         widthClassName: 'w-[17%]',
-        inDl: true,
         render: (_, row) => (
           <DateRangeCell
             startDate={row.start_date}
@@ -574,7 +572,6 @@ export default function TeamLeaves() {
         header: 'Days',
         align: 'right',
         widthClassName: 'w-[7%]',
-        inDl: true,
         render: (_, row) => (
           <span className="inline-block font-semibold text-neutral-800 tabular-nums">
             {row.is_short_leave ? `${row.sl_hours ?? 0}h` : row.total_days}
@@ -585,7 +582,6 @@ export default function TeamLeaves() {
         key: 'reason',
         header: 'Reason',
         widthClassName: 'w-[14%]',
-        inDl: true,
         render: (_, row) => (
           <span
             className="block truncate text-xs text-neutral-600"
@@ -698,7 +694,7 @@ export default function TeamLeaves() {
 
   if (profile && !canViewTeamLeaves) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="flex flex-col items-center justify-center py-24">
           <div className="w-20 h-20 bg-rose-50 rounded-full flex items-center justify-center mb-6 border border-rose-200">
             <i className="fas fa-lock text-rose-600 text-3xl" aria-hidden="true"></i>
@@ -722,7 +718,7 @@ export default function TeamLeaves() {
     activeZohoFilterCount > 0
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <div className="flex flex-1 gap-4 items-start">
         {showFilters && (
           <div className="w-80 shrink-0 overflow-hidden border border-neutral-200 shadow-md rounded-xl bg-white sticky top-4 z-10">
@@ -810,13 +806,10 @@ export default function TeamLeaves() {
             fixedLayout={true}
             stickyHeader={true}
             striped={true}
-            defaultDensity="compact"
-            showDensityToggle={true}
             showSearch={false}
             loading={loading}
             defaultItemsPerPage={10}
             itemsPerPageOptions={[10, 25, 50, 100]}
-            mobileFallback={true}
             emptyIcon="fa-calendar-check"
             emptyTitle={leaveRequests.length === 0 ? 'No team leave requests' : 'No matching leave requests'}
             emptyDescription={

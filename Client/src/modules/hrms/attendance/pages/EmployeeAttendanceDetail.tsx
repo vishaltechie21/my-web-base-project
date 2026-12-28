@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
 import { usePermissions } from '@core/auth/permissions-context'
@@ -76,6 +76,7 @@ interface AbsentRow {
 type TableRow = AttendanceRow | HolidayRow | LeaveRow | AbsentRow
 
 export default function EmployeeAttendanceDetail() {
+  const navigate = useNavigate()
   const { employeeId } = useParams<{ employeeId: string }>()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
@@ -601,7 +602,7 @@ export default function EmployeeAttendanceDetail() {
 
   if (!canView) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="text-center py-12">
           <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <i className="fas fa-lock text-error text-2xl"></i>
@@ -616,17 +617,13 @@ export default function EmployeeAttendanceDetail() {
     <div className="mx-auto w-full max-w-7xl">
       <PageHeader
         title={`${employee?.name || 'Employee'} — Attendance Detail`}
+        onBack={() => navigate('/hrms/attendance')}
         subtitle={
           shift
             ? `${shift.shift_name} (${formatShiftTime(shift.start_time)} - ${formatShiftTime(shift.end_time)})${employee?.employee_id ? ` • ID: ${employee.employee_id}` : ''}${workingDayPlan ? ` • ${workingDayPlan.plan_name}` : ''}`
             : `No shift assigned${employee?.employee_id ? ` • ID: ${employee.employee_id}` : ''}${workingDayPlan ? ` • ${workingDayPlan.plan_name}` : ''}`
         }
         icon={<i className="fa-solid fa-user-clock text-primary text-sm" />}
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Attendance', href: '/hrms/attendance' },
-          { label: employee?.name || 'Detail' },
-        ]}
         actions={
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto no-print">
             {/* Quick Assign Shift - only when no shift is assigned */}
@@ -761,7 +758,7 @@ export default function EmployeeAttendanceDetail() {
           )}
 
           {/* Day-wise Attendance Table */}
-          <div className="bg-background-secondary p-3 sm:p-6 rounded-lg shadow-lg border">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base sm:text-lg font-semibold text-neutral-900 flex items-center">
                 <i className="fas fa-calendar-alt mr-2 text-neutral-600 text-sm sm:text-base"></i>

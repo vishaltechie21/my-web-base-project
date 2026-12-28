@@ -34,7 +34,7 @@ export default function PayrollSettingsPage() {
       effectiveOrgId={effectiveOrgId}
       loadingLabel="Loading Payroll Settings..."
     >
-      <div className="mx-auto w-full max-w-7xl pt-0 pb-6 space-y-4">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
         <PageBanner
           title="Payroll Settings"
           subtitle={`${organization?.name || 'Organization'} — Statutory Slabs (PF, ESI, PT), Pay Rules & Payslip Template`}

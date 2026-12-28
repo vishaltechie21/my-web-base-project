@@ -8,7 +8,8 @@ const router = Router();
 
 router.use(authenticateJWT);
 
-// Keep /follow-ups above /:id -- Express would otherwise match it as an id.
+// Keep these above /:id -- Express would otherwise match them as an id.
+router.get('/terms', authz.hospital.prescriptionsView, HospitalPrescriptionController.listUsedTerms);
 router.get(
   '/follow-ups',
   authz.hospital.prescriptionsView,

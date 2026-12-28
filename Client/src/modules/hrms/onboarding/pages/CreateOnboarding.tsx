@@ -489,7 +489,7 @@ export default function CreateOnboarding() {
 
   if (profile && !['organization', 'hr', 'administrator'].includes(profile.role)) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:p-6">
+      <div className="mx-auto w-full max-w-7xl py-6">
         <div className="py-12 text-center">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-error/10">
             <i className="fas fa-ban text-2xl text-error"></i>
@@ -506,27 +506,13 @@ export default function CreateOnboarding() {
   const canEditReportingManager = ['administrator', 'organization', 'hr'].includes(profile?.role || '')
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+    <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <PageHeader
         title="Create New Onboarding"
         subtitle="Fill employee profile and start onboarding process"
         icon="fa-solid fa-user-plus"
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Onboarding', href: '/hrms/onboarding' },
-          { label: 'Create' }
-        ]}
-        actions={
-          <button
-            type="button"
-            onClick={() => void attemptNavigation('/hrms/onboarding')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-lg shadow-2xs transition-colors cursor-pointer"
-          >
-            <i className="fas fa-arrow-left text-xs"></i>
-            <span>Back to Onboarding</span>
-          </button>
-        }
+        onBack={() => void attemptNavigation('/hrms/onboarding')}
       />
 
       {error && (

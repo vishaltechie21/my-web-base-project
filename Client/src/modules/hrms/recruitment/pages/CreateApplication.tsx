@@ -11,8 +11,13 @@ import { HrManagementService, type HrUser } from '@shared/api/hrManagementServic
 import Loader from '@shared/components/Loader'
 import { PageHeader } from '@shared/components/ui/PageHeader'
 import Swal from 'sweetalert2'
-import { Button, FormField, Input, Select, Textarea, EntryForm } from '@shared/components/ui'
+import { Button, FormField, Input, Select, Textarea, EntryForm, ScrollableTabs } from '@shared/components/ui'
 import { EntrySection, EntryGrid } from '@shared/components/workbench'
+
+const MODE_TABS = [
+  { key: 'manual' as const, label: 'Manual Entry', icon: 'fas fa-keyboard' },
+  { key: 'bulk' as const, label: 'Bulk Resume Upload', icon: 'fas fa-file-arrow-up' },
+]
 
 const ACCEPTED_EXTENSIONS = '.pdf,.doc,.docx'
 const ACCEPTED_TYPES = [
@@ -216,7 +221,7 @@ export default function CreateApplication() {
 
   if (!['organization', 'hr', 'administrator'].includes(profile.role)) {
     return (
-      <div className="w-full max-w-7xl mx-auto p-6">
+      <div className="w-full max-w-7xl mx-auto">
         <div className="text-center py-12">
           <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <i className="fas fa-ban text-error text-2xl"></i>
@@ -232,43 +237,22 @@ export default function CreateApplication() {
   const canAssignHr = profile.role === 'organization' || profile.role === 'administrator'
 
   return (
-    <div className="w-full max-w-7xl mx-auto pb-6 pt-2">
+    <div className="w-full max-w-7xl mx-auto">
       {/* Header */}
       <PageHeader
         title="Create Application"
         subtitle="Add a new candidate to recruitment"
         icon="fa-solid fa-user-plus"
-        breadcrumbs={[
-          { label: 'Recruitment', href: '/hrms/recruitment' },
-          { label: 'Applications', href: '/hrms/job-applications' },
-          { label: 'Create' }
-        ]}
-        actions={
-          <button
-            onClick={() => navigate('/hrms/job-applications')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-lg shadow-2xs transition-colors cursor-pointer"
-          >
-            <i className="fas fa-arrow-left text-xs"></i>
-            <span>Back to Applications</span>
-          </button>
-        }
+        onBack={() => navigate('/hrms/job-applications')}
       />
 
-      {/* Tab Switcher */}
-      <div className="flex space-x-4 mb-6">
-        <button
-          onClick={() => setMode('manual')}
-          className={`px-4 py-2 rounded-t-lg font-medium ${mode === 'manual' ? 'bg-white text-primary shadow-inner' : 'bg-neutral-100 text-neutral-600'}`}
-        >
-          Manual Entry
-        </button>
-        <button
-          onClick={() => setMode('bulk')}
-          className={`px-4 py-2 rounded-t-lg font-medium ${mode === 'bulk' ? 'bg-white text-primary shadow-inner' : 'bg-neutral-100 text-neutral-600'}`}
-        >
-          Bulk Resume Upload
-        </button>
-      </div>
+      <ScrollableTabs
+        tabs={MODE_TABS}
+        activeTab={mode}
+        onChange={setMode}
+        sticky={false}
+        containerClassName="mb-3"
+      />
 
       {mode === 'manual' ? (
         <EntryForm onSubmit={handleSubmit}>
@@ -431,7 +415,7 @@ export default function CreateApplication() {
       ) : (
         <div className="space-y-6">
           {/* Position Applied */}
-          <div className="bg-background-secondary rounded-xl shadow-lg border p-6">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
             <h2 className="text-lg font-bold text-neutral-800 mb-5 flex items-center gap-2">
               <i className="fas fa-briefcase text-primary"></i>
               Position Details
@@ -446,7 +430,7 @@ export default function CreateApplication() {
           </div>
 
           {/* Drop Zone */}
-          <div className="bg-background-secondary rounded-xl shadow-lg border p-6">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
             <h2 className="text-lg font-bold text-neutral-800 mb-5 flex items-center gap-2">
               <i className="fas fa-file-upload text-primary"></i>
               Upload Resumes
@@ -556,7 +540,7 @@ export default function CreateApplication() {
 
               {/* Created Cards */}
               {(bulkResult.created?.length || 0) > 0 && (
-                <div className="bg-background-secondary rounded-xl shadow-lg border p-5">
+                <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
                   <h3 className="text-base font-bold text-green-700 mb-3 flex items-center gap-2">
                     <i className="fas fa-check-circle"></i>
                     Successfully Created
@@ -587,7 +571,7 @@ export default function CreateApplication() {
 
               {/* Skipped Cards */}
               {(bulkResult.skipped?.length || 0) > 0 && (
-                <div className="bg-background-secondary rounded-xl shadow-lg border p-5">
+                <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
                   <h3 className="text-base font-bold text-amber-700 mb-3 flex items-center gap-2">
                     <i className="fas fa-forward"></i>
                     Skipped (Duplicates)
@@ -610,7 +594,7 @@ export default function CreateApplication() {
 
               {/* Failed Cards */}
               {(bulkResult.failed?.length || 0) > 0 && (
-                <div className="bg-background-secondary rounded-xl shadow-lg border p-5">
+                <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
                   <h3 className="text-base font-bold text-red-700 mb-3 flex items-center gap-2">
                     <i className="fas fa-exclamation-triangle"></i>
                     Failed

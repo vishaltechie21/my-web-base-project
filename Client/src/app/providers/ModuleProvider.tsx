@@ -53,7 +53,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     const pathname = location.pathname
     const fullPath = `${pathname}${location.search}`
 
-    if (PUBLIC_PATHS.has(pathname) || pathname.startsWith('/dr/')) {
+    if (PUBLIC_PATHS.has(pathname) || /^\/(dr|lab-report)\//.test(pathname)) {
       return
     }
 
@@ -77,6 +77,15 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     const crmAllowed = canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)
     const hrmsAllowed = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
     const home = resolveHomeRoute(profile ?? null, hasPermission, hasFeature, can)
+
+    // Profile and the shared WhatsApp screen belong to no single module, so
+    // Hospital, HRMS, Accounts, and CRM users all stay inside their active module.
+    if (pathname === '/profile' || pathname === '/whatsapp') {
+      setActiveModuleState((current) =>
+        current === 'crm' && !crmAllowed ? determineModuleFromRoute(home) : current
+      )
+      return
+    }
 
     if (module === 'hrms' && !hrmsAllowed) {
       // Route-level HrmsModuleGuard handles denial — avoid competing redirects here.

@@ -24,15 +24,15 @@ export default function DashboardDoughnutChart({
   const chartData = total > 0 ? data : [{ name: 'Empty', value: 1, color: '#f3f4f6' }]
 
   return (
-    <div className="relative w-full flex items-center justify-center" style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="relative w-full min-w-[96px] flex items-center justify-center" style={{ height }}>
+      <ResponsiveContainer width="100%" height={height} minWidth={96}>
         <PieChart>
           <Pie
             data={chartData}
             cx="50%"
             cy="50%"
             innerRadius="65%"
-            outerRadius="85%"
+            outerRadius="88%"
             paddingAngle={2}
             dataKey="value"
           >
@@ -45,10 +45,10 @@ export default function DashboardDoughnutChart({
 
       {/* Central absolute text overlay */}
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <span className="text-xl font-extrabold text-neutral-800 tracking-tight leading-none">
+        <span className="text-base sm:text-lg font-extrabold text-neutral-800 tracking-tight leading-none">
           {centerValue.toLocaleString()}
         </span>
-        <span className="text-[9px] font-bold text-neutral-400 tracking-wider uppercase mt-1">
+        <span className="text-[9px] font-semibold text-neutral-400 tracking-wider uppercase mt-0.5">
           {centerLabel}
         </span>
       </div>

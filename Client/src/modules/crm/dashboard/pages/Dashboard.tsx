@@ -20,6 +20,7 @@ import Loader from '@shared/components/Loader'
 import StatCard from '@shared/components/StatCards'
 
 // Sub-components
+import CountUp from '@crm/dashboard/components/CountUp'
 import WelcomeBanner from '@crm/dashboard/components/WelcomeBanner'
 import SystemAnalyticsSection from '@crm/dashboard/components/SystemAnalyticsSection'
 import PipelineOverviewSection from '@crm/dashboard/components/PipelineOverviewSection'
@@ -31,22 +32,6 @@ import MissedCallNotifications from '@crm/calls/components/MissedCallNotificatio
 
 
 /* ─────────────────────────── helpers ─────────────────────────── */
-
-function CountUp({ value, duration = 800 }: { value: number; duration?: number }) {
-  const [count, setCount] = useState(0)
-  useEffect(() => {
-    if (value === 0) { setCount(0); return }
-    let start = 0
-    const inc = Math.max(Math.floor(duration / value), 15)
-    const timer = setInterval(() => {
-      start += Math.ceil(value / (duration / inc))
-      if (start >= value) { clearInterval(timer); setCount(value) }
-      else setCount(start)
-    }, inc)
-    return () => clearInterval(timer)
-  }, [value, duration])
-  return <>{count.toLocaleString()}</>
-}
 
 const SOURCE_COLORS: Record<string, string> = {
   'Website':       '#20AE9B',
@@ -119,11 +104,11 @@ export default function Dashboard() {
   const activeCardsCount = (showLeads ? 2 : 0) + (showDeals ? 3 : 0) + (showTasks ? 1 : 0)
 
   const getGridColsClass = (count: number) => {
-    if (count === 6) return 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6'
-    if (count === 5) return 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-5'
+    if (count === 6) return 'grid-cols-2 sm:grid-cols-3'
+    if (count === 5) return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
     if (count === 4) return 'grid-cols-2 sm:grid-cols-4'
-    if (count === 3) return 'grid-cols-1 sm:grid-cols-3'
-    if (count === 2) return 'grid-cols-1 sm:grid-cols-2'
+    if (count === 3) return 'grid-cols-2 sm:grid-cols-3'
+    if (count === 2) return 'grid-cols-2'
     return 'grid-cols-1'
   }
 
@@ -135,16 +120,16 @@ export default function Dashboard() {
   const hasRightColumnContent = showLeads || showTasks
 
   const mainGridClass = hasLeftColumnContent && hasRightColumnContent
-    ? "grid grid-cols-1 lg:grid-cols-3 gap-6 items-start"
-    : "grid grid-cols-1 w-full gap-6 items-start"
+    ? "grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-4 items-start"
+    : "grid grid-cols-1 w-full gap-3.5 sm:gap-4 items-start"
 
   const leftColClass = hasLeftColumnContent && hasRightColumnContent
-    ? "lg:col-span-2 space-y-5 min-w-0"
-    : "w-full space-y-5 min-w-0"
+    ? "lg:col-span-2 space-y-3.5 sm:space-y-4 min-w-0"
+    : "w-full space-y-3.5 sm:space-y-4 min-w-0"
 
   const rightColClass = hasLeftColumnContent && hasRightColumnContent
-    ? "space-y-5"
-    : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start space-y-0"
+    ? "space-y-3.5 sm:space-y-4 min-w-0"
+    : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 items-start space-y-0"
 
   const handleResetLayout = () => {
     if (user?.role) { localStorage.removeItem(`dashboard_card_order_${user.role}`); setCardOrder(getDefaultCardOrder(user.role)) }
@@ -250,47 +235,27 @@ export default function Dashboard() {
   if (!dashboardData) return null
 
   /* ── derived ── */
-  const { metrics, recentLeads, teamMembers, recentTasks, pipelineStages } = dashboardData
+  const { metrics, recentLeads, teamMembers, recentTasks } = dashboardData
 
   const isOrgOrAdmin = ['administrator', 'organization'].includes(dashboardUser?.role ?? '')
   const isSupervisor = isOrgOrAdmin || !!(teamMembers?.length)
 
-  const leadsCount  = metrics?.leads?.total ?? 0
-  const convCount   = metrics?.deals?.total ?? 0
-  const newLeads    = pipelineStages?.find(s => ['Not Contacted', 'New'].includes(s.stage))?.count ?? Math.round(leadsCount * 0.23)
-  const dealsWon    = Math.round(convCount * 0.7)
-  const dealsLost   = pipelineStages?.find(s => ['Lost Lead', 'Unqualified'].includes(s.stage))?.count ?? Math.round(convCount * 0.2)
-
   /* ── source chart ── */
   const sourceChartData = sourceStats.map(s => ({ name: s.source, value: s.count, color: SOURCE_COLORS[s.source] ?? '#64748b' }))
-  if (sourceChartData.length === 0) {
-    sourceChartData.push(
-      { name: 'Website',      value: 561, color: '#20AE9B' },
-      { name: 'Facebook Ads', value: 312, color: '#2563eb' },
-      { name: 'Referral',     value: 187, color: '#f97316' },
-      { name: 'Google Ads',   value: 125, color: '#8b5cf6' },
-      { name: 'LinkedIn',     value: 62,  color: '#e11d48' },
-    )
-  }
 
   /* ── tasks chart ── */
-  const pending    = recentTasks?.filter(t => t.status === 'pending').length    ?? 0
-  const inProgress = recentTasks?.filter(t => t.status === 'in_progress').length ?? 0
-  const completed  = recentTasks?.filter(t => t.status === 'completed').length  ?? 0
-  const overdue    = recentTasks?.filter(t => t.dueDate && t.status !== 'completed' && new Date(t.dueDate) < new Date()).length ?? 0
-  const tasksTotal = pending + inProgress + completed + overdue || 18
+  const tasksTotal = metrics.tasks.open + metrics.tasks.closed
   const tasksData  = [
-    { name: 'Pending',     value: pending    || 8, color: theme.colors.warning },
-    { name: 'In Progress', value: inProgress || 6, color: theme.colors.info },
-    { name: 'Completed',   value: completed  || 4, color: theme.colors.success },
-    { name: 'Overdue',     value: overdue    || 0, color: theme.colors.error },
+    { name: 'Open',    value: metrics.tasks.open - metrics.tasks.overdue, color: theme.colors.warning },
+    { name: 'Overdue', value: metrics.tasks.overdue, color: theme.colors.error },
+    { name: 'Closed',  value: metrics.tasks.closed,  color: theme.colors.success },
   ]
 
   /* ─────────────────────── RENDER ─────────────────────── */
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5 pb-8">
+    <div className="mx-auto w-full max-w-7xl space-y-3.5 sm:space-y-4 pb-6">
 
-      {/* ── 1. Welcome banner ── */}
+      {/* ── 1. Compact greeting header ── */}
       <WelcomeBanner
         dashboardUser={dashboardUser}
         showLeadsOnDashboard={showLeads}
@@ -300,25 +265,24 @@ export default function Dashboard() {
         handleResetLayout={handleResetLayout}
       />
 
-      {/* ── 2. KPI cards ── */}
+      {/* ── 2. Compact even KPI cards ── */}
       {activeCardsCount > 0 && (
-        <div className={`grid ${getGridColsClass(activeCardsCount)} gap-3`}>
+        <div className={`grid ${getGridColsClass(activeCardsCount)} gap-2.5 sm:gap-3`}>
           {showLeads && (
             <>
               <StatCard
+                minimal
                 title="Total Leads"
-                value={<CountUp value={leadsCount || 1247} />}
-                icon="fas fa-users"
+                value={<CountUp value={metrics.leads.total} />}
+                subtext={metrics.leads.change === null ? undefined : `+${metrics.leads.change}% this month`}
                 variant="primary"
-                trend={metrics?.leads?.trend ? { value: metrics.leads.trend } : { value: 15.6 }}
                 onClick={() => navigate(getRoleBasedRoute('/leads', dashboardUser?.role))}
               />
               <StatCard
+                minimal
                 title="New Leads"
-                value={<CountUp value={newLeads} />}
-                icon="fas fa-user-plus"
+                value={<CountUp value={metrics.newLeads} />}
                 variant="info"
-                trend={{ value: 21.8 }}
                 onClick={() => navigate(getRoleBasedRoute('/leads?status=new', dashboardUser?.role))}
               />
             </>
@@ -326,38 +290,35 @@ export default function Dashboard() {
           {showDeals && (
             <>
               <StatCard
+                minimal
                 title="Converted"
-                value={<CountUp value={convCount || 128} />}
-                icon="fas fa-trophy"
+                value={<CountUp value={metrics.deals.total} />}
                 variant="success"
-                trend={metrics?.deals?.trend ? { value: metrics.deals.trend } : { value: 12.4 }}
                 onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
               />
               <StatCard
+                minimal
                 title="Deals Won"
-                value={<CountUp value={dealsWon || 86} />}
-                icon="fas fa-dollar-sign"
+                value={<CountUp value={metrics.dealsWon} />}
                 variant="success"
-                trend={{ value: 17.3 }}
-                onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
+                onClick={() => navigate(getRoleBasedRoute('/deals/won', dashboardUser?.role))}
               />
               <StatCard
+                minimal
                 title="Deals Lost"
-                value={<CountUp value={dealsLost} />}
-                icon="fas fa-times-circle"
+                value={<CountUp value={metrics.dealsLost} />}
                 variant="error"
-                trend={{ value: -8.1 }}
-                onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
+                onClick={() => navigate(getRoleBasedRoute('/deals/lost', dashboardUser?.role))}
               />
             </>
           )}
           {showTasks && (
             <StatCard
-              title="Tasks Due"
-              value={<CountUp value={metrics?.activities?.total || 18} />}
-              icon="fas fa-list-ul"
+              minimal
+              title="Open Tasks"
+              value={<CountUp value={metrics.tasks.open} />}
+              subtext={`${metrics.tasks.overdue} overdue`}
               variant="warning"
-              trend={metrics?.activities?.trend ? { value: metrics.activities.trend } : { value: -12.3 }}
               onClick={() => navigate(getRoleBasedRoute('/activities', dashboardUser?.role))}
             />
           )}
@@ -369,7 +330,6 @@ export default function Dashboard() {
         <SystemAnalyticsSection
           metrics={metrics}
           projectsCount={projects.length}
-          recentTasksCount={recentTasks?.length ?? 0}
           navigate={navigate}
           profile={dashboardUser}
           dateRange={dateRange}
@@ -393,7 +353,7 @@ export default function Dashboard() {
         />
       )}
 
-      {/* 4. Main Two-Column Layout */}
+      {/* ── 5. Main Two-Column Layout ── */}
       {(hasLeftColumnContent || hasRightColumnContent) && (
         <div className={mainGridClass}>
 
@@ -442,34 +402,37 @@ export default function Dashboard() {
 
               {/* Top lead sources */}
               {showLeads && (
-                <div className="bg-white rounded-2xl border border-neutral-100 shadow-sm overflow-hidden">
-                  <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-neutral-50">
+                <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-100">
                     <div className="flex items-center gap-2">
-                      <span className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
+                      <span className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                         <i className="fas fa-chart-pie text-primary text-xs" />
                       </span>
                       <span className="text-sm font-semibold text-neutral-800">Top Lead Sources</span>
                     </div>
-                    <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide">This Month</span>
+                    <span className="text-[10px] font-semibold text-neutral-400 uppercase tracking-wide">All Time</span>
                   </div>
-                  <div className="px-5 py-4">
-                    <div className="grid grid-cols-2 gap-4 items-center">
+                  <div className="px-4 py-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-center">
                       <DashboardDoughnutChart
                         data={sourceChartData}
-                        centerValue={sourceTotal || 1247}
+                        centerValue={sourceTotal}
                         centerLabel="Leads"
-                        height={100}
+                        height={110}
                       />
-                      <div className="space-y-2">
+                      <div className="space-y-2 min-w-0">
+                        {sourceChartData.length === 0 && (
+                          <p className="text-xs text-neutral-400">No leads yet</p>
+                        )}
                         {sourceChartData.slice(0, 5).map(item => {
                           const pct = sourceTotal > 0 ? ((item.value / sourceTotal) * 100).toFixed(0) : '—'
                           return (
-                            <div key={item.name} className="flex items-center justify-between text-xs">
+                            <div key={item.name} className="flex items-center justify-between gap-2 text-xs">
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                                <span className="text-neutral-500 truncate max-w-[70px]">{item.name}</span>
+                                <span className="text-neutral-600 truncate">{item.name}</span>
                               </div>
-                              <span className="font-bold text-neutral-700 whitespace-nowrap">{pct}%</span>
+                              <span className="font-semibold text-neutral-800 whitespace-nowrap">{pct}%</span>
                             </div>
                           )
                         })}
@@ -481,37 +444,38 @@ export default function Dashboard() {
 
               {/* Tasks overview */}
               {showTasks && (
-                <div className="bg-white p-5 rounded-2xl shadow-sm border border-neutral-100 flex flex-col">
-                  <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-neutral-50">
+                <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-100">
                     <div className="flex items-center gap-2">
-                      <span className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center">
+                      <span className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center shrink-0">
                         <i className="fas fa-tasks text-amber-500 text-xs" />
                       </span>
                       <span className="text-sm font-semibold text-neutral-800">Tasks Overview</span>
                     </div>
                     <button
+                      type="button"
                       onClick={() => navigate('/activities')}
-                      className="text-[11px] text-primary hover:text-primary-dark font-semibold flex items-center gap-1 transition-colors"
+                      className="text-[11px] text-primary hover:text-primary-dark font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                     >
                       View All <i className="fas fa-arrow-right text-[9px]" />
                     </button>
                   </div>
-                  <div className="px-5 py-4">
-                    <div className="grid grid-cols-2 gap-4 items-center">
+                  <div className="px-4 py-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-center">
                       <DashboardDoughnutChart
                         data={tasksData}
                         centerValue={tasksTotal}
                         centerLabel="Tasks"
-                        height={100}
+                        height={110}
                       />
-                      <div className="space-y-2">
+                      <div className="space-y-2 min-w-0">
                         {tasksData.map(item => (
-                          <div key={item.name} className="flex items-center justify-between text-xs">
-                            <div className="flex items-center gap-1.5">
+                          <div key={item.name} className="flex items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                              <span className="text-neutral-500">{item.name}</span>
+                              <span className="text-neutral-600 truncate">{item.name}</span>
                             </div>
-                            <span className="font-bold text-neutral-700">{item.value}</span>
+                            <span className="font-semibold text-neutral-800 whitespace-nowrap">{item.value}</span>
                           </div>
                         ))}
                       </div>

@@ -7,7 +7,6 @@ export { default as FeaturePermissionsPanel } from './components/FeaturePermissi
 export * from './components/FeaturePermissionsPanel';
 export { default as HierarchyVisibilityGrantsPanel } from './components/HierarchyVisibilityGrantsPanel';
 export { default as LeadAssignmentModal } from './components/LeadAssignmentModal';
-export { default as LeadStatusManagement } from './components/LeadStatusManagement';
 export { default as OrganizationPasswordReset } from './components/OrganizationPasswordReset';
 export { default as ReassignAgentLeadsModal } from './components/ReassignAgentLeadsModal';
 export { default as ReassignManagerAgentsModal } from './components/ReassignManagerAgentsModal';

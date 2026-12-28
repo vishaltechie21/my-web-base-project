@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '@shared/components/ui/Button';
 
 export interface AccountsActionButtonsProps {
   primaryLabel?: string;
@@ -39,9 +40,10 @@ export const AccountsActionButtons: React.FC<AccountsActionButtonsProps> = ({
               : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900'
           }`}
           title="Toggle Filters"
+          aria-label="Filters"
         >
           <i className="fa-solid fa-filter text-[11px]" />
-          <span>Filters</span>
+          <span className="hidden sm:inline">Filters</span>
         </button>
       )}
 
@@ -53,9 +55,10 @@ export const AccountsActionButtons: React.FC<AccountsActionButtonsProps> = ({
           disabled={disabled}
           className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 cursor-pointer"
           title="Import Statement / Records"
+          aria-label="Import"
         >
           <i className="fa-solid fa-file-import text-[11px] text-neutral-500" />
-          <span>Import</span>
+          <span className="hidden sm:inline">Import</span>
         </button>
       )}
 
@@ -67,24 +70,24 @@ export const AccountsActionButtons: React.FC<AccountsActionButtonsProps> = ({
           disabled={disabled}
           className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 cursor-pointer"
           title="Export as Excel or CSV"
+          aria-label="Export"
         >
           <i className="fa-solid fa-file-export text-[11px] text-neutral-500" />
-          <span>Export</span>
+          <span className="hidden sm:inline">Export</span>
         </button>
       )}
 
       {/* Secondary: Print */}
       {onPrint && (
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          iconOnly
+          icon="fa-solid fa-print"
+          aria-label="Print"
           onClick={onPrint}
           disabled={disabled}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 cursor-pointer"
-          title="Print or Save PDF"
-        >
-          <i className="fa-solid fa-print text-[11px] text-neutral-500" />
-          <span>Print</span>
-        </button>
+        />
       )}
 
       {/* Custom Extra Actions */}

@@ -1,10 +1,41 @@
-import React, { useState, useRef } from 'react';
+import { useState, useRef, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '@shared/hooks/useProfile';
 import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization';
 import { FeedbackService } from '@shared/api/feedbackService';
 import { DocumentService } from '@shared/api/documentService';
 import type { CreateFeedbackDTO, FeedbackAttachment } from '@shared/types/feedback';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Form,
+  FormActions,
+  FormField,
+  FormFieldSpan,
+  FormGrid,
+  Input,
+  PageHeader,
+  Select,
+  Textarea,
+} from '@shared/components/ui';
+
+const TYPES = [
+  { value: 'suggestion', label: 'Suggestion' },
+  { value: 'complaint', label: 'Complaint' },
+  { value: 'appreciation', label: 'Appreciation' },
+  { value: 'issue', label: 'Issue' },
+];
+const PRIORITIES = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+];
+const RECIPIENTS = [
+  { value: 'hr', label: 'Human Resources (HR)' },
+  { value: 'manager', label: 'My Manager' },
+  { value: 'organization', label: 'Organization' },
+];
 
 export default function CreateFeedback() {
   const navigate = useNavigate();
@@ -27,16 +58,12 @@ export default function CreateFeedback() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadStatus, setUploadStatus] = useState<string>('');
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value, type } = e.target;
-    if (type === 'checkbox') {
-      setFormData(prev => ({ ...prev, [name]: (e.target as HTMLInputElement).checked }));
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
-    }
+  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const newFiles = Array.from(e.target.files);
       setSelectedFiles(prev => [...prev, ...newFiles]);
@@ -47,9 +74,12 @@ export default function CreateFeedback() {
     setSelectedFiles(prev => prev.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async () => {
     if (!user) return;
+    if (!formData.title.trim() || !formData.description.trim()) {
+      setError('Enter a subject and a description.');
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -115,286 +145,74 @@ export default function CreateFeedback() {
   };
 
   return (
-    <div className="min-h-screen bg-background py-8 px-4 sm:px-6 lg:px-8">
-      <div className="mx-auto w-full max-w-7xl">
-        
-        <div className="mb-8">
-          <button
-            onClick={() => navigate('/feedback')}
-            className="group flex items-center text-sm font-medium text-neutral-500 hover:text-primary transition-colors mb-6"
-          >
-            <div className="w-8 h-8 rounded-full bg-white border border-neutral-200 flex items-center justify-center mr-3 group-hover:border-primary/50 group-hover:shadow-sm transition-all text-neutral-600">
-              <i className="fas fa-arrow-left text-xs group-hover:-translate-x-0.5 transition-transform"></i>
-            </div>
-            Back to Feedback List
-          </button>
+    <div className="mx-auto w-full max-w-7xl">
+      <PageHeader
+        title="New Feedback"
+        subtitle="A suggestion, a complaint, thanks or a problem."
+        icon="fas fa-comment-dots"
+        onBack={() => navigate('/feedback')}
+      />
 
-          <div>
-            <div className="flex items-center mb-2">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg text-white">
-                <i className="fas fa-pen-nib text-xl"></i>
-              </div>
-              <h1 className="text-4xl font-bold text-neutral-800">Submit Feedback</h1>
-            </div>
-            <p className="text-neutral-600 text-lg">
-              Share your thoughts, report issues, or send suggestions to the team.
-            </p>
-          </div>
+      <Form className="rounded-xl border border-neutral-200 bg-white p-4 sm:p-5" onSubmit={() => void handleSubmit()}>
+        <FormGrid columns={3}>
+          <FormFieldSpan>
+            <FormField label="Subject" required>
+              <Input name="title" value={formData.title} onChange={handleChange} />
+            </FormField>
+          </FormFieldSpan>
+          <FormField label="Type">
+            <Select name="type" value={formData.type} options={TYPES} onChange={handleChange} />
+          </FormField>
+          <FormField label="Priority">
+            <Select name="priority" value={formData.priority} options={PRIORITIES} onChange={handleChange} />
+          </FormField>
+          <FormField label="Send to">
+            <Select name="recipient_type" value={formData.recipient_type} options={RECIPIENTS} onChange={handleChange} />
+          </FormField>
+          <FormFieldSpan>
+            <FormField label="Description" required>
+              <Textarea name="description" rows={6} value={formData.description} onChange={handleChange} />
+            </FormField>
+          </FormFieldSpan>
+        </FormGrid>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" icon="fas fa-paperclip" onClick={() => fileInputRef.current?.click()}>
+            Attach Files
+          </Button>
+          <span className="text-[11px] text-neutral-500">JPG, PNG, PDF or DOCX, up to 10 MB each</span>
+          <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileChange} />
         </div>
+        {selectedFiles.length > 0 && (
+          <ul className="flex flex-wrap gap-2">
+            {selectedFiles.map((file, index) => (
+              <li key={`${file.name}-${index}`} className="flex items-center gap-2 rounded-lg border border-neutral-200 py-1 pl-2.5 pr-1 text-xs text-neutral-700">
+                <span className="max-w-48 truncate">{file.name}</span>
+                <span className="text-neutral-500">{(file.size / 1024).toFixed(0)} KB</span>
+                <Button size="xs" variant="ghost" iconOnly icon="fas fa-times" aria-label={`Remove ${file.name}`} onClick={() => handleRemoveFile(index)} />
+              </li>
+            ))}
+          </ul>
+        )}
 
-        <div className="bg-background-secondary rounded-lg shadow-lg border border-neutral-200 overflow-hidden">
-          
-          <div className="h-1 w-full bg-gray-50">
-            <div className={`h-full bg-primary transition-all duration-500 ease-out ${loading ? 'w-full animate-pulse' : 'w-0'}`}></div>
-          </div>
+        <Checkbox
+          label="Send without my name"
+          description="The person who receives it does not see who wrote it. HR may still see it where the law requires."
+          checked={formData.is_anonymous}
+          onChange={(event) => setFormData(prev => ({ ...prev, is_anonymous: event.target.checked }))}
+        />
 
-          <div className="p-8 sm:p-10">
-            {error && (
-              <div className="mb-8 bg-red-50 border border-red-100 rounded-xl p-4 flex items-start gap-3">
-                <i className="fas fa-exclamation-circle text-red-500 mt-0.5 text-lg"></i>
-                <div className="text-sm text-red-700">
-                  <span className="font-semibold block mb-1">Submission Error</span>
-                  {error}
-                </div>
-              </div>
-            )}
+        {error && <Alert>{error}</Alert>}
 
-            <form onSubmit={handleSubmit} className="space-y-8">
-              
-              <div className="space-y-6">
-
-                
-                <div className="relative group">
-                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Subject</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                      <i className="fas fa-heading text-gray-400 group-focus-within:text-primary transition-colors"></i>
-                    </div>
-                    <input
-                      type="text"
-                      name="title"
-                      required
-                      value={formData.title}
-                      onChange={handleChange}
-                      className="block w-full pl-11 pr-4 py-4 bg-gray-50 border-gray-200 border-2 rounded-xl text-gray-900 placeholder-gray-400 focus:bg-white focus:border-primary focus:ring-0 transition-all text-lg font-medium"
-                      placeholder="What is this regarding?"
-                    />
-                  </div>
-                </div>
-
-                
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-
-                  
-                  <div className="group">
-                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Type</label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <i className="fas fa-tag text-gray-400 group-focus-within:text-primary transition-colors"></i>
-                      </div>
-                      <select
-                        name="type"
-                        value={formData.type}
-                        onChange={handleChange}
-                        className="block w-full pl-10 pr-10 py-3 bg-gray-50 border-gray-200 border rounded-xl text-gray-900 focus:bg-white focus:border-primary focus:ring-primary/20 transition-all appearance-none cursor-pointer hover:bg-gray-100/50"
-                      >
-                        <option value="suggestion">Suggestion 💡</option>
-                        <option value="complaint">Complaint ⚠️</option>
-                        <option value="appreciation">Appreciation ❤️</option>
-                        <option value="issue">Issue 🐛</option>
-                      </select>
-                      <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400">
-                        <i className="fas fa-chevron-down text-xs"></i>
-                      </div>
-                    </div>
-                  </div>
-
-                  
-                  <div className="group">
-                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Priority</label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <i className="fas fa-layer-group text-gray-400 group-focus-within:text-primary transition-colors"></i>
-                      </div>
-                      <select
-                        name="priority"
-                        value={formData.priority}
-                        onChange={handleChange}
-                        className="block w-full pl-10 pr-10 py-3 bg-gray-50 border-gray-200 border rounded-xl text-gray-900 focus:bg-white focus:border-primary focus:ring-primary/20 transition-all appearance-none cursor-pointer hover:bg-gray-100/50"
-                      >
-                        <option value="low">Low Priority</option>
-                        <option value="medium">Medium Priority</option>
-                        <option value="high">High Priority</option>
-                      </select>
-                      <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400">
-                        <i className="fas fa-chevron-down text-xs"></i>
-                      </div>
-                    </div>
-                  </div>
-
-                  
-                  <div className="group">
-                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Recipient</label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <i className="fas fa-user-friends text-gray-400 group-focus-within:text-primary transition-colors"></i>
-                      </div>
-                      <select
-                        name="recipient_type"
-                        value={formData.recipient_type}
-                        onChange={handleChange}
-                        className="block w-full pl-10 pr-10 py-3 bg-gray-50 border-gray-200 border rounded-xl text-gray-900 focus:bg-white focus:border-primary focus:ring-primary/20 transition-all appearance-none cursor-pointer hover:bg-gray-100/50"
-                      >
-                        <option value="hr">Human Resources (HR)</option>
-                        <option value="manager">My Manager</option>
-                        <option value="organization">Organization</option>
-                      </select>
-                      <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400">
-                        <i className="fas fa-chevron-down text-xs"></i>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                
-                <div className="group">
-                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Description</label>
-                  <textarea
-                    name="description"
-                    required
-                    rows={8}
-                    value={formData.description}
-                    onChange={handleChange}
-                    className="block w-full p-4 bg-gray-50 border-gray-200 border rounded-xl text-gray-900 placeholder-gray-400 focus:bg-white focus:border-primary focus:ring-primary/20 transition-all resize-y"
-                    placeholder="Please minimize ambiguity and include all relevant details..."
-                  />
-                  <p className="mt-2 text-xs text-gray-400 text-right">Markdown supported</p>
-                </div>
-              </div>
-
-              <div className="border-t border-gray-100 my-8"></div>
-
-              
-              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 ml-1">Attachments</label>
-                <div
-                  className={`relative group border-2 border-dashed rounded-2xl p-8 transition-all cursor-pointer text-center
-                    ${selectedFiles.length > 0 ? 'border-primary/50 bg-primary/5' : 'border-gray-200 hover:border-primary hover:bg-gray-50'}
-                  `}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <input
-                    id="file-upload"
-                    type="file"
-                    multiple
-                    ref={fileInputRef}
-                    className="hidden"
-                    onChange={handleFileChange}
-                  />
-
-                  <div className="space-y-4 pointer-events-none">
-                    <div className={`w-16 h-16 mx-auto rounded-full flex items-center justify-center transition-transform group-hover:scale-110 
-                      ${selectedFiles.length > 0 ? 'bg-white shadow-sm text-primary' : 'bg-gray-100 text-gray-400 group-hover:bg-blue-50 group-hover:text-primary'}
-                    `}>
-                      <i className="fas fa-cloud-upload-alt text-2xl"></i>
-                    </div>
-                    <div>
-                      <span className="text-primary font-semibold">Click to upload</span>
-                      <span className="text-gray-500"> or drag and drop</span>
-                      <p className="text-xs text-gray-400 mt-1">Supported: JPG, PNG, PDF, DOCX (Max 10MB)</p>
-                    </div>
-                  </div>
-                </div>
-
-                
-                {selectedFiles.length > 0 && (
-                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {selectedFiles.map((file, index) => (
-                      <div key={index} className="flex items-center p-3 bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-shadow">
-                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center mr-3 
-                          ${file.type.includes('image') ? 'bg-purple-50 text-purple-600' :
-                            file.type.includes('pdf') ? 'bg-red-50 text-red-600' : 'bg-blue-50 text-blue-600'}
-                        `}>
-                          <i className={`fas ${file.type.includes('image') ? 'fa-image' : file.type.includes('pdf') ? 'fa-file-pdf' : 'fa-file-alt'}`}></i>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-gray-900 truncate">{file.name}</p>
-                          <p className="text-xs text-gray-500">{(file.size / 1024).toFixed(0)} KB</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleRemoveFile(index); }}
-                          className="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors"
-                        >
-                          <i className="fas fa-times"></i>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              
-              <div
-                className={`flex items-center p-4 rounded-xl border transition-all cursor-pointer ${formData.is_anonymous ? 'bg-amber-50 border-amber-200' : 'bg-gray-50 border-gray-200'}`}
-                onClick={() => setFormData(prev => ({ ...prev, is_anonymous: !prev.is_anonymous }))}
-              >
-                <div className={`w-12 h-12 rounded-lg flex items-center justify-center mr-4 transition-colors ${formData.is_anonymous ? 'bg-amber-100 text-amber-600' : 'bg-white text-gray-400'}`}>
-                  <i className={`fas ${formData.is_anonymous ? 'fa-user-secret' : 'fa-user'} text-xl`}></i>
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between">
-                    <span className={`font-semibold ${formData.is_anonymous ? 'text-amber-900' : 'text-gray-700'}`}>Submit Anonymously</span>
-                    <div className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors duration-300 ease-in-out ${formData.is_anonymous ? 'bg-amber-500' : 'bg-gray-300'}`}>
-                      <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-300 ease-in-out ${formData.is_anonymous ? 'translate-x-5' : 'translate-x-0'}`}></div>
-                    </div>
-                  </div>
-                  <p className={`text-sm mt-0.5 ${formData.is_anonymous ? 'text-amber-700' : 'text-gray-500'}`}>
-                    Your identity will be hidden from the recipient. HR admins may strictly still see metadata if required for compliance.
-                  </p>
-                </div>
-                
-                <input
-                  type="checkbox"
-                  name="is_anonymous"
-                  checked={formData.is_anonymous}
-                  onChange={handleChange}
-                  className="hidden"
-                />
-              </div>
-
-              
-              <div className="flex items-center justify-end gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => navigate('/feedback')}
-                  className="px-6 py-2.5 rounded-xl text-sm font-semibold text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-8 py-2.5 bg-primary hover:bg-primary-dark text-white text-sm font-semibold rounded-xl shadow-lg shadow-primary/30 hover:shadow-primary/50 transform hover:-translate-y-0.5 transition-all disabled:opacity-70 disabled:cursor-not-allowed disabled:transform-none flex items-center"
-                >
-                  {loading ? (
-                    <>
-                      <i className="fas fa-circle-notch fa-spin mr-2"></i>
-                      {uploadStatus || 'Processing...'}
-                    </>
-                  ) : (
-                    <>
-                      <i className="fas fa-paper-plane mr-2"></i>
-                      Submit Feedback
-                    </>
-                  )}
-                </button>
-              </div>
-
-            </form>
-          </div>
-        </div>
-      </div>
+        <FormActions>
+          <Button variant="secondary" onClick={() => navigate('/feedback')}>
+            Cancel
+          </Button>
+          <Button type="submit" icon="fas fa-paper-plane" loading={loading}>
+            {loading && uploadStatus ? uploadStatus : 'Submit Feedback'}
+          </Button>
+        </FormActions>
+      </Form>
     </div>
   );
 }

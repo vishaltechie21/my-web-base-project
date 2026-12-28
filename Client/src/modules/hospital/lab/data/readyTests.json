@@ -1,0 +1,260 @@
+[
+  {"name": "Complete Blood Count (CBC)", "code": "CBC", "category": "Haematology", "sample_type": "EDTA blood", "method": "Automated cell counter", "turnaround_hours": 4, "parameters": [
+    {"name": "Haemoglobin", "code": "HB", "section": "Red cells", "type": "number", "unit": "g/dL", "decimals": 1, "ranges": [{"age_unit": "days", "age_from": 0, "age_to": 28, "low": 13.5, "high": 21.5}, {"age_unit": "months", "age_from": 1, "age_to": 5, "low": 9.5, "high": 13.5}, {"age_unit": "months", "age_from": 6, "age_to": 71, "low": 11, "high": 14, "critical_low": 7}, {"age_unit": "years", "age_from": 6, "age_to": 12, "low": 11.5, "high": 15.5, "critical_low": 7}, {"sex": "male", "low": 13, "high": 17, "critical_low": 7, "critical_high": 20}, {"sex": "female", "low": 12, "high": 15, "critical_low": 7, "critical_high": 20}]},
+    {"name": "RBC Count", "code": "RBC", "section": "Red cells", "type": "number", "unit": "million/µL", "decimals": 2, "ranges": [{"sex": "male", "low": 4.5, "high": 5.5}, {"sex": "female", "low": 3.8, "high": 4.8}]},
+    {"name": "Haematocrit (PCV)", "code": "PCV", "section": "Red cells", "type": "number", "unit": "%", "decimals": 1, "ranges": [{"sex": "male", "low": 40, "high": 50}, {"sex": "female", "low": 36, "high": 46}]},
+    {"name": "MCV", "code": "MCV", "section": "Red cells", "type": "number", "unit": "fL", "decimals": 1, "formula": "PCV * 10 / RBC", "ranges": [{"low": 83, "high": 101}]},
+    {"name": "MCH", "code": "MCH", "section": "Red cells", "type": "number", "unit": "pg", "decimals": 1, "formula": "HB * 10 / RBC", "ranges": [{"low": 27, "high": 32}]},
+    {"name": "MCHC", "code": "MCHC", "section": "Red cells", "type": "number", "unit": "g/dL", "decimals": 1, "formula": "HB * 100 / PCV", "ranges": [{"low": 31.5, "high": 34.5}]},
+    {"name": "RDW-CV", "code": "RDW", "section": "Red cells", "type": "number", "unit": "%", "decimals": 1, "ranges": [{"low": 11.6, "high": 14}]},
+    {"name": "Total WBC Count", "code": "TLC", "section": "White cells", "type": "number", "unit": "/µL", "decimals": 0, "ranges": [{"low": 4000, "high": 11000, "critical_low": 2000, "critical_high": 30000}, {"age_unit": "days", "age_from": 0, "age_to": 28, "low": 10000, "high": 26000}, {"age_unit": "months", "age_from": 1, "age_to": 23, "low": 6000, "high": 16000}, {"age_unit": "years", "age_from": 2, "age_to": 5, "low": 5000, "high": 15000}, {"age_unit": "years", "age_from": 6, "age_to": 12, "low": 5000, "high": 13000}]},
+    {"name": "Neutrophils", "code": "NEUT", "section": "White cells", "type": "number", "unit": "%", "decimals": 0, "ranges": [{"low": 40, "high": 80}]},
+    {"name": "Lymphocytes", "code": "LYMPH", "section": "White cells", "type": "number", "unit": "%", "decimals": 0, "ranges": [{"low": 20, "high": 40}]},
+    {"name": "Monocytes", "code": "MONO", "section": "White cells", "type": "number", "unit": "%", "decimals": 0, "ranges": [{"low": 2, "high": 10}]},
+    {"name": "Eosinophils", "code": "EOS", "section": "White cells", "type": "number", "unit": "%", "decimals": 0, "ranges": [{"low": 1, "high": 6}]},
+    {"name": "Basophils", "code": "BASO", "section": "White cells", "type": "number", "unit": "%", "decimals": 0, "ranges": [{"low": 0, "high": 2}]},
+    {"name": "Absolute Neutrophil Count", "code": "ANC", "section": "White cells", "type": "number", "unit": "/µL", "decimals": 0, "formula": "TLC * NEUT / 100", "ranges": [{"low": 2000, "high": 7000, "critical_low": 500}]},
+    {"name": "Absolute Lymphocyte Count", "code": "ALC", "section": "White cells", "type": "number", "unit": "/µL", "decimals": 0, "formula": "TLC * LYMPH / 100", "ranges": [{"low": 1000, "high": 3000}]},
+    {"name": "Absolute Eosinophil Count", "code": "AEC", "section": "White cells", "type": "number", "unit": "/µL", "decimals": 0, "formula": "TLC * EOS / 100", "ranges": [{"low": 20, "high": 500}]},
+    {"name": "Platelet Count", "code": "PLT", "section": "Platelets", "type": "number", "unit": "/µL", "decimals": 0, "ranges": [{"low": 150000, "high": 410000, "critical_low": 20000, "critical_high": 1000000}]}
+  ]},
+  {"name": "Haemoglobin (Hb)", "code": "HB", "category": "Haematology", "sample_type": "EDTA blood", "method": "Automated cell counter", "turnaround_hours": 2, "parameters": [
+    {"name": "Haemoglobin", "type": "number", "unit": "g/dL", "decimals": 1, "ranges": [{"age_unit": "months", "age_from": 6, "age_to": 71, "low": 11, "high": 14, "critical_low": 7}, {"age_unit": "years", "age_from": 6, "age_to": 12, "low": 11.5, "high": 15.5, "critical_low": 7}, {"sex": "male", "low": 13, "high": 17, "critical_low": 7, "critical_high": 20}, {"sex": "female", "low": 12, "high": 15, "critical_low": 7, "critical_high": 20}]}
+  ]},
+  {"name": "Platelet Count", "code": "PLT", "category": "Haematology", "sample_type": "EDTA blood", "method": "Automated cell counter", "turnaround_hours": 2, "parameters": [
+    {"name": "Platelet Count", "type": "number", "unit": "/µL", "decimals": 0, "ranges": [{"low": 150000, "high": 410000, "critical_low": 20000, "critical_high": 1000000}]}
+  ]},
+  {"name": "ESR", "code": "ESR", "category": "Haematology", "sample_type": "EDTA blood", "method": "Westergren", "turnaround_hours": 3, "parameters": [
+    {"name": "ESR", "type": "number", "unit": "mm in 1st hour", "decimals": 0, "ranges": [{"sex": "male", "high": 15}, {"sex": "male", "age_unit": "years", "age_from": 51, "high": 20}, {"sex": "female", "high": 20}, {"sex": "female", "age_unit": "years", "age_from": 51, "high": 30}]}
+  ]},
+  {"name": "Peripheral Blood Smear", "code": "PBS", "category": "Haematology", "sample_type": "EDTA blood", "method": "Leishman stain, microscopy", "turnaround_hours": 24, "parameters": [
+    {"name": "RBC morphology", "type": "text", "ranges": []},
+    {"name": "WBC morphology", "type": "text", "ranges": []},
+    {"name": "Platelets", "type": "text", "ranges": []},
+    {"name": "Parasites", "type": "text", "normal": "Not seen", "ranges": []},
+    {"name": "Impression", "type": "text", "ranges": []}
+  ]},
+  {"name": "Reticulocyte Count", "code": "RETIC", "category": "Haematology", "sample_type": "EDTA blood", "method": "Supravital stain, microscopy", "turnaround_hours": 24, "parameters": [
+    {"name": "Reticulocyte Count", "type": "number", "unit": "%", "decimals": 1, "ranges": [{"low": 0.5, "high": 2.5}]}
+  ]},
+  {"name": "Blood Group (ABO and Rh)", "code": "BGRP", "category": "Haematology", "sample_type": "EDTA blood", "method": "Slide or tube agglutination", "turnaround_hours": 2, "parameters": [
+    {"name": "ABO Group", "type": "choice", "choices": ["A", "B", "AB", "O"], "ranges": []},
+    {"name": "Rh Factor", "type": "choice", "choices": ["Positive", "Negative"], "ranges": []}
+  ]},
+  {"name": "Bleeding and Clotting Time", "code": "BTCT", "category": "Haematology", "sample_type": "Finger prick", "turnaround_hours": 1, "parameters": [
+    {"name": "Bleeding Time", "type": "number", "unit": "minutes", "decimals": 1, "method": "Ivy", "ranges": [{"low": 2, "high": 7}]},
+    {"name": "Clotting Time", "type": "number", "unit": "minutes", "decimals": 1, "method": "Lee and White", "ranges": [{"low": 4, "high": 9}]}
+  ]},
+  {"name": "Prothrombin Time (PT-INR)", "code": "PT", "category": "Haematology", "sample_type": "Citrate plasma", "method": "Clot detection", "turnaround_hours": 4, "parameters": [
+    {"name": "Prothrombin Time, patient", "code": "PT", "type": "number", "unit": "seconds", "decimals": 1, "ranges": [{"low": 11, "high": 13.5}]},
+    {"name": "Prothrombin Time, control", "type": "number", "unit": "seconds", "decimals": 1, "ranges": []},
+    {"name": "INR", "code": "INR", "type": "number", "decimals": 2, "ranges": [{"low": 0.8, "high": 1.2, "critical_high": 5, "text": "0.80 - 1.20\nOn warfarin: usually 2.0 - 3.0"}]}
+  ]},
+  {"name": "APTT", "code": "APTT", "category": "Haematology", "sample_type": "Citrate plasma", "method": "Clot detection", "turnaround_hours": 4, "parameters": [
+    {"name": "APTT, patient", "code": "APTT", "type": "number", "unit": "seconds", "decimals": 1, "ranges": [{"low": 25, "high": 35, "critical_high": 100}]},
+    {"name": "APTT, control", "type": "number", "unit": "seconds", "decimals": 1, "ranges": []}
+  ]},
+  {"name": "D-Dimer", "code": "DDIMER", "category": "Haematology", "sample_type": "Citrate plasma", "method": "Immunoturbidimetry", "turnaround_hours": 4, "parameters": [
+    {"name": "D-Dimer", "type": "number", "unit": "ng/mL FEU", "decimals": 0, "ranges": [{"high": 500}]}
+  ]},
+  {"name": "Blood Sugar Fasting (FBS)", "code": "FBS", "category": "Biochemistry", "sample_type": "Fluoride plasma", "method": "GOD-POD", "turnaround_hours": 2, "parameters": [
+    {"name": "Glucose, fasting", "type": "number", "unit": "mg/dL", "decimals": 0, "ranges": [{"low": 70, "high": 99, "critical_low": 40, "critical_high": 500, "text": "Normal: 70 - 99\nPrediabetes: 100 - 125\nDiabetes: 126 or more"}]}
+  ]},
+  {"name": "Blood Sugar Post Prandial (PPBS)", "code": "PPBS", "category": "Biochemistry", "sample_type": "Fluoride plasma", "method": "GOD-POD", "turnaround_hours": 2, "parameters": [
+    {"name": "Glucose, 2 hours after food", "type": "number", "unit": "mg/dL", "decimals": 0, "ranges": [{"low": 70, "high": 139, "critical_low": 40, "critical_high": 500, "text": "Normal: below 140\nPrediabetes: 140 - 199\nDiabetes: 200 or more"}]}
+  ]},
+  {"name": "Blood Sugar Random (RBS)", "code": "RBS", "category": "Biochemistry", "sample_type": "Fluoride plasma", "method": "GOD-POD", "turnaround_hours": 2, "parameters": [
+    {"name": "Glucose, random", "type": "number", "unit": "mg/dL", "decimals": 0, "ranges": [{"low": 70, "high": 139, "critical_low": 40, "critical_high": 500}]}
+  ]},
+  {"name": "HbA1c", "code": "HBA1C", "category": "Biochemistry", "sample_type": "EDTA blood", "method": "HPLC", "turnaround_hours": 6, "parameters": [
+    {"name": "HbA1c", "code": "A1C", "type": "number", "unit": "%", "decimals": 1, "ranges": [{"high": 5.6, "text": "Normal: below 5.7\nPrediabetes: 5.7 - 6.4\nDiabetes: 6.5 or more"}]},
+    {"name": "Estimated Average Glucose", "code": "EAG", "type": "number", "unit": "mg/dL", "decimals": 0, "formula": "28.7 * A1C - 46.7", "ranges": []}
+  ]},
+  {"name": "Lipid Profile", "code": "LIPID", "category": "Biochemistry", "sample_type": "Serum", "description": "If triglycerides are above 400 the LDL and VLDL sums are not valid: clear them, or measure LDL directly.", "turnaround_hours": 6, "parameters": [
+    {"name": "Total Cholesterol", "code": "TC", "type": "number", "unit": "mg/dL", "decimals": 0, "method": "CHOD-PAP", "ranges": [{"high": 199, "text": "Desirable: below 200\nBorderline: 200 - 239\nHigh: 240 or more"}]},
+    {"name": "Triglycerides", "code": "TG", "type": "number", "unit": "mg/dL", "decimals": 0, "method": "GPO-PAP", "ranges": [{"high": 149, "text": "Normal: below 150\nBorderline: 150 - 199\nHigh: 200 - 499\nVery high: 500 or more"}]},
+    {"name": "HDL Cholesterol", "code": "HDL", "type": "number", "unit": "mg/dL", "decimals": 0, "method": "Direct", "ranges": [{"sex": "male", "low": 40}, {"sex": "female", "low": 50}]},
+    {"name": "LDL Cholesterol", "code": "LDL", "type": "number", "unit": "mg/dL", "decimals": 0, "method": "Calculated", "formula": "TC - HDL - TG / 5", "ranges": [{"high": 129, "text": "Optimal: below 100\nNear optimal: 100 - 129\nBorderline: 130 - 159\nHigh: 160 or more"}]},
+    {"name": "VLDL Cholesterol", "code": "VLDL", "type": "number", "unit": "mg/dL", "decimals": 0, "method": "Calculated", "formula": "TG / 5", "ranges": [{"high": 30}]},
+    {"name": "Non-HDL Cholesterol", "code": "NHDL", "type": "number", "unit": "mg/dL", "decimals": 0, "method": "Calculated", "formula": "TC - HDL", "ranges": [{"high": 129}]},
+    {"name": "Total Cholesterol / HDL Ratio", "code": "RATIO", "type": "number", "decimals": 1, "method": "Calculated", "formula": "TC / HDL", "ranges": [{"high": 5}]}
+  ]},
+  {"name": "Liver Function Test (LFT)", "code": "LFT", "category": "Biochemistry", "sample_type": "Serum", "turnaround_hours": 6, "parameters": [
+    {"name": "Bilirubin, total", "code": "TBIL", "type": "number", "unit": "mg/dL", "decimals": 2, "method": "Diazo", "ranges": [{"low": 0.3, "high": 1.2, "critical_high": 15}]},
+    {"name": "Bilirubin, direct", "code": "DBIL", "type": "number", "unit": "mg/dL", "decimals": 2, "method": "Diazo", "ranges": [{"high": 0.3}]},
+    {"name": "Bilirubin, indirect", "code": "IBIL", "type": "number", "unit": "mg/dL", "decimals": 2, "method": "Calculated", "formula": "TBIL - DBIL", "ranges": [{"high": 0.9}]},
+    {"name": "SGOT (AST)", "code": "AST", "type": "number", "unit": "U/L", "decimals": 0, "method": "IFCC", "ranges": [{"high": 40}]},
+    {"name": "SGPT (ALT)", "code": "ALT", "type": "number", "unit": "U/L", "decimals": 0, "method": "IFCC", "ranges": [{"high": 40}]},
+    {"name": "Alkaline Phosphatase", "code": "ALP", "type": "number", "unit": "U/L", "decimals": 0, "method": "IFCC", "ranges": [{"age_unit": "years", "age_from": 1, "age_to": 9, "low": 142, "high": 335}, {"age_unit": "years", "age_from": 10, "age_to": 12, "low": 129, "high": 417}, {"sex": "male", "low": 40, "high": 129}, {"sex": "female", "low": 35, "high": 104}]},
+    {"name": "GGT", "code": "GGT", "type": "number", "unit": "U/L", "decimals": 0, "method": "IFCC", "ranges": [{"sex": "male", "high": 55}, {"sex": "female", "high": 38}]},
+    {"name": "Total Protein", "code": "TP", "type": "number", "unit": "g/dL", "decimals": 1, "method": "Biuret", "ranges": [{"low": 6.4, "high": 8.3}]},
+    {"name": "Albumin", "code": "ALB", "type": "number", "unit": "g/dL", "decimals": 1, "method": "BCG", "ranges": [{"low": 3.5, "high": 5.2}]},
+    {"name": "Globulin", "code": "GLOB", "type": "number", "unit": "g/dL", "decimals": 1, "method": "Calculated", "formula": "TP - ALB", "ranges": [{"low": 2, "high": 3.5}]},
+    {"name": "A/G Ratio", "code": "AG", "type": "number", "decimals": 1, "method": "Calculated", "formula": "ALB / (TP - ALB)", "ranges": [{"low": 1.1, "high": 2.2}]}
+  ]},
+  {"name": "Kidney Function Test (KFT)", "code": "KFT", "category": "Biochemistry", "sample_type": "Serum", "turnaround_hours": 6, "parameters": [
+    {"name": "Urea", "code": "UREA", "type": "number", "unit": "mg/dL", "decimals": 0, "method": "Urease GLDH", "ranges": [{"low": 15, "high": 40}]},
+    {"name": "Blood Urea Nitrogen (BUN)", "code": "BUN", "type": "number", "unit": "mg/dL", "decimals": 1, "method": "Calculated", "formula": "UREA * 0.467", "ranges": [{"low": 7, "high": 19}]},
+    {"name": "Creatinine", "code": "CREAT", "type": "number", "unit": "mg/dL", "decimals": 2, "method": "Modified Jaffe", "ranges": [{"age_unit": "years", "age_from": 1, "age_to": 12, "low": 0.3, "high": 0.7}, {"sex": "male", "low": 0.7, "high": 1.3}, {"sex": "female", "low": 0.6, "high": 1.1}]},
+    {"name": "Uric Acid", "code": "UA", "type": "number", "unit": "mg/dL", "decimals": 1, "method": "Uricase", "ranges": [{"sex": "male", "low": 3.5, "high": 7.2}, {"sex": "female", "low": 2.6, "high": 6}]},
+    {"name": "Sodium", "code": "NA_S", "type": "number", "unit": "mmol/L", "decimals": 0, "method": "ISE", "ranges": [{"low": 135, "high": 145, "critical_low": 120, "critical_high": 160}]},
+    {"name": "Potassium", "code": "K", "type": "number", "unit": "mmol/L", "decimals": 1, "method": "ISE", "ranges": [{"low": 3.5, "high": 5.1, "critical_low": 2.5, "critical_high": 6.5}]},
+    {"name": "Chloride", "code": "CL", "type": "number", "unit": "mmol/L", "decimals": 0, "method": "ISE", "ranges": [{"low": 98, "high": 107}]},
+    {"name": "Calcium", "code": "CA", "type": "number", "unit": "mg/dL", "decimals": 1, "method": "Arsenazo III", "ranges": [{"low": 8.6, "high": 10.2, "critical_low": 6, "critical_high": 13}]},
+    {"name": "Phosphorus", "code": "PHOS", "type": "number", "unit": "mg/dL", "decimals": 1, "method": "Molybdate", "ranges": [{"low": 2.5, "high": 4.5}]}
+  ]},
+  {"name": "Serum Creatinine", "code": "CREAT", "category": "Biochemistry", "sample_type": "Serum", "method": "Modified Jaffe", "turnaround_hours": 4, "parameters": [
+    {"name": "Creatinine", "type": "number", "unit": "mg/dL", "decimals": 2, "ranges": [{"age_unit": "years", "age_from": 1, "age_to": 12, "low": 0.3, "high": 0.7}, {"sex": "male", "low": 0.7, "high": 1.3}, {"sex": "female", "low": 0.6, "high": 1.1}]}
+  ]},
+  {"name": "Blood Urea", "code": "UREA", "category": "Biochemistry", "sample_type": "Serum", "method": "Urease GLDH", "turnaround_hours": 4, "parameters": [
+    {"name": "Urea", "type": "number", "unit": "mg/dL", "decimals": 0, "ranges": [{"low": 15, "high": 40}]}
+  ]},
+  {"name": "Uric Acid", "code": "URIC", "category": "Biochemistry", "sample_type": "Serum", "method": "Uricase", "turnaround_hours": 4, "parameters": [
+    {"name": "Uric Acid", "type": "number", "unit": "mg/dL", "decimals": 1, "ranges": [{"sex": "male", "low": 3.5, "high": 7.2}, {"sex": "female", "low": 2.6, "high": 6}]}
+  ]},
+  {"name": "Serum Electrolytes", "code": "ELEC", "category": "Biochemistry", "sample_type": "Serum", "method": "ISE", "turnaround_hours": 3, "parameters": [
+    {"name": "Sodium", "code": "NA_S", "type": "number", "unit": "mmol/L", "decimals": 0, "method": "ISE", "ranges": [{"low": 135, "high": 145, "critical_low": 120, "critical_high": 160}]},
+    {"name": "Potassium", "code": "K", "type": "number", "unit": "mmol/L", "decimals": 1, "method": "ISE", "ranges": [{"low": 3.5, "high": 5.1, "critical_low": 2.5, "critical_high": 6.5}]},
+    {"name": "Chloride", "code": "CL", "type": "number", "unit": "mmol/L", "decimals": 0, "method": "ISE", "ranges": [{"low": 98, "high": 107}]}
+  ]},
+  {"name": "Serum Calcium", "code": "CALC", "category": "Biochemistry", "sample_type": "Serum", "method": "Arsenazo III", "turnaround_hours": 4, "parameters": [
+    {"name": "Calcium", "code": "CA", "type": "number", "unit": "mg/dL", "decimals": 1, "method": "Arsenazo III", "ranges": [{"low": 8.6, "high": 10.2, "critical_low": 6, "critical_high": 13}]}
+  ]},
+  {"name": "Serum Amylase", "code": "AMYL", "category": "Biochemistry", "sample_type": "Serum", "method": "CNPG3", "turnaround_hours": 4, "parameters": [
+    {"name": "Amylase", "type": "number", "unit": "U/L", "decimals": 0, "ranges": [{"low": 28, "high": 100}]}
+  ]},
+  {"name": "Serum Lipase", "code": "LIPASE", "category": "Biochemistry", "sample_type": "Serum", "method": "Enzymatic colour", "turnaround_hours": 4, "parameters": [
+    {"name": "Lipase", "type": "number", "unit": "U/L", "decimals": 0, "ranges": [{"low": 13, "high": 60}]}
+  ]},
+  {"name": "Iron Studies", "code": "IRON", "category": "Biochemistry", "sample_type": "Serum", "method": "Ferrozine", "turnaround_hours": 24, "parameters": [
+    {"name": "Iron", "code": "FE", "type": "number", "unit": "µg/dL", "decimals": 0, "ranges": [{"sex": "male", "low": 65, "high": 175}, {"sex": "female", "low": 50, "high": 170}]},
+    {"name": "TIBC", "code": "TIBC", "type": "number", "unit": "µg/dL", "decimals": 0, "ranges": [{"low": 250, "high": 450}]},
+    {"name": "Transferrin Saturation", "code": "TSAT", "type": "number", "unit": "%", "decimals": 0, "formula": "FE * 100 / TIBC", "ranges": [{"low": 20, "high": 50}]}
+  ]},
+  {"name": "Ferritin", "code": "FERR", "category": "Immunoassay", "sample_type": "Serum", "method": "CLIA", "turnaround_hours": 24, "parameters": [
+    {"name": "Ferritin", "type": "number", "unit": "ng/mL", "decimals": 1, "ranges": [{"sex": "male", "low": 30, "high": 400}, {"sex": "female", "low": 13, "high": 150}]}
+  ]},
+  {"name": "CK-MB", "code": "CKMB", "category": "Biochemistry", "sample_type": "Serum", "method": "Immunoinhibition", "turnaround_hours": 2, "parameters": [
+    {"name": "CK-MB", "type": "number", "unit": "U/L", "decimals": 0, "ranges": [{"high": 25}]}
+  ]},
+  {"name": "Troponin I (rapid card)", "code": "TROPI", "category": "Serology", "sample_type": "Serum", "method": "Immunochromatography", "turnaround_hours": 1, "parameters": [
+    {"name": "Troponin I", "type": "choice", "choices": ["Negative", "Positive"], "normal": "Negative", "ranges": []}
+  ]},
+  {"name": "Thyroid Profile (T3, T4, TSH)", "code": "TFT", "category": "Immunoassay", "sample_type": "Serum", "method": "CLIA", "description": "In pregnancy TSH ranges change with each trimester.", "turnaround_hours": 24, "parameters": [
+    {"name": "T3, total", "code": "T3", "type": "number", "unit": "ng/mL", "decimals": 2, "ranges": [{"low": 0.8, "high": 2}]},
+    {"name": "T4, total", "code": "T4", "type": "number", "unit": "µg/dL", "decimals": 1, "ranges": [{"low": 5.1, "high": 14.1}]},
+    {"name": "TSH", "code": "TSH", "type": "number", "unit": "µIU/mL", "decimals": 2, "ranges": [{"low": 0.4, "high": 4.5}]}
+  ]},
+  {"name": "TSH", "code": "TSH", "category": "Immunoassay", "sample_type": "Serum", "method": "CLIA", "description": "In pregnancy TSH ranges change with each trimester.", "turnaround_hours": 24, "parameters": [
+    {"name": "TSH", "type": "number", "unit": "µIU/mL", "decimals": 2, "ranges": [{"low": 0.4, "high": 4.5}]}
+  ]},
+  {"name": "Free T3 and Free T4", "code": "FT3FT4", "category": "Immunoassay", "sample_type": "Serum", "method": "CLIA", "turnaround_hours": 24, "parameters": [
+    {"name": "Free T3", "type": "number", "unit": "pg/mL", "decimals": 2, "ranges": [{"low": 2, "high": 4.4}]},
+    {"name": "Free T4", "type": "number", "unit": "ng/dL", "decimals": 2, "ranges": [{"low": 0.93, "high": 1.7}]}
+  ]},
+  {"name": "Vitamin D (25-OH)", "code": "VITD", "category": "Immunoassay", "sample_type": "Serum", "method": "CLIA", "turnaround_hours": 24, "parameters": [
+    {"name": "Vitamin D, 25-hydroxy", "type": "number", "unit": "ng/mL", "decimals": 1, "ranges": [{"low": 30, "high": 100, "text": "Deficient: below 20\nInsufficient: 20 - 29\nSufficient: 30 - 100"}]}
+  ]},
+  {"name": "Vitamin B12", "code": "B12", "category": "Immunoassay", "sample_type": "Serum", "method": "CLIA", "turnaround_hours": 24, "parameters": [
+    {"name": "Vitamin B12", "type": "number", "unit": "pg/mL", "decimals": 0, "ranges": [{"low": 211, "high": 946}]}
+  ]},
+  {"name": "Prolactin", "code": "PRL", "category": "Immunoassay", "sample_type": "Serum", "method": "CLIA", "turnaround_hours": 24, "parameters": [
+    {"name": "Prolactin", "type": "number", "unit": "ng/mL", "decimals": 1, "ranges": [{"sex": "male", "low": 4, "high": 15.2}, {"sex": "female", "low": 4.8, "high": 23.3}]}
+  ]},
+  {"name": "PSA, total", "code": "PSA", "category": "Immunoassay", "sample_type": "Serum", "method": "CLIA", "turnaround_hours": 24, "parameters": [
+    {"name": "PSA, total", "type": "number", "unit": "ng/mL", "decimals": 2, "ranges": [{"high": 4}]}
+  ]},
+  {"name": "C-Reactive Protein (CRP)", "code": "CRP", "category": "Serology", "sample_type": "Serum", "method": "Immunoturbidimetry", "turnaround_hours": 4, "parameters": [
+    {"name": "CRP", "type": "number", "unit": "mg/L", "decimals": 1, "ranges": [{"high": 5}]}
+  ]},
+  {"name": "Rheumatoid Factor (RA)", "code": "RA", "category": "Serology", "sample_type": "Serum", "method": "Immunoturbidimetry", "turnaround_hours": 6, "parameters": [
+    {"name": "Rheumatoid Factor", "type": "number", "unit": "IU/mL", "decimals": 0, "ranges": [{"high": 14}]}
+  ]},
+  {"name": "ASO Titre", "code": "ASO", "category": "Serology", "sample_type": "Serum", "method": "Immunoturbidimetry", "turnaround_hours": 6, "parameters": [
+    {"name": "ASO", "type": "number", "unit": "IU/mL", "decimals": 0, "ranges": [{"high": 200}]}
+  ]},
+  {"name": "Widal Test", "code": "WIDAL", "category": "Serology", "sample_type": "Serum", "method": "Slide agglutination", "turnaround_hours": 4, "parameters": [
+    {"name": "S. Typhi O", "type": "choice", "choices": ["Below 1:20", "1:20", "1:40", "1:80", "1:160", "1:320"], "ranges": [{"text": "Significant: 1:80 or more"}]},
+    {"name": "S. Typhi H", "type": "choice", "choices": ["Below 1:20", "1:20", "1:40", "1:80", "1:160", "1:320"], "ranges": [{"text": "Significant: 1:160 or more"}]},
+    {"name": "S. Paratyphi AH", "type": "choice", "choices": ["Below 1:20", "1:20", "1:40", "1:80", "1:160", "1:320"], "ranges": [{"text": "Significant: 1:160 or more"}]},
+    {"name": "S. Paratyphi BH", "type": "choice", "choices": ["Below 1:20", "1:20", "1:40", "1:80", "1:160", "1:320"], "ranges": [{"text": "Significant: 1:160 or more"}]}
+  ]},
+  {"name": "Typhoid IgM / IgG (rapid)", "code": "TYPHI", "category": "Serology", "sample_type": "Serum", "method": "Immunochromatography", "turnaround_hours": 2, "parameters": [
+    {"name": "Typhoid IgM", "type": "choice", "choices": ["Negative", "Positive"], "normal": "Negative", "ranges": []},
+    {"name": "Typhoid IgG", "type": "choice", "choices": ["Negative", "Positive"], "normal": "Negative", "ranges": []}
+  ]},
+  {"name": "Dengue NS1, IgM and IgG", "code": "DENGUE", "category": "Serology", "sample_type": "Serum", "method": "Immunochromatography", "turnaround_hours": 2, "parameters": [
+    {"name": "Dengue NS1 Antigen", "type": "choice", "choices": ["Negative", "Positive"], "normal": "Negative", "ranges": []},
+    {"name": "Dengue IgM", "type": "choice", "choices": ["Negative", "Positive"], "normal": "Negative", "ranges": []},
+    {"name": "Dengue IgG", "type": "choice", "choices": ["Negative", "Positive"], "normal": "Negative", "ranges": []}
+  ]},
+  {"name": "Malaria Antigen (rapid)", "code": "MALAG", "category": "Serology", "sample_type": "EDTA blood", "method": "Immunochromatography", "turnaround_hours": 1, "parameters": [
+    {"name": "P. falciparum", "type": "choice", "choices": ["Negative", "Positive"], "normal": "Negative", "ranges": []},
+    {"name": "P. vivax", "type": "choice", "choices": ["Negative", "Positive"], "normal": "Negative", "ranges": []}
+  ]},
+  {"name": "Malaria Parasite (smear)", "code": "MP", "category": "Haematology", "sample_type": "EDTA blood", "method": "Thick and thin smear, microscopy", "turnaround_hours": 4, "parameters": [
+    {"name": "Malaria Parasite", "type": "text", "normal": "Not seen", "ranges": []}
+  ]},
+  {"name": "HIV 1 and 2", "code": "HIV", "category": "Serology", "sample_type": "Serum", "method": "Rapid card or ELISA", "description": "Reactive results need the national confirmation steps and counselling before they are told to the patient.", "turnaround_hours": 4, "parameters": [
+    {"name": "HIV 1 and 2 Antibodies", "type": "choice", "choices": ["Non-reactive", "Reactive"], "normal": "Non-reactive", "ranges": []}
+  ]},
+  {"name": "HBsAg", "code": "HBSAG", "category": "Serology", "sample_type": "Serum", "method": "Rapid card or ELISA", "turnaround_hours": 4, "parameters": [
+    {"name": "HBsAg", "type": "choice", "choices": ["Non-reactive", "Reactive"], "normal": "Non-reactive", "ranges": []}
+  ]},
+  {"name": "Anti-HCV", "code": "HCV", "category": "Serology", "sample_type": "Serum", "method": "Rapid card or ELISA", "turnaround_hours": 4, "parameters": [
+    {"name": "Anti-HCV", "type": "choice", "choices": ["Non-reactive", "Reactive"], "normal": "Non-reactive", "ranges": []}
+  ]},
+  {"name": "VDRL / RPR", "code": "VDRL", "category": "Serology", "sample_type": "Serum", "method": "Flocculation", "turnaround_hours": 4, "parameters": [
+    {"name": "VDRL / RPR", "type": "choice", "choices": ["Non-reactive", "Reactive"], "normal": "Non-reactive", "ranges": []}
+  ]},
+  {"name": "Urine Routine and Microscopy", "code": "URINE", "category": "Clinical Pathology", "sample_type": "Urine", "method": "Reagent strip and microscopy", "turnaround_hours": 3, "parameters": [
+    {"name": "Colour", "section": "Physical examination", "type": "choice", "choices": ["Pale yellow", "Yellow", "Dark yellow", "Amber", "Red", "Brown", "Colourless"], "ranges": []},
+    {"name": "Appearance", "section": "Physical examination", "type": "choice", "choices": ["Clear", "Slightly hazy", "Hazy", "Turbid"], "normal": "Clear", "ranges": []},
+    {"name": "Specific Gravity", "section": "Physical examination", "type": "number", "decimals": 3, "ranges": [{"low": 1.005, "high": 1.03}]},
+    {"name": "pH", "section": "Physical examination", "type": "number", "decimals": 1, "ranges": [{"low": 4.6, "high": 8}]},
+    {"name": "Protein", "section": "Chemical examination", "type": "choice", "choices": ["Negative", "Trace", "1+", "2+", "3+", "4+"], "normal": "Negative", "ranges": []},
+    {"name": "Glucose", "section": "Chemical examination", "type": "choice", "choices": ["Negative", "Trace", "1+", "2+", "3+", "4+"], "normal": "Negative", "ranges": []},
+    {"name": "Ketones", "section": "Chemical examination", "type": "choice", "choices": ["Negative", "Trace", "1+", "2+", "3+", "4+"], "normal": "Negative", "ranges": []},
+    {"name": "Bilirubin", "section": "Chemical examination", "type": "choice", "choices": ["Negative", "Positive"], "normal": "Negative", "ranges": []},
+    {"name": "Urobilinogen", "section": "Chemical examination", "type": "choice", "choices": ["Normal", "Increased"], "normal": "Normal", "ranges": []},
+    {"name": "Blood", "section": "Chemical examination", "type": "choice", "choices": ["Negative", "Trace", "1+", "2+", "3+", "4+"], "normal": "Negative", "ranges": []},
+    {"name": "Nitrite", "section": "Chemical examination", "type": "choice", "choices": ["Negative", "Positive"], "normal": "Negative", "ranges": []},
+    {"name": "Leukocyte Esterase", "section": "Chemical examination", "type": "choice", "choices": ["Negative", "Trace", "1+", "2+", "3+", "4+"], "normal": "Negative", "ranges": []},
+    {"name": "Pus Cells", "section": "Microscopic examination", "type": "text", "unit": "/HPF", "ranges": [{"text": "0 - 5"}]},
+    {"name": "Red Blood Cells", "section": "Microscopic examination", "type": "text", "unit": "/HPF", "ranges": [{"text": "0 - 2"}]},
+    {"name": "Epithelial Cells", "section": "Microscopic examination", "type": "text", "unit": "/HPF", "ranges": [{"text": "0 - 5"}]},
+    {"name": "Casts", "section": "Microscopic examination", "type": "text", "normal": "Nil", "ranges": []},
+    {"name": "Crystals", "section": "Microscopic examination", "type": "text", "normal": "Nil", "ranges": []},
+    {"name": "Bacteria", "section": "Microscopic examination", "type": "text", "normal": "Nil", "ranges": []}
+  ]},
+  {"name": "Urine Pregnancy Test", "code": "UPT", "category": "Clinical Pathology", "sample_type": "Urine", "method": "Immunochromatography", "turnaround_hours": 1, "parameters": [
+    {"name": "Urine hCG", "type": "choice", "choices": ["Negative", "Positive"], "ranges": []}
+  ]},
+  {"name": "Stool Routine and Microscopy", "code": "STOOL", "category": "Clinical Pathology", "sample_type": "Stool", "method": "Microscopy", "turnaround_hours": 6, "parameters": [
+    {"name": "Colour", "section": "Physical examination", "type": "choice", "choices": ["Brown", "Yellow", "Green", "Black", "Red", "Clay"], "ranges": []},
+    {"name": "Consistency", "section": "Physical examination", "type": "choice", "choices": ["Formed", "Semi-formed", "Loose", "Watery"], "normal": "Formed", "ranges": []},
+    {"name": "Mucus", "section": "Physical examination", "type": "choice", "choices": ["Absent", "Present"], "normal": "Absent", "ranges": []},
+    {"name": "Visible Blood", "section": "Physical examination", "type": "choice", "choices": ["Absent", "Present"], "normal": "Absent", "ranges": []},
+    {"name": "Occult Blood", "section": "Chemical examination", "type": "choice", "choices": ["Negative", "Positive"], "normal": "Negative", "ranges": []},
+    {"name": "Pus Cells", "section": "Microscopic examination", "type": "text", "unit": "/HPF", "ranges": [{"text": "0 - 5"}]},
+    {"name": "Red Blood Cells", "section": "Microscopic examination", "type": "text", "unit": "/HPF", "normal": "Nil", "ranges": []},
+    {"name": "Ova", "section": "Microscopic examination", "type": "text", "normal": "Not seen", "ranges": []},
+    {"name": "Cysts", "section": "Microscopic examination", "type": "text", "normal": "Not seen", "ranges": []},
+    {"name": "Trophozoites", "section": "Microscopic examination", "type": "text", "normal": "Not seen", "ranges": []}
+  ]},
+  {"name": "Semen Analysis", "code": "SEMEN", "category": "Clinical Pathology", "sample_type": "Semen", "method": "WHO manual, 6th edition", "turnaround_hours": 6, "parameters": [
+    {"name": "Volume", "code": "VOL", "section": "Physical examination", "type": "number", "unit": "mL", "decimals": 1, "ranges": [{"low": 1.4}]},
+    {"name": "pH", "section": "Physical examination", "type": "number", "decimals": 1, "ranges": [{"low": 7.2}]},
+    {"name": "Sperm Concentration", "code": "CONC", "section": "Microscopic examination", "type": "number", "unit": "million/mL", "decimals": 0, "ranges": [{"low": 16}]},
+    {"name": "Total Sperm Count", "code": "TOTAL", "section": "Microscopic examination", "type": "number", "unit": "million", "decimals": 0, "formula": "VOL * CONC", "ranges": [{"low": 39}]},
+    {"name": "Total Motility", "section": "Microscopic examination", "type": "number", "unit": "%", "decimals": 0, "ranges": [{"low": 42}]},
+    {"name": "Progressive Motility", "section": "Microscopic examination", "type": "number", "unit": "%", "decimals": 0, "ranges": [{"low": 30}]},
+    {"name": "Normal Forms", "section": "Microscopic examination", "type": "number", "unit": "%", "decimals": 0, "ranges": [{"low": 4}]},
+    {"name": "Vitality", "section": "Microscopic examination", "type": "number", "unit": "%", "decimals": 0, "ranges": [{"low": 54}]}
+  ]},
+  {"name": "Full Body Checkup", "code": "PKGFULL", "category": "Packages", "turnaround_hours": 24, "tests": ["Complete Blood Count (CBC)", "ESR", "Blood Sugar Fasting (FBS)", "HbA1c", "Lipid Profile", "Liver Function Test (LFT)", "Kidney Function Test (KFT)", "Thyroid Profile (T3, T4, TSH)", "Vitamin D (25-OH)", "Vitamin B12", "Urine Routine and Microscopy"]},
+  {"name": "Fever Profile", "code": "PKGFEVER", "category": "Packages", "turnaround_hours": 24, "tests": ["Complete Blood Count (CBC)", "C-Reactive Protein (CRP)", "Malaria Antigen (rapid)", "Dengue NS1, IgM and IgG", "Widal Test", "Urine Routine and Microscopy"]},
+  {"name": "Diabetes Profile", "code": "PKGDIAB", "category": "Packages", "turnaround_hours": 24, "tests": ["Blood Sugar Fasting (FBS)", "Blood Sugar Post Prandial (PPBS)", "HbA1c", "Lipid Profile", "Kidney Function Test (KFT)", "Urine Routine and Microscopy"]},
+  {"name": "Antenatal Profile", "code": "PKGANC", "category": "Packages", "turnaround_hours": 24, "tests": ["Complete Blood Count (CBC)", "Blood Group (ABO and Rh)", "Blood Sugar Random (RBS)", "TSH", "HIV 1 and 2", "HBsAg", "Anti-HCV", "VDRL / RPR", "Urine Routine and Microscopy"]},
+  {"name": "Pre-operative Profile", "code": "PKGPREOP", "category": "Packages", "turnaround_hours": 24, "tests": ["Complete Blood Count (CBC)", "Blood Group (ABO and Rh)", "Blood Sugar Random (RBS)", "Kidney Function Test (KFT)", "Prothrombin Time (PT-INR)", "APTT", "HIV 1 and 2", "HBsAg", "Anti-HCV"]}
+]

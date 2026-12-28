@@ -16,6 +16,13 @@ import Avatar from '@shared/components/Avatar'
 
 type DisabledAttemptHandler = (to?: string) => void
 
+/** Administrator pages listed under Organizations. */
+const ORGANIZATION_LINKS = [
+  { to: '/superadmin/organizations/create', icon: 'fa-building-circle-check', label: 'Add Organization' },
+  { to: '/superadmin/organizations/tokens', icon: 'fa-key', label: 'Organization Tokens' },
+  { to: '/superadmin/users', icon: 'fa-users', label: 'Users' },
+]
+
 function NavItem({
   to,
   icon,
@@ -236,6 +243,26 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   }), [navigationGuard.visualDisabled, navigationGuard.disabled, attemptGuardNavigation])
 
   const { data: profile } = useProfile()
+
+  /** What an administrator manages besides the list itself. */
+  const organizationLinks = (afterPick?: () => void) =>
+    profile?.role === 'administrator' &&
+    ORGANIZATION_LINKS.map((link) => (
+      <NavItem
+        key={link.to}
+        to={link.to}
+        icon={<i className={`fas ${link.icon} text-xs`} aria-hidden />}
+        label={link.label}
+        onClick={() => {
+          afterPick?.()
+          onNavigate?.()
+        }}
+        collapsed={false}
+        iconColorClass="text-neutral-400"
+        {...guardProps}
+      />
+    ))
+
   const { hasFeature } = useFeatures()
   const { hasPermission } = usePermissions()
   const { can } = useAuthorizationAccess()
@@ -532,7 +559,9 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   useEffect(() => {
     const path = location.pathname;
     if (path.includes('/dashboard')) setActiveCategory('dashboard');
-    else if (path.includes('/organizations')) setActiveCategory('org');
+    // Before Tasks, which claims every address with /performance in it.
+    else if (path.includes('/tools') || path.startsWith('/settings/') || path.includes('/activity-logs') || path.includes('/active-sessions') || path.includes('/performance-reports') || path.includes('/support-tickets')) setActiveCategory('tools');
+    else if (path.includes('/organizations') || path === '/superadmin/users') setActiveCategory('org');
     else if (path.includes('/subscriptions')) setActiveCategory('subscriptions');
     else if (path.includes('/leads')) setActiveCategory('leads');
     else if (path.includes('/deals')) setActiveCategory('deals');
@@ -541,7 +570,6 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     else if (path.includes('/integrations') || path.includes('/google-ads')) setActiveCategory('integrations');
     else if (path.includes('/inventory')) setActiveCategory('inventory');
     else if (path.includes('/team') || path.includes('/rules') || path.includes('/organization') || path.includes('/channel-partners') || path.includes('/independent-team') || path.includes('/lead-management')) setActiveCategory('team');
-    else if (path.includes('/tools') || path.includes('/activity-logs') || path.includes('/active-sessions') || path.includes('/performance-reports') || path.includes('/support-tickets')) setActiveCategory('tools');
   }, [location.pathname]);
 
   // Width persistence
@@ -1214,17 +1242,19 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
               />
               <div
                 className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                  !collapsed && orgOpen ? 'max-h-16 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+                  !collapsed && orgOpen ? 'max-h-48 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
                 }`}
               >
                 <div className="space-y-1 pl-10">
-                  <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building text-xs" aria-hidden></i>} label="My Organizations" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem end to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building text-xs" aria-hidden></i>} label={profile?.role === 'administrator' ? 'Organizations' : 'My Organizations'} onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                  {organizationLinks()}
                 </div>
               </div>
 
               {collapsed && orgOpen && (
                 <CollapsedDropdown className="w-48">
-                  <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building text-xs" aria-hidden></i>} label="My Organizations" onClick={() => { setOrgOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem end to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building text-xs" aria-hidden></i>} label={profile?.role === 'administrator' ? 'Organizations' : 'My Organizations'} onClick={() => { setOrgOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  {organizationLinks(() => setOrgOpen(false))}
                 </CollapsedDropdown>
               )}
             </div>
@@ -1254,7 +1284,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                   <NavItem
                     to={getRoleBasedRoute('/channel-partners', profile?.role)}
                     icon={<i className="fas fa-handshake text-xs" aria-hidden></i>}
-                    label="Manage Channel Partner"
+                    label="Channel Partners"
                     onClick={onNavigate}
                     collapsed={collapsed}
                     iconColorClass="text-neutral-400"
@@ -1263,7 +1293,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                   <NavItem
                     to={getRoleBasedRoute('/independent-team', profile?.role)}
                     icon={<i className="fas fa-user-friends text-xs" aria-hidden></i>}
-                    label="Manage Independent Team"
+                    label="Independent Agents"
                     onClick={onNavigate}
                     collapsed={collapsed}
                     iconColorClass="text-neutral-400"
@@ -1277,7 +1307,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                   <NavItem
                     to={getRoleBasedRoute('/channel-partners', profile?.role)}
                     icon={<i className="fas fa-handshake text-xs" aria-hidden></i>}
-                    label="Manage Channel Partner"
+                    label="Channel Partners"
                     onClick={() => { setIndependentOpen(false); onNavigate?.(); }}
                     collapsed={false}
                     iconColorClass="text-neutral-400"
@@ -1286,7 +1316,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                   <NavItem
                     to={getRoleBasedRoute('/independent-team', profile?.role)}
                     icon={<i className="fas fa-user-friends text-xs" aria-hidden></i>}
-                    label="Manage Independent Team"
+                    label="Independent Agents"
                     onClick={() => { setIndependentOpen(false); onNavigate?.(); }}
                     collapsed={false}
                     iconColorClass="text-neutral-400"
@@ -1319,8 +1349,8 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
               <div className="space-y-1 pl-10">
                 {profile?.role === 'administrator' ? (
                   <>
-                    <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" aria-hidden></i>} label="Plan Management" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                    <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" aria-hidden></i>} label="Sellers & Subs" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                    <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" aria-hidden></i>} label="Plans" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                    <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" aria-hidden></i>} label="Subscriptions" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                     <NavItem to="/subscriptions/requests" icon={<i className="fas fa-file-invoice text-xs" aria-hidden></i>} label="Subscription Requests" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                   </>
                 ) : (
@@ -1333,8 +1363,8 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
               <CollapsedDropdown className="w-56">
                 {profile?.role === 'administrator' ? (
                   <>
-                    <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" aria-hidden></i>} label="Plan Management" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-                    <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" aria-hidden></i>} label="Sellers & Subs" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                    <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" aria-hidden></i>} label="Plans" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                    <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" aria-hidden></i>} label="Subscriptions" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                     <NavItem to="/subscriptions/requests" icon={<i className="fas fa-file-invoice text-xs" aria-hidden></i>} label="Subscription Requests" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                   </>
                 ) : (
@@ -1360,19 +1390,31 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
             />
             <div
               className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                !collapsed && toolsOpen ? 'max-h-32 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+                !collapsed && toolsOpen ? 'max-h-48 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
               }`}
             >
               <div className="space-y-1 pl-10">
-                <NavItem to="/tools/notification" icon={<i className="fas fa-microchip text-xs" aria-hidden></i>} label="Comm. Test" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                <NavItem to="/tools/notification" icon={<i className="fas fa-microchip text-xs" aria-hidden></i>} label="Communication Test" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                 <NavItem to="/activity-logs" icon={<i className="fas fa-file-signature text-xs" aria-hidden></i>} label="Activity Logs" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                {profile?.role === 'administrator' && (
+                  <>
+                    <NavItem to="/settings/print-formats" icon={<i className="fas fa-print text-xs" aria-hidden />} label="Print Formats" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                    <NavItem to="/settings/database-studio" icon={<i className="fas fa-database text-xs" aria-hidden />} label="Database Studio" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                  </>
+                )}
               </div>
             </div>
 
             {collapsed && toolsOpen && (
               <CollapsedDropdown className="w-48">
-                <NavItem to="/tools/notification" icon={<i className="fas fa-microchip text-xs" aria-hidden></i>} label="Comm. Test" onClick={() => { setToolsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                <NavItem to="/tools/notification" icon={<i className="fas fa-microchip text-xs" aria-hidden></i>} label="Communication Test" onClick={() => { setToolsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                 <NavItem to="/activity-logs" icon={<i className="fas fa-file-signature text-xs" aria-hidden></i>} label="Activity Logs" onClick={() => { setToolsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                {profile?.role === 'administrator' && (
+                  <>
+                    <NavItem to="/settings/print-formats" icon={<i className="fas fa-print text-xs" aria-hidden />} label="Print Formats" onClick={() => { setToolsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                    <NavItem to="/settings/database-studio" icon={<i className="fas fa-database text-xs" aria-hidden />} label="Database Studio" onClick={() => { setToolsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  </>
+                )}
               </CollapsedDropdown>
             )}
           </div>
@@ -1460,7 +1502,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
         <div
           className="h-11 flex items-center justify-center border-b border-primary-100/40 cursor-pointer hover:opacity-85 transition-opacity shrink-0"
           onClick={() => {
-            window.location.href = '/dashboard';
+            void attemptGuardNavigation('/dashboard');
           }}
           title={profile?.name || 'User Profile'}
         >
@@ -1583,15 +1625,16 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
 
           {activeCategory === 'subscriptions' && profile?.role === 'administrator' && (
             <div className="space-y-1">
-              <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" />} label="Plan Management" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" />} label="Sellers & Subs" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" />} label="Plans" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" />} label="Subscriptions" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
               <NavItem to="/subscriptions/requests" icon={<i className="fas fa-file-invoice text-xs" />} label="Subscription Requests" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
             </div>
           )}
 
           {activeCategory === 'org' && showOrgSection && (
             <div className="space-y-1">
-              <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building text-xs" />} label="My Organizations" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} end icon={<i className="fas fa-building text-xs" />} label={profile?.role === 'administrator' ? 'Organizations' : 'My Organizations'} onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              {organizationLinks()}
             </div>
           )}
 
@@ -1720,12 +1763,12 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                 <NavItem to={getRoleBasedRoute('/lead-management', profile?.role)} icon={<i className="fas fa-route text-xs" />} label="View Rules" onClick={onNavigate} collapsed={false} end={true} iconColorClass="text-neutral-400" {...guardProps} />
               )}
               {showOrgSection && (
-                <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building text-xs" />} label="My Organizations" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building text-xs" />} label={profile?.role === 'administrator' ? 'Organizations' : 'My Organizations'} onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
               )}
               {(profile?.role === 'organization' || (profile?.role === 'administrator' && hasTeamManagementFeature)) && (
                 <>
-                  <NavItem to={getRoleBasedRoute('/channel-partners', profile?.role)} icon={<i className="fas fa-handshake text-xs" />} label="Manage Channel Partner" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-                  <NavItem to={getRoleBasedRoute('/independent-team', profile?.role)} icon={<i className="fas fa-user-friends text-xs" />} label="Manage Independent Team" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to={getRoleBasedRoute('/channel-partners', profile?.role)} icon={<i className="fas fa-handshake text-xs" />} label="Channel Partners" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to={getRoleBasedRoute('/independent-team', profile?.role)} icon={<i className="fas fa-user-friends text-xs" />} label="Independent Agents" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                 </>
               )}
             </div>
@@ -1734,10 +1777,13 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
             <div className="space-y-1">
               {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                 <>
-                  <NavItem to="/tools/notification" icon={<i className="fas fa-microchip text-xs" />} label="Comm. Test" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/tools/notification" icon={<i className="fas fa-microchip text-xs" />} label="Communication Test" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                   <NavItem to="/activity-logs" icon={<i className="fas fa-file-signature text-xs" />} label="Activity Logs" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                   {profile?.role === 'administrator' && (
-                    <NavItem to="/settings/database-studio" icon={<i className="fas fa-database text-xs" />} label="Database Studio" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                    <>
+                      <NavItem to="/settings/print-formats" icon={<i className="fas fa-print text-xs" />} label="Print Formats" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                      <NavItem to="/settings/database-studio" icon={<i className="fas fa-database text-xs" />} label="Database Studio" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                    </>
                   )}
                 </>
               )}
@@ -1760,7 +1806,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                 </div>
               )}
               {canAccessSupportTickets && (
-                <NavItem to="/support-tickets" icon={<i className="fas fa-ticket-alt" />} label="Support Tickets" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" activeVariant="neutral" {...guardProps} />
+                <NavItem to="/support-tickets" icon={<i className="fas fa-ticket-alt text-xs" />} label="Support Tickets" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" activeVariant="neutral" {...guardProps} />
               )}
             </div>
           )}

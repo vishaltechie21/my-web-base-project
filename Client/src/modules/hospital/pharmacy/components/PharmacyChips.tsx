@@ -1,6 +1,6 @@
 /** Small presentational pieces shared by the pharmacy pages. */
 import StatusBadge from '@shared/components/ui/StatusBadge';
-import type { HmsMovementType, HmsStockStatus } from '@hospital/types';
+import type { HmsDrugSchedule, HmsMovementType, HmsStockStatus } from '@hospital/types';
 import {
   expiryMeta,
   formatDate,
@@ -79,3 +79,24 @@ export function SignedQuantity({ quantity, unit }: SignedQuantityProps) {
   );
 }
 
+
+/** Where the medicine is kept. */
+export function RackBadge({ rack }: { rack: string | null | undefined }) {
+  if (!rack) return null;
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
+      <i className="fa-solid fa-location-dot text-[9px]" aria-hidden />
+      {rack}
+    </span>
+  );
+}
+
+/** Schedule H, H1 or X: sold on a prescription only. */
+export function ScheduleBadge({ schedule }: { schedule: HmsDrugSchedule | null | undefined }) {
+  if (!schedule || schedule === 'none') return null;
+  return (
+    <span className="whitespace-nowrap rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700" title={`Schedule ${schedule}: sold on prescription`}>
+      Sch {schedule}
+    </span>
+  );
+}

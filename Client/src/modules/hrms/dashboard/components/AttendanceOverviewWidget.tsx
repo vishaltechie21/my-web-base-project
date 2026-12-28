@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
@@ -56,7 +57,7 @@ export default function AttendanceOverviewWidget({ attendance, loading }: Props)
           <span className="hrms-widget-title-icon"><i className="fas fa-calendar-check" /></span>
           Attendance Overview
         </span>
-        <a href="/hrms/attendance" className="hrms-widget-action">View All</a>
+        <Link to="/hrms/attendance" className="hrms-widget-action">View All</Link>
       </div>
 
       {/* Stats row */}
@@ -98,8 +99,8 @@ export default function AttendanceOverviewWidget({ attendance, loading }: Props)
 
       {/* Trend chart */}
       {trendData.length > 0 && (
-        <div className="flex-1 min-h-[120px]">
-          <ResponsiveContainer width="100%" height="100%">
+        <div className="h-[130px] w-full min-w-0">
+          <ResponsiveContainer width="100%" height={130} minWidth={160}>
             <AreaChart data={trendData} margin={{ top: 4, right: 4, left: -28, bottom: 0 }}>
               <defs>
                 <linearGradient id="attendGradPresent" x1="0" y1="0" x2="0" y2="1">

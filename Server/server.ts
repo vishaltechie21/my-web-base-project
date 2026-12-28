@@ -22,6 +22,8 @@ import notificationRoutes from './src/routes/notifications.js';
 import xAdsRoutes from './src/routes/xAds.js';
 import websiteLeadRoutes from './src/routes/websiteLead.js';
 import whatsappRoutes from './src/routes/whatsapp.js';
+import whatsappWebRoutes from './src/routes/whatsappWeb.js';
+import { WhatsAppWebManager } from './src/services/whatsappWebManager.js';
 import fcmPushRoutes from './src/routes/fcmPush.js';
 import facebookLeadAdsRoutes from './src/routes/facebookLeadAds.js';
 import metaFormsRoutes from './src/routes/metaForms.js';
@@ -113,6 +115,8 @@ import recruitmentRoutes from './src/routes/recruitment.js';
 import sessionManagementRoutes from './src/routes/sessionManagement.js';
 import supportTicketRoutes from './src/routes/supportTicket.js';
 import portalSettingsRoutes from './src/routes/portalSettings.js';
+import printFormatRoutes from './src/routes/printFormats.js';
+import form16Routes from './src/routes/form16.js';
 import essRoutes from './src/routes/ess.js';
 import orgSubscriptionRoutes from './src/routes/orgSubscription.js';
 // Hospital Management (HMS)
@@ -121,6 +125,7 @@ import hospitalPatientRoutes from './src/routes/hospitalPatients.js';
 import hospitalAppointmentRoutes from './src/routes/hospitalAppointments.js';
 import hospitalDoctorRoutes from './src/routes/hospitalDoctors.js';
 import publicHospitalDoctorRoutes from './src/routes/publicHospitalDoctors.js';
+import publicHospitalReportRoutes from './src/routes/publicHospitalReports.js';
 import hospitalStaffRoutes from './src/routes/hospitalStaff.js';
 import hospitalDepartmentRoutes from './src/routes/hospitalDepartments.js';
 import hospitalPrescriptionRoutes from './src/routes/hospitalPrescriptions.js';
@@ -457,9 +462,10 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
 app.post('/callerdesk/webhook/:token', handleCallerDeskWebhook);
 app.post('/api/callerdesk/webhook/:token', handleCallerDeskWebhook);
 
-// Public (unauthenticated) doctor profiles — MUST be mounted before any
+// Public (unauthenticated) doctor profiles and lab report checks — MUST be mounted before any
 // `app.use('/', ...)` router that runs `extractUserFromHeaders` globally.
 app.use('/api/public/hospital/doctors', publicHospitalDoctorRoutes);
+app.use('/api/public/hospital/reports', publicHospitalReportRoutes);
 
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);
@@ -474,6 +480,7 @@ app.use('/api/website-lead', websiteLeadRoutes);
 app.use('/api/website-management', websiteManagementRoutes);
 app.use('/api/tools', toolsRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
+app.use('/api/whatsapp-web', whatsappWebRoutes);
 app.use('/api/fcm', fcmPushRoutes);
 app.use('/api/facebook-leads', facebookLeadAdsRoutes);
 app.use('/api/meta-forms', metaFormsRoutes);
@@ -543,6 +550,8 @@ app.use('/api/manager', managerRoutes);
 app.use('/api/call-logs', callLogRoutes);
 app.use('/api/support-tickets', supportTicketRoutes);
 app.use('/api/portal-settings', portalSettingsRoutes);
+app.use('/api/print-formats', printFormatRoutes);
+app.use('/api/form16', form16Routes);
 app.use('/api/ess', essRoutes);
 
 // ── Hospital Management (HMS) ──
@@ -955,6 +964,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Initialize WhatsAppWebhook with Socket.IO
   WhatsAppWebhook.setSocketIO(io);
+  WhatsAppWebManager.setSocketIO(io);
 
   // Auto-start AI calls when a lead gets assigned to an AI agent
   if (process.env.ENABLE_AI_WATCHER === 'true') {

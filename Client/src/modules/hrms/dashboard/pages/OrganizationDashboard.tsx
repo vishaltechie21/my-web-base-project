@@ -31,6 +31,7 @@ export default function OrganizationDashboard() {
   const [stats, setStats] = useState<OrganizationDashboardStats | null>(() => HrmsDashboardService.getCachedOrganizationDashboard(organizationId))
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [retryKey, setRetryKey] = useState(0)
   const loadedOrgIdRef = useRef<string | null | undefined>(stats ? organizationId : undefined)
 
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([])
@@ -107,12 +108,12 @@ export default function OrganizationDashboard() {
   useEffect(() => {
     if (profileLoading || organizationLoading) return
     if (profile?.role === 'administrator' && organizationId === undefined) return
-    if (loadedOrgIdRef.current === organizationId && stats !== null) return
+    if (loadedOrgIdRef.current === organizationId && stats !== null && retryKey === 0) return
 
     let isMounted = true
 
     const loadStats = async () => {
-      if (loadedOrgIdRef.current === undefined) setLoading(true)
+      if (loadedOrgIdRef.current === undefined || retryKey > 0) setLoading(true)
       setError(null)
       try {
         const data = await HrmsDashboardService.getOrganizationDashboard(organizationId || undefined)
@@ -133,7 +134,7 @@ export default function OrganizationDashboard() {
 
     loadStats()
     return () => { isMounted = false }
-  }, [organizationId, profileLoading, organizationLoading, profile?.role, stats])
+  }, [organizationId, profileLoading, organizationLoading, profile?.role, stats, retryKey])
 
   // Load leave requests
   useEffect(() => {
@@ -211,8 +212,8 @@ export default function OrganizationDashboard() {
 
   if (profile?.role === 'administrator' && !organizationId) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="bg-white rounded-2xl shadow-lg border border-neutral-200 p-12 text-center">
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center shadow-2xs">
           <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
             <i className="fas fa-building text-primary text-3xl" />
           </div>
@@ -225,14 +226,16 @@ export default function OrganizationDashboard() {
     )
   }
 
-  if (!stats) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="bg-error/10 border border-error rounded-lg p-6 text-center">
-          <p className="text-error font-semibold">{error || 'Unable to load dashboard data'}</p>
-        </div>
-      </div>
-    )
+  const safeStats: OrganizationDashboardStats = stats ?? {
+    totalEmployees: 0,
+    presentToday: 0,
+    onLeave: 0,
+    pendingLeaveRequests: 0,
+    upcomingAppraisals: 0,
+    activeOnboardings: 0,
+    activeOffboardings: 0,
+    birthdaysThisMonth: 0,
+    contractsExpiring: 0,
   }
 
   const canApprove = profile?.role === 'hr' || profile?.role === 'organization' || profile?.role === 'administrator'
@@ -245,52 +248,69 @@ export default function OrganizationDashboard() {
     variant: CardVariant
     onClick?: () => void
   }> = {
-    totalEmployees: { title: 'Total Employees', value: stats.totalEmployees, icon: 'fas fa-users', variant: 'primary', onClick: handleNavigateEmployees },
-    presentToday: { title: 'Present Today', value: stats.presentToday, icon: 'fas fa-check-circle', variant: 'success', onClick: () => navigate('/hrms/attendance?status=present') },
-    onLeave: { title: 'On Leave', value: stats.onLeave, icon: 'fas fa-calendar-minus', variant: 'warning', onClick: () => navigate('/hrms/leaves?tab=todayLeaves') },
-    pendingLeaveRequests: { title: 'Pending Leave Requests', value: stats.pendingLeaveRequests, icon: 'fas fa-clock', variant: 'info', onClick: () => navigate('/hrms/leaves?tab=requests&status=pending') },
-    upcomingAppraisals: { title: 'Upcoming Appraisals', value: stats.upcomingAppraisals, icon: 'fas fa-star', variant: 'primary', onClick: () => navigate('/hrms/performance') },
-    activeOnboardings: { title: 'Active Onboardings', value: stats.activeOnboardings, icon: 'fas fa-user-plus', variant: 'success', onClick: () => navigate('/hrms/onboarding') },
-    activeOffboardings: { title: 'Active Offboardings', value: stats.activeOffboardings, icon: 'fas fa-user-minus', variant: 'error', onClick: () => navigate('/hrms/offboarding') },
-    birthdaysThisMonth: { title: 'Birthdays This Month', value: stats.birthdaysThisMonth, icon: 'fas fa-birthday-cake', variant: 'info', onClick: () => navigate('/hrms/employees?highlight=birthdays') },
-    contractsExpiring: { title: 'Contracts Expiring', value: stats.contractsExpiring, icon: 'fas fa-file-contract', variant: 'warning', onClick: handleNavigateDocuments },
+    totalEmployees: { title: 'Employees', value: safeStats.totalEmployees, icon: 'fas fa-users', variant: 'primary', onClick: handleNavigateEmployees },
+    presentToday: { title: 'Present', value: safeStats.presentToday, icon: 'fas fa-check-circle', variant: 'success', onClick: () => navigate('/hrms/attendance?status=present') },
+    onLeave: { title: 'On Leave', value: safeStats.onLeave, icon: 'fas fa-calendar-minus', variant: 'warning', onClick: () => navigate('/hrms/leaves?tab=todayLeaves') },
+    pendingLeaveRequests: { title: 'Pending Leaves', value: safeStats.pendingLeaveRequests, icon: 'fas fa-clock', variant: 'info', onClick: () => navigate('/hrms/leaves?tab=requests&status=pending') },
+    upcomingAppraisals: { title: 'Appraisals', value: safeStats.upcomingAppraisals, icon: 'fas fa-star', variant: 'primary', onClick: () => navigate('/hrms/performance') },
+    activeOnboardings: { title: 'Onboarding', value: safeStats.activeOnboardings, icon: 'fas fa-user-plus', variant: 'success', onClick: () => navigate('/hrms/onboarding') },
+    activeOffboardings: { title: 'Offboarding', value: safeStats.activeOffboardings, icon: 'fas fa-user-minus', variant: 'error', onClick: () => navigate('/hrms/offboarding') },
+    birthdaysThisMonth: { title: 'Birthdays', value: safeStats.birthdaysThisMonth, icon: 'fas fa-birthday-cake', variant: 'info', onClick: () => navigate('/hrms/employees?highlight=birthdays') },
+    contractsExpiring: { title: 'Expiring Docs', value: safeStats.contractsExpiring, icon: 'fas fa-file-contract', variant: 'warning', onClick: handleNavigateDocuments },
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 space-y-8">
+    <div className="mx-auto w-full max-w-7xl space-y-3.5 sm:space-y-4">
 
       {/* Page header */}
       <PageHeader
-        title="Organization HRMS Dashboard"
-        subtitle="Complete visibility across the organization"
+        title="HRMS Overview"
+        subtitle="Workforce snapshot across your organization"
         icon="fa-solid fa-building"
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Dashboard' }
-        ]}
       />
+
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+          <div className="flex items-center gap-2 min-w-0">
+            <i className="fa-solid fa-triangle-exclamation text-amber-600 shrink-0" aria-hidden />
+            <span className="truncate">
+              Could not reach the backend server ({error}). Showing dashboard layout with placeholder values.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRetryKey((k) => k + 1)}
+            disabled={loading}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+          >
+            <i className={`fa-solid fa-rotate-right text-[10px] ${loading ? 'animate-spin' : ''}`} aria-hidden />
+            Retry
+          </button>
+        </div>
+      )}
 
       {profile && <NoticeBoard profile={profile} />}
 
-      {/* Key metrics */}
-      <section className="space-y-3">
+      {/* Key metrics — even 2x4 on mobile, 4x2 on desktop */}
+      <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <h2 className="hrms-section-title flex items-center gap-2">
-            <i className="fas fa-th-large text-primary text-sm" />
+          <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
+            <i className="fas fa-th-large text-primary text-[11px]" />
             Key Metrics
           </h2>
-          <span className="text-[11px] text-neutral-400 flex items-center gap-1">
+          <span className="hidden sm:inline-flex text-[11px] text-neutral-400 items-center gap-1">
             <i className="fas fa-grip-vertical text-[10px]" /> Drag to reorder
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4 items-stretch">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 items-stretch">
           {cardOrder.map((key, index) => {
             const card = metricCards[key]
             if (!card) return null
             return (
-              <div key={key} className="h-full">
+              <div key={key} className="h-full min-w-0">
                 <StatCard
+                  minimal
                   title={card.title}
                   value={card.value}
                   icon={card.icon}
@@ -311,31 +331,31 @@ export default function OrganizationDashboard() {
       </section>
 
       {/* Analytics */}
-      <section className="space-y-3">
-        <h2 className="hrms-section-title flex items-center gap-2">
-          <i className="fas fa-chart-pie text-primary text-sm" />
+      <section className="space-y-2">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
+          <i className="fas fa-chart-pie text-primary text-[11px]" />
           Analytics Overview
         </h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 items-stretch">
+        <div className="grid grid-cols-1 gap-3 sm:gap-3.5 md:grid-cols-2 xl:grid-cols-3 items-stretch">
           <div className="h-full min-w-0">
-            <EmployeeDistributionWidget organizationId={organizationId} totalEmployees={stats.totalEmployees} />
+            <EmployeeDistributionWidget organizationId={organizationId} totalEmployees={safeStats.totalEmployees} />
           </div>
           <div className="h-full min-w-0">
             <LeaveOverviewWidget leaveRequests={leaveRequests} loading={leaveLoading} />
           </div>
-          <div className="h-full min-w-0">
+          <div className="h-full min-w-0 md:col-span-2 xl:col-span-1">
             <AttendanceOverviewWidget attendance={attendanceData} loading={attendanceLoading} />
           </div>
         </div>
       </section>
 
       {/* Recent activity */}
-      <section className="space-y-3">
-        <h2 className="hrms-section-title flex items-center gap-2">
-          <i className="fas fa-list-alt text-primary text-sm" />
+      <section className="space-y-2">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
+          <i className="fas fa-list-alt text-primary text-[11px]" />
           Recent Activity
         </h2>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 items-stretch">
+        <div className="grid grid-cols-1 gap-3 sm:gap-3.5 lg:grid-cols-3 items-stretch">
           <div className="h-full min-w-0 lg:col-span-1">
             <UpcomingBirthdaysWidget days={30} organizationId={organizationId} />
           </div>
@@ -346,7 +366,7 @@ export default function OrganizationDashboard() {
       </section>
 
       {/* Leave requests */}
-      <section className="space-y-3">
+      <section className="space-y-2">
         <RecentLeaveRequestsWidget
           leaveRequests={leaveRequests}
           loading={leaveLoading}

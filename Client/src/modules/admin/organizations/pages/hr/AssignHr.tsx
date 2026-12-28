@@ -7,6 +7,7 @@ import { EmployeeService } from '@shared/api/employeeService'
 import type { HrUser } from '@shared/api/hrManagementService'
 import { HrManagementService } from '@shared/api/hrManagementService'
 import { StatCard } from '@shared/components/StatCards'
+import { PageBanner } from '@shared/components/ui/PageBanner'
 
 export default function AssignHr() {
   const navigate = useNavigate()
@@ -215,17 +216,13 @@ export default function AssignHr() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-random text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">Assign HR Managers</h1>
-        </div>
-        <p className="text-neutral-600 text-lg">Link managers and agents to the right HR executive</p>
-      </div>
+      <PageBanner
+        title="Assign HR Managers"
+        subtitle="Link managers and agents to the right HR executive"
+        icon={<i className="fas fa-random" aria-hidden />}
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'total':

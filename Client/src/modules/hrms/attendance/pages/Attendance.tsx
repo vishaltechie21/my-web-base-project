@@ -1552,7 +1552,7 @@ export default function Attendance() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col">
       <div className="flex flex-1 overflow-hidden">
         {/* Filter Sidebar */}
         {showFilters && (
@@ -1578,7 +1578,7 @@ export default function Attendance() {
         )}
 
         <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-7xl pt-0 pb-6">
+          <div className="mx-auto w-full max-w-7xl">
             <PageBanner
               title="Attendance Management"
               subtitle="Track and manage employee attendance"

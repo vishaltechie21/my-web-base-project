@@ -200,6 +200,7 @@ export type OrganizationPermission =
   | 'manage_hospital_lab'
   | 'enter_hospital_lab_results'
   | 'manage_hospital_lab_catalog'
+  | 'approve_hospital_lab_reports'
   | 'access_hospital_pharmacy'
   | 'manage_hospital_pharmacy'
   | 'dispense_hospital_pharmacy'

@@ -72,7 +72,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
       // Leave management
       case 'leave_request':
-        return '/hrms/leaves/approvals';
+        return '/hrms/leaves/team';
       case 'leave_approved':
       case 'leave_rejected':
         return '/hrms/leaves';
@@ -304,14 +304,15 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     <div className={`relative ${className}`} ref={notificationRef}>
       
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative flex items-center justify-center h-8 w-8 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 hover:border-neutral-300 text-neutral-600 hover:text-primary-700 transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs"
+        className="relative flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20"
         aria-label="Notifications"
       >
-        <i className="fa-solid fa-bell text-xs sm:text-sm text-neutral-600 hover:text-primary transition-colors" aria-hidden></i>
+        <i className="fa-solid fa-bell text-sm" aria-hidden></i>
 
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-error text-white text-[10px] rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center font-bold shadow-xs">
+          <span className="absolute top-0.5 right-0.5 bg-error text-white text-[9px] rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center font-bold leading-none ring-2 ring-white">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}

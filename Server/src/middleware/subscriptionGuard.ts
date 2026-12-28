@@ -1,6 +1,8 @@
 import type { NextFunction, Response } from 'express';
 import type { CustomRequest } from './auth.js';
 import { OrgSubscriptionService } from '../services/orgSubscriptionService.js';
+import { getOrganizationFeatures } from '../authorization/authContextLoader.js';
+import { isHospitalOnly, isOpenToHospitalOnly } from '../authorization/hospitalOnlyAccess.js';
 
 const SELF_SERVICE_SUBSCRIPTION_PATHS = [
   '/api/subscriptions/my-subscription',
@@ -37,6 +39,17 @@ export async function subscriptionGuard(
 
     if (!organizationId) {
       next();
+      return;
+    }
+
+    if (
+      !isOpenToHospitalOnly(req.originalUrl) &&
+      isHospitalOnly(await getOrganizationFeatures(organizationId))
+    ) {
+      res.status(403).json({
+        success: false,
+        error: 'Your organization has access to the Hospital module only.',
+      });
       return;
     }
 

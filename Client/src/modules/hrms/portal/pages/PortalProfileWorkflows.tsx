@@ -88,7 +88,7 @@ export default function PortalProfileWorkflows() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="Profile & Approvals"
         subtitle="Define direct employee edit permissions and approval workflow chains."

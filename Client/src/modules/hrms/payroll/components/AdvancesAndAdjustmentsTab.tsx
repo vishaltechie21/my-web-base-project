@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { TableHeader } from '@shared/components/ui/TableHeader';
 import Swal from 'sweetalert2';
 import { StatCard } from '@shared/components/StatCards';
 import type { CrmUserProfile } from '@shared/types/user';
@@ -363,6 +364,7 @@ export default function AdvancesAndAdjustmentsTab({
           </div>
 
           <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
+            <TableHeader title="Advances and loans" subtitle={`${loans.length} record${loans.length !== 1 ? 's' : ''}`} />
             {loadingLoans ? (
               <div className="p-8 text-center text-xs text-neutral-500">Loading advances...</div>
             ) : loans.length === 0 ? (
@@ -504,6 +506,7 @@ export default function AdvancesAndAdjustmentsTab({
           </div>
 
           <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
+            <TableHeader title="Bonuses and adjustments" subtitle={`${adjustments.length} record${adjustments.length !== 1 ? 's' : ''}`} />
             {loadingAdjustments ? (
               <div className="p-8 text-center text-xs text-neutral-500">Loading adjustments...</div>
             ) : adjustments.length === 0 ? (

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useProfile } from '@shared/hooks/useProfile'
 import { EssService, type EssDirectoryMember } from '../api/essService'
 import PageHeader from '@shared/components/ui/PageHeader'
+import { FilterBar } from '@shared/components/ui/FilterBar'
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable'
 import { StatCardRow } from '@shared/components/StatCards'
 import StatusBadge from '@shared/components/ui/StatusBadge'
@@ -11,7 +12,6 @@ import { Modal } from '@shared/components/ui'
 
 export default function MyDirectory() {
   const { data: profile } = useProfile()
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('table')
   const [selectedRole, setSelectedRole] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedColleague, setSelectedColleague] = useState<EssDirectoryMember | null>(null)
@@ -109,29 +109,11 @@ export default function MyDirectory() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="Company Directory"
         subtitle="Privacy-safe colleague directory — sensitive statutory and bank details are never exposed."
         icon="fas fa-users-rectangle"
-        actions={
-          <div className="inline-flex rounded-lg bg-neutral-100 p-0.5 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition cursor-pointer ${viewMode === 'table' ? 'bg-white text-primary-700 shadow-xs' : 'text-neutral-500'}`}
-            >
-              Table
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition cursor-pointer ${viewMode === 'grid' ? 'bg-white text-primary-700 shadow-xs' : 'text-neutral-500'}`}
-            >
-              Cards
-            </button>
-          </div>
-        }
       />
 
       <StatCardRow
@@ -143,63 +125,31 @@ export default function MyDirectory() {
         ]}
       />
 
-      <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <select
-            value={selectedRole}
-            onChange={(e) => setSelectedRole(e.target.value)}
-            className="px-3 py-1.5 rounded-lg bg-neutral-100 border-none text-xs font-medium text-neutral-700 outline-none capitalize"
-          >
-            <option value="all">All Roles</option>
-            {availableRoles.map((role) => (
-              <option key={role} value={role} className="capitalize">{role}</option>
-            ))}
-          </select>
+      <FilterBar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search name, department, title..."
+        selectFilters={[
+          {
+            id: 'role',
+            label: 'Role',
+            value: selectedRole,
+            onChange: setSelectedRole,
+            allLabel: 'All Roles',
+            options: availableRoles.map((role) => ({ value: role, label: role[0].toUpperCase() + role.slice(1) })),
+          },
+        ]}
+      />
 
-          <div className="relative w-full sm:w-64">
-            <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
-            <input
-              type="text"
-              placeholder="Search name, dept, title..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 border-none text-neutral-800 placeholder-neutral-400"
-            />
-          </div>
-        </div>
-
-        {viewMode === 'table' ? (
-          <DataTable
-            columns={columns}
-            data={filteredColleagues}
-            loading={isLoading}
-            keyExtractor={(item: EssDirectoryMember) => item.id}
-            emptyState={<EmptyState icon="fa-solid fa-users-slash" title="No colleagues found" description="Try a different search or filter." />}
-          />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-            {filteredColleagues.map((c) => (
-              <div key={c.id} className="p-5 rounded-xl border border-neutral-200/80 bg-white hover:border-primary-500/50 transition flex flex-col justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-primary-100 text-primary-800 flex items-center justify-center font-bold text-sm">
-                    {c.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-bold text-neutral-900 text-xs truncate">{c.name}</p>
-                    <p className="text-[11px] text-neutral-500 truncate">{c.designation || 'Staff'} {c.department ? `• ${c.department}` : ''}</p>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t border-neutral-100">
-                  <span className="text-[10px] font-semibold uppercase text-primary-600">{c.role}</span>
-                  <button type="button" onClick={() => setSelectedColleague(c)} className="text-xs font-semibold text-primary-600 hover:underline cursor-pointer">
-                    View →
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <DataTable
+        title="Colleagues"
+        showSearch={false}
+        columns={columns}
+        data={filteredColleagues}
+        loading={isLoading}
+        keyExtractor={(item: EssDirectoryMember) => item.id}
+        emptyState={<EmptyState icon="fa-solid fa-users-slash" title="No colleagues found" description="Try a different search or filter." />}
+      />
 
       {selectedColleague && (
         <Modal isOpen onClose={() => setSelectedColleague(null)} title={selectedColleague.name} subtitle={selectedColleague.designation || 'Staff Member'} size="sm">

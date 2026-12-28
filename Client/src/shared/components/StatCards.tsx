@@ -113,7 +113,7 @@ export function StatCard({
             </span>
           </div>
           {subtext && (
-            <span className="text-[9px] text-neutral-400 font-medium truncate max-w-[45%] text-right">
+            <span className="hidden max-w-[45%] truncate text-right text-[10px] font-medium text-neutral-500 sm:block">
               {subtext}
             </span>
           )}
@@ -121,7 +121,7 @@ export function StatCard({
 
         {/* Bottom: Big bold metric value + 4-bar equalizer indicator */}
         <div className="flex items-baseline justify-between gap-2 mt-0.5 sm:mt-1">
-          <span className={`text-lg sm:text-xl font-extrabold tracking-tight truncate ${mColor.text} leading-none`}>
+          <span className={`text-lg sm:text-xl font-extrabold tracking-tight truncate ${mColor.text} leading-tight`}>
             {value}
           </span>
           <div className="flex items-end gap-0.5 h-3.5 sm:h-4 pb-0.5 shrink-0" aria-hidden="true">

@@ -15,16 +15,6 @@ import type {
   HmsPaymentStatus,
 } from '@hospital/types';
 
-/** Placeholder clinic masthead for printed invoices. The hospital module has no
- *  organisation-profile endpoint yet, so this is the single place to change. */
-export const CLINIC_DETAILS = {
-  name: 'Your Hospital Name',
-  addressLine: 'Address line 1, City, State - PIN',
-  phone: '+91 00000 00000',
-  email: 'billing@yourhospital.in',
-  gstin: 'GSTIN 00AAAAA0000A0Z0',
-} as const;
-
 /** Half-up rounding to paise, so previews match server-side money arithmetic. */
 export function round2(value: number): number {
   if (!Number.isFinite(value)) return 0;

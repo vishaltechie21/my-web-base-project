@@ -14,6 +14,8 @@ import { hospitalPharmacyApi } from '@shared/api/hospitalApi';
 import type { HmsInventoryItem, HmsListQuery } from '@hospital/types';
 import {
   ExpiryChip,
+  RackBadge,
+  ScheduleBadge,
   StockStatusBadge,
 } from '@hospital/pharmacy/components/PharmacyChips';
 import InventoryItemFormModal from '@hospital/pharmacy/components/InventoryItemFormModal';
@@ -103,6 +105,10 @@ export default function InventoryListPage() {
             {item.sku ? `${item.sku} · ` : ''}
             {item.is_prescription_required ? 'Rx only' : 'OTC'}
           </p>
+          <div className="flex gap-1">
+            <RackBadge rack={item.rack_location} />
+            <ScheduleBadge schedule={item.schedule_type} />
+          </div>
         </div>
       ),
     },
@@ -163,8 +169,8 @@ export default function InventoryListPage() {
             >
               {formatCount(quantity)}
             </span>
-            <p className="text-[10px] text-neutral-500">
-              {item.batch_count ? `${formatCount(item.batch_count)} batch(es)` : 'No batches'}
+            <p className="whitespace-nowrap text-[10px] text-neutral-500">
+              {item.batch_count ? `${formatCount(item.batch_count)} ${item.batch_count === 1 ? 'batch' : 'batches'}` : 'No batches'}
             </p>
           </div>
         );
@@ -245,11 +251,6 @@ export default function InventoryListPage() {
         title="Medicines & Stock"
         subtitle={`${formatCount(total)} item${total === 1 ? '' : 's'} in the master, with live stock`}
         icon="fa-solid fa-pills"
-        breadcrumbs={[
-          { label: 'Hospital', href: '/hospital/dashboard' },
-          { label: 'Pharmacy' },
-          { label: 'Inventory' },
-        ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -336,7 +337,6 @@ export default function InventoryListPage() {
         defaultItemsPerPage={PAGE_SIZE}
         stickyHeader
         striped
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-pills"

@@ -5,12 +5,14 @@ import type { CrmUserProfile } from '@shared/types/user'
 import type { AttendanceSummary, HRMSDocument, LeaveBalance } from '@hrms/types'
 import type { ManagerDashboardStats } from '@hrms/dashboard/api/hrmsDashboardService'
 import { HrmsDashboardService } from '@hrms/dashboard/api/hrmsDashboardService'
+import { TaskPerformanceService } from '@hrms/performance/api/performanceService'
 import NoticeBoard from '@hrms/notices/components/NoticeBoard'
 import UpcomingBirthdaysWidget from '@hrms/dashboard/components/UpcomingBirthdaysWidget'
 import Loader from '@shared/components/Loader'
 import { hasTeamVisibility } from '@shared/utils/teamVisibility'
 import { isHrmsTeamOnly } from '@shared/utils/hrmsTeamOnly'
 import { PageHeader } from '@shared/components/ui/PageHeader'
+import { Button } from '@shared/components/ui/Button'
 import { StatCard } from '@shared/components/StatCards'
 
 interface OtherDashboardProps {
@@ -20,8 +22,9 @@ interface OtherDashboardProps {
 interface DashboardStats {
   workHours: number
   leaveBalance: number
-  pendingTasks: number
-  performanceScore: number
+  pendingTasks: number | null
+  /** Null until loaded, or when there were no tasks this month to score. */
+  performanceScore: number | null
   loading: boolean
 }
 
@@ -30,8 +33,8 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
   const [stats, setStats] = useState<DashboardStats>({
     workHours: 0,
     leaveBalance: 0,
-    pendingTasks: 0,
-    performanceScore: 85, // Placeholder
+    pendingTasks: null,
+    performanceScore: null,
     loading: true
   })
   const [managerStats, setManagerStats] = useState<ManagerDashboardStats | null>(null)
@@ -185,6 +188,25 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
     return () => { isMounted = false }
   }, [profile, isManager, isTeamOnlyHrms])
 
+  useEffect(() => {
+    if (isTeamOnlyHrms) return
+    let isMounted = true
+
+    TaskPerformanceService.getMyPerformance('monthly')
+      .then((kpi) => {
+        if (!isMounted || !kpi) return
+        const total = kpi.total_tasks || 0
+        setStats((prev) => ({
+          ...prev,
+          pendingTasks: Math.max(0, total - (kpi.completed_tasks || 0)),
+          performanceScore: total > 0 ? Math.round(kpi.performance_score || 0) : null,
+        }))
+      })
+      .catch((error) => console.error('Failed to load my performance', error))
+
+    return () => { isMounted = false }
+  }, [profile?.id, isTeamOnlyHrms])
+
   // Helper to get configuration based on profile type & role
   const getConfig = () => {
     // 1. Role-based overrides
@@ -202,16 +224,16 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         },
         quickActions: isTeamOnlyHrms
           ? [
-              { label: 'Team Attendance', icon: 'fas fa-users', path: '/hrms/attendance', color: 'bg-primary' },
-              { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves/team', color: 'bg-indigo-600' },
-              { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-blue-600' },
-              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-primary-600' },
+              { label: 'Team Attendance', icon: 'fas fa-users', path: '/hrms/attendance' },
+              { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves/team' },
+              { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance' },
+              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks' },
             ]
           : [
-              { label: 'Check In', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-primary' },
-              { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves', color: 'bg-indigo-600' },
-              { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-blue-600' },
-              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-primary-600' },
+              { label: 'Check In', icon: 'fas fa-clock', path: '/hrms/attendance' },
+              { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves' },
+              { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance' },
+              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks' },
             ],
       }
     }
@@ -229,10 +251,10 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           score: 'My Score'
         },
         quickActions: [
-          { label: 'Clock In', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-emerald-600' },
-          { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply', color: 'bg-primary' },
-          { label: 'My Documents', icon: 'fas fa-folder', path: '/hrms/documents', color: 'bg-slate-600' },
-          { label: 'Tasks', icon: 'fas fa-tasks', path: '/hrms/tasks', color: 'bg-amber-600' }
+          { label: 'Clock In', icon: 'fas fa-clock', path: '/hrms/attendance' },
+          { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply' },
+          { label: 'My Documents', icon: 'fas fa-folder', path: '/hrms/documents' },
+          { label: 'Tasks', icon: 'fas fa-tasks', path: '/hrms/tasks' }
         ]
       }
     }
@@ -252,10 +274,10 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             score: 'Trainer Score'
           },
           quickActions: [
-            { label: 'Mark Attendance', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-indigo-600' },
-            { label: 'Upload Material', icon: 'fas fa-cloud-upload-alt', path: '/hrms/documents', color: 'bg-blue-600' },
-            { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply', color: 'bg-emerald-600' },
-            { label: 'My Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-amber-600' }
+            { label: 'Mark Attendance', icon: 'fas fa-clock', path: '/hrms/attendance' },
+            { label: 'Upload Material', icon: 'fas fa-cloud-upload-alt', path: '/hrms/documents' },
+            { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply' },
+            { label: 'My Performance', icon: 'fas fa-chart-line', path: '/hrms/performance' }
           ]
         }
       case 'site_manager':
@@ -271,10 +293,10 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             score: 'Site KPI'
           },
           quickActions: [
-            { label: 'Check In', icon: 'fas fa-map-marker-alt', path: '/hrms/attendance', color: 'bg-amber-600' },
-            { label: 'Site Docs', icon: 'fas fa-file-contract', path: '/hrms/documents', color: 'bg-slate-600' },
-            { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply', color: 'bg-emerald-600' },
-            { label: 'Performance', icon: 'fas fa-chart-bar', path: '/hrms/performance', color: 'bg-blue-600' }
+            { label: 'Check In', icon: 'fas fa-map-marker-alt', path: '/hrms/attendance' },
+            { label: 'Site Docs', icon: 'fas fa-file-contract', path: '/hrms/documents' },
+            { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply' },
+            { label: 'Performance', icon: 'fas fa-chart-bar', path: '/hrms/performance' }
           ]
         }
       case 'engineer':
@@ -290,10 +312,10 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             score: 'Dev Score'
           },
           quickActions: [
-            { label: 'Log Time', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-blue-600' },
-            { label: 'Tech Specs', icon: 'fas fa-file-code', path: '/hrms/documents', color: 'bg-slate-600' },
-            { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply', color: 'bg-emerald-600' },
-            { label: 'Performance', icon: 'fas fa-project-diagram', path: '/hrms/performance', color: 'bg-violet-600' }
+            { label: 'Log Time', icon: 'fas fa-clock', path: '/hrms/attendance' },
+            { label: 'Tech Specs', icon: 'fas fa-file-code', path: '/hrms/documents' },
+            { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply' },
+            { label: 'Performance', icon: 'fas fa-project-diagram', path: '/hrms/performance' }
           ]
         }
       default:
@@ -310,10 +332,10 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             score: 'KPI Score'
           },
           quickActions: [
-            { label: 'Mark Attendance', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-primary' },
-            { label: 'View Documents', icon: 'fas fa-folder-open', path: '/hrms/documents', color: 'bg-blue-600' },
-            { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply', color: 'bg-emerald-600' },
-            { label: 'My Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-amber-600' }
+            { label: 'Mark Attendance', icon: 'fas fa-clock', path: '/hrms/attendance' },
+            { label: 'View Documents', icon: 'fas fa-folder-open', path: '/hrms/documents' },
+            { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply' },
+            { label: 'My Performance', icon: 'fas fa-chart-line', path: '/hrms/performance' }
           ]
         }
     }
@@ -324,23 +346,20 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
   if (stats.loading) return <Loader />
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2 space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-3">
       <PageHeader
         title={config.title}
         subtitle={`Hello, ${displayName}. ${config.subtitle}`}
         icon={config.primaryIcon}
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Dashboard' }
-        ]}
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-6">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'hours':
               return (
                 <StatCard
+                  minimal
                   key={key}
                   title={config.statLabels.hours}
                   value={`${stats.workHours.toFixed(1)} hrs`}
@@ -360,6 +379,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             case 'leaves':
               return (
                 <StatCard
+                  minimal
                   key={key}
                   title={config.statLabels.leaves}
                   value={`${stats.leaveBalance} days`}
@@ -379,6 +399,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             case 'tasks':
               return isManager && managerStats ? (
                 <StatCard
+                  minimal
                   key={key}
                   title="Team Presence"
                   value={`${managerStats?.presentToday} / ${managerStats?.totalTeamMembers}`}
@@ -396,9 +417,10 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
                 />
               ) : (
                 <StatCard
+                  minimal
                   key={key}
                   title={config.statLabels.tasks}
-                  value={stats.pendingTasks}
+                  value={stats.pendingTasks ?? '—'}
                   icon="fas fa-tasks"
                   onClick={() => navigate('/hrms/tasks')}
                   variant="warning"
@@ -415,13 +437,14 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             case 'score':
               return (
                 <StatCard
+                  minimal
                   key={key}
                   title={config.statLabels.score}
-                  value={`${stats.performanceScore} / 100`}
+                  value={stats.performanceScore === null ? '—' : `${stats.performanceScore} / 100`}
                   icon="fas fa-chart-pie"
                   onClick={() => navigate('/hrms/performance')}
                   variant="primary"
-                  subtext="Good Standing"
+                  subtext={stats.performanceScore === null ? 'No tasks this month' : 'From tasks this month'}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}
@@ -438,14 +461,15 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
       </div>
 
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
 
-        <div className="md:col-span-2 space-y-8">
+        <div className="space-y-3 md:col-span-2">
 
 
           {isManager && managerStats && (
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-2 gap-3">
               <StatCard
+                minimal
                 title="Total Team"
                 value={managerStats?.totalTeamMembers}
                 icon="fas fa-users"
@@ -454,6 +478,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
                 subtext="Manage Team"
               />
               <StatCard
+                minimal
                 title="Pending Leaves"
                 value={managerStats?.pendingTeamLeaveRequests}
                 icon="fas fa-calendar-check"
@@ -465,28 +490,23 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           )}
 
 
-          <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
-            <div className="px-6 py-5 border-b border-neutral-100 flex justify-between items-center bg-neutral-50/30">
-              <h3 className="font-bold text-neutral-800 flex items-center text-lg">
-                <i className="fas fa-bullhorn text-primary-700 mr-3 bg-primary/10 p-2 rounded-lg"></i>
-                Notice Board
-              </h3>
-            </div>
-            <div className="p-2">
-              <NoticeBoard profile={profile} />
-            </div>
-          </div>
+          <NoticeBoard profile={profile} />
 
-
-          <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
-            <div className="px-6 py-5 border-b border-neutral-100 flex justify-between items-center bg-neutral-50/30">
-              <h3 className="font-bold text-neutral-800 flex items-center text-lg">
-                <i className="fas fa-folder-open text-blue-500 mr-3 bg-blue-50 p-2 rounded-lg"></i>
-                Recently Accessed Materials
+          <div className="rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs sm:p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-neutral-900">
+                <i className="fas fa-folder-open mr-2 text-xs text-primary" aria-hidden />
+                Recent Documents
               </h3>
-              <button onClick={() => navigate('/hrms/documents')} className="text-xs text-primary font-bold hover:underline uppercase tracking-wide">View All</button>
+              <button
+                type="button"
+                onClick={() => navigate('/hrms/documents')}
+                className="cursor-pointer text-xs font-medium text-primary hover:underline"
+              >
+                View All
+              </button>
             </div>
-            <div className="p-6">
+            <div>
               {docsLoading ? (
                 <div className="animate-pulse space-y-3">
                   {[1, 2].map(i => <div key={i} className="h-16 bg-neutral-100 rounded-lg w-full"></div>)}
@@ -494,8 +514,8 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
               ) : recentDocs.length > 0 ? (
                 <div className="space-y-3">
                   {recentDocs.map(doc => (
-                    <div key={doc.id} onClick={() => navigate('/hrms/documents')} className="flex items-center p-4 hover:bg-neutral-50 rounded-xl border border-neutral-100 hover:border-neutral-200 transition-all cursor-pointer group">
-                      <div className={`w-12 h-12 ${doc.mime_type?.includes('pdf') ? 'bg-red-50 text-red-500' : 'bg-blue-50 text-blue-500'} rounded-xl flex items-center justify-center text-xl mr-4 group-hover:scale-110 transition-transform duration-300 shadow-sm`}>
+                    <div key={doc.id} onClick={() => navigate('/hrms/documents')} className="flex items-center px-3 py-2 hover:bg-neutral-50 rounded-lg border border-neutral-100 hover:border-neutral-200 transition-all cursor-pointer group">
+                      <div className={`w-9 h-9 ${doc.mime_type?.includes('pdf') ? 'bg-red-50 text-red-500' : 'bg-blue-50 text-blue-500'} rounded-lg flex items-center justify-center text-base mr-3 group-hover:scale-110 transition-transform duration-300 shadow-sm`}>
                         <i className={`fas ${doc.mime_type?.includes('pdf') ? 'fa-file-pdf' : 'fa-file-alt'}`}></i>
                       </div>
                       <div className="flex-1 min-w-0">
@@ -510,13 +530,11 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-10 bg-neutral-50/50 rounded-xl border border-dashed border-neutral-200">
-                  <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <i className="fas fa-folder-open text-3xl text-neutral-300"></i>
-                  </div>
-                  <h4 className="text-neutral-900 font-medium">No documents found</h4>
-                  <p className="text-xs text-neutral-500 mt-1 mb-4">You haven't uploaded or accessed any documents yet.</p>
-                  <button onClick={() => navigate('/hrms/documents')} className="px-4 py-2 bg-white border border-neutral-300 rounded-lg text-sm text-neutral-700 hover:bg-neutral-50 font-medium shadow-sm transition-colors">Browse Documents</button>
+                <div className="py-6 text-center">
+                  <p className="mb-3 text-sm text-neutral-600">You have no documents yet.</p>
+                  <Button variant="secondary" size="sm" onClick={() => navigate('/hrms/documents')}>
+                    Browse Documents
+                  </Button>
                 </div>
               )}
             </div>
@@ -524,59 +542,40 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         </div>
 
 
-        <div className="space-y-8">
+        <div className="space-y-3">
 
-          <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
-            <div className="px-6 py-5 border-b border-neutral-100 bg-neutral-50/30">
-              <h3 className="font-bold text-neutral-800 text-lg">Quick Actions</h3>
-            </div>
-            <div className="p-5 grid grid-cols-2 gap-4">
-              {config.quickActions.map((action, idx) => (
+          <div className="rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs sm:p-4">
+            <h3 className="mb-2 text-sm font-semibold text-neutral-900">Quick Actions</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {config.quickActions.map((action) => (
                 <button
-                  key={idx}
+                  key={action.path + action.label}
+                  type="button"
                   onClick={() => navigate(action.path)}
-                  className="flex flex-col items-center justify-center p-4 rounded-lg border border-neutral-100 bg-neutral-50/30 hover:bg-white hover:border-neutral-200 hover:shadow-md transition-all duration-300 group relative overflow-hidden"
+                  className="flex cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 px-2.5 py-2 text-left text-xs font-medium text-neutral-800 transition-colors hover:border-primary/40 hover:bg-primary-50"
                 >
-                  <div className={`absolute top-0 left-0 w-full h-1 ${action.color} opacity-0 group-hover:opacity-100 transition-opacity`}></div>
-                  <div className={`w-12 h-12 ${action.color} text-white rounded-xl flex items-center justify-center mb-3 shadow-md group-hover:scale-110 group-active:scale-95 transition-transform duration-300`}>
-                    <i className={`${action.icon} text-xl`}></i>
-                  </div>
-                  <span className="text-xs font-bold text-neutral-700 text-center group-hover:text-neutral-900">{action.label}</span>
+                  <i className={`${action.icon} w-4 text-center text-primary`} aria-hidden />
+                  {action.label}
                 </button>
               ))}
             </div>
           </div>
 
-
-          <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
-            <div className="px-6 py-5 border-b border-neutral-100 bg-neutral-50/30">
-              <h3 className="font-bold text-neutral-800 text-lg">Upcoming Birthdays</h3>
-            </div>
-            <div className="p-2">
-              <UpcomingBirthdaysWidget
-                days={30}
-                organizationId={organizationId}
-              />
-            </div>
+          <div>
+            <UpcomingBirthdaysWidget days={30} organizationId={organizationId} />
           </div>
 
-
-          <div className="bg-gradient-to-br from-neutral-800 to-neutral-900 rounded-lg shadow-lg p-8 text-white text-center relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -mr-10 -mt-10 blur-2xl group-hover:bg-white/10 transition-colors duration-500"></div>
-
-            <div className="relative z-10">
-              <div className="w-14 h-14 bg-white/10 rounded-2xl flex items-center justify-center mx-auto mb-4 backdrop-blur-sm border border-white/10 shadow-inner">
-                <i className="fas fa-headset text-2xl"></i>
-              </div>
-              <h3 className="font-bold text-lg mb-2">Need Assistance?</h3>
-              <p className="text-xs text-neutral-400 mb-6 px-4 leading-relaxed">Contact HR or IT support for any issues with your dashboard or access.</p>
-              <button
-                onClick={() => navigate('/feedback')}
-                className="w-full py-3 bg-white text-neutral-900 hover:bg-neutral-100 rounded-xl text-sm font-bold shadow-lg transition-all active:scale-95"
-              >
-                Contact Support
-              </button>
-            </div>
+          <div className="rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs sm:p-4">
+            <h3 className="text-sm font-semibold text-neutral-900">
+              <i className="fas fa-headset mr-2 text-xs text-primary" aria-hidden />
+              Need Assistance?
+            </h3>
+            <p className="mb-3 mt-1 text-xs text-neutral-600">
+              Contact HR or IT support for any issue with your dashboard or access.
+            </p>
+            <Button variant="secondary" size="sm" className="w-full" onClick={() => navigate('/feedback')}>
+              Contact Support
+            </Button>
           </div>
         </div>
       </div>

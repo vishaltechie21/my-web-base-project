@@ -155,21 +155,18 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2 space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-3">
       {/* Page Header */}
       <PageHeader
         title="Supervisor Workspace"
         subtitle={`Hello, ${displayName}. Manage your team's HRMS activities and requests.`}
         icon="fa-solid fa-users-gear"
-        breadcrumbs={[
-          { label: 'Workforce', href: '/hrms' },
-          { label: 'Dashboard' }
-        ]}
       />
 
       {/* Metrics Cards Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-5 gap-2 md:gap-6">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
         <StatCard
+          minimal
           title="Today Present"
           value={stats?.presentToday ?? 0}
           icon="fas fa-user-check"
@@ -178,6 +175,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
           subtext="Active at Work"
         />
         <StatCard
+          minimal
           title="On Leave Today"
           value={stats?.onLeave ?? 0}
           icon="fas fa-calendar-times"
@@ -186,6 +184,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
           subtext="Approved Absences"
         />
         <StatCard
+          minimal
           title="Pending Leaves"
           value={stats?.pendingTeamLeaveRequests ?? 0}
           icon="fas fa-clock"
@@ -194,6 +193,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
           subtext="Requires Review"
         />
         <StatCard
+          minimal
           title="Total Team"
           value={stats?.totalTeamMembers ?? 0}
           icon="fas fa-users"
@@ -202,7 +202,8 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
           subtext="Team Directory"
         />
         <StatCard
-          title="Birthdays This Month"
+          minimal
+          title="Birthdays"
           value={stats?.birthdaysThisMonth ?? 0}
           icon="fas fa-birthday-cake"
           onClick={scrollToBirthdays}
@@ -212,74 +213,31 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
       </div>
 
       {/* Notice Board and Birthdays Side-by-Side */}
-      {notices.length > 0 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className={`grid grid-cols-1 gap-3 ${notices.length > 0 ? 'lg:grid-cols-3' : ''}`}>
+        {notices.length > 0 && (
           <div className="lg:col-span-2">
-            <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300 h-full">
-              <div className="px-6 py-5 border-b border-neutral-100 flex justify-between items-center bg-neutral-50/30">
-                <h3 className="font-bold text-neutral-800 flex items-center text-lg">
-                  <i className="fas fa-bullhorn text-primary-700 mr-3 bg-primary/10 p-2 rounded-lg"></i>
-                  Notice Board
-                </h3>
-              </div>
-              <div className="p-2">
-                <NoticeBoard profile={profile} />
-              </div>
-            </div>
+            <NoticeBoard profile={profile} />
           </div>
-
-          <div ref={birthdaysSectionRef}>
-            <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300 h-full">
-              <div className="px-6 py-5 border-b border-neutral-100 bg-neutral-50/30">
-                <h3 className="font-bold text-neutral-800 text-lg flex items-center">
-                  <i className="fas fa-birthday-cake text-rose-500 mr-3 bg-rose-50 p-2 rounded-lg"></i>
-                  Upcoming Birthdays
-                </h3>
-              </div>
-              <div className="p-2">
-                <UpcomingBirthdaysWidget
-                  days={30}
-                  organizationId={organizationId}
-                />
-              </div>
-            </div>
-          </div>
+        )}
+        <div ref={birthdaysSectionRef}>
+          <UpcomingBirthdaysWidget days={30} organizationId={organizationId} />
         </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-8">
-          <div ref={birthdaysSectionRef}>
-            <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
-              <div className="px-6 py-5 border-b border-neutral-100 bg-neutral-50/30">
-                <h3 className="font-bold text-neutral-800 text-lg flex items-center">
-                  <i className="fas fa-birthday-cake text-rose-500 mr-3 bg-rose-50 p-2 rounded-lg"></i>
-                  Upcoming Birthdays
-                </h3>
-              </div>
-              <div className="p-2">
-                <UpcomingBirthdaysWidget
-                  days={30}
-                  organizationId={organizationId}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      </div>
 
       {/* Team Documents and Team Performance Side-by-Side */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {/* Team Documents */}
         <div className="lg:col-span-2">
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border border-neutral-200 overflow-hidden h-full flex flex-col justify-between">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 overflow-hidden h-full flex flex-col justify-between">
             <div>
-              <div className="mb-6 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                  <i className="fas fa-file-alt w-5 h-5 mr-2 text-neutral-600" />
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="flex items-center text-sm font-semibold text-neutral-900">
+                  <i className="fas fa-file-alt mr-2 text-xs text-primary" />
                   Recent Team Documents
                 </h2>
                 <button
                   onClick={() => navigate('/hrms/team-documents')}
-                  className="text-sm text-primary hover:text-primary-dark font-medium uppercase tracking-wider text-xs font-bold"
+                  className="cursor-pointer text-xs font-medium text-primary hover:underline"
                 >
                   View All
                 </button>
@@ -350,7 +308,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
                   </table>
                 </div>
               ) : (
-                <div className="text-center py-10 bg-neutral-50/50 rounded-xl border border-dashed border-neutral-200">
+                <div className="text-center py-6 bg-neutral-50/50 rounded-xl border border-dashed border-neutral-200">
                   <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-3">
                     <i className="fas fa-folder-open text-2xl text-neutral-400"></i>
                   </div>
@@ -365,7 +323,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
         {/* Team Performance */}
         <div>
           {teamLoading ? (
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex items-center justify-center">
+            <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 h-full flex items-center justify-center">
               <Loader embedded label="Loading team..." />
             </div>
           ) : (

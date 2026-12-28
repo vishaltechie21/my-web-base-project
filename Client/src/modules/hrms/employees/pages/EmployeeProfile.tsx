@@ -246,7 +246,7 @@ export default function EmployeeProfile() {
 
   if (!employee) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-7xl py-8">
         <div className="rounded-xl border border-neutral-200 bg-white py-12 text-center shadow-sm">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-neutral-100 text-neutral-400">
             <i className="fas fa-user-slash text-xl"></i>
@@ -432,7 +432,7 @@ export default function EmployeeProfile() {
   ]
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-3 py-3 sm:px-6 sm:py-6 lg:px-8 min-h-0 overflow-x-hidden pb-6 [padding-bottom:calc(1.5rem+env(safe-area-inset-bottom,0px))]">
+    <div className="mx-auto w-full max-w-7xl py-3 sm:py-6 min-h-0 overflow-x-hidden">
       <EmployeeProfileHeader
         employee={employee}
         employeeData={employeeData}

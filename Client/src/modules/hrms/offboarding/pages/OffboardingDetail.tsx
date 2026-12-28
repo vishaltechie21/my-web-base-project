@@ -245,11 +245,7 @@ export default function OffboardingDetail() {
         title={offboarding.user?.name || 'Employee Offboarding'}
         subtitle="Offboarding overview & checklist progress"
         icon={<i className="fa-solid fa-user-minus text-primary text-sm" />}
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Offboarding', href: '/hrms/offboarding' },
-          { label: offboarding.user?.name || 'Detail' },
-        ]}
+        onBack={() => navigate('/hrms/offboarding')}
         actions={
           <StatusBadge status={offboarding.status} size="md" />
         }

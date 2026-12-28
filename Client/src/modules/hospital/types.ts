@@ -287,6 +287,68 @@ export interface HmsPrescription {
   doctor_specialization?: string | null;
   allergy_alerts?: string[];
   is_partially_dispensed?: boolean;
+  /** Tests chosen but not ordered yet, as on a draft. */
+  lab_test_ids?: string[];
+  /** Lab orders raised from this prescription. */
+  lab_orders?: Array<{ id: string; order_no: string; status: HmsLabOrderStatus; tests: string[] }>;
+  /** Why the chosen tests could not be ordered; the prescription itself is saved. */
+  lab_order_error?: string;
+}
+
+/** A normal range, for everyone or for one sex and age group. */
+export interface HmsLabRange {
+  sex?: 'male' | 'female';
+  /** Ages are whole units, both ends included: 1 to 12 years. */
+  age_unit?: 'days' | 'months' | 'years';
+  age_from?: number;
+  age_to?: number;
+  low?: number;
+  high?: number;
+  critical_low?: number;
+  critical_high?: number;
+  /** Printed instead of the numbers, e.g. "Desirable: below 200". */
+  text?: string;
+}
+
+/** One value a test reports, as set up in the catalogue. */
+export interface HmsLabParameter {
+  id: string;
+  name: string;
+  /** Short name used in formulas, e.g. HB. */
+  code?: string;
+  /** Heading it is printed under. */
+  section?: string;
+  type: 'number' | 'text' | 'choice';
+  unit?: string;
+  decimals?: number;
+  method?: string;
+  formula?: string;
+  choices?: string[];
+  /** For words: the normal answer. Anything else is marked abnormal. */
+  normal?: string;
+  ranges: HmsLabRange[];
+}
+
+/** A value to fill in, with the one range that fits this patient. */
+export interface HmsLabField extends Omit<HmsLabParameter, 'ranges'> {
+  limits: HmsLabRange | null;
+  /** The range as printed. */
+  range?: string;
+}
+
+/** Low, high, critically low or high, or abnormal for words. */
+export type HmsLabFlag = 'L' | 'H' | 'LL' | 'HH' | 'A';
+
+/** A saved value. It keeps its own unit and range, so old reports never change. */
+export interface HmsLabResult {
+  id: string;
+  name: string;
+  section?: string;
+  value: string;
+  unit?: string;
+  range?: string;
+  method?: string;
+  flag?: HmsLabFlag;
 }
 
 export interface HmsLabTest {
@@ -296,32 +358,17 @@ export interface HmsLabTest {
   code: string | null;
   category: string | null;
   sample_type: string | null;
+  method: string | null;
   description: string | null;
   price: number;
   turnaround_hours: number;
-  reference_range: string | null;
-  unit: string | null;
+  /** Sent only with a single test, never with the list. */
+  parameters?: HmsLabParameter[];
+  /** Filled for a package: the tests in it. */
+  package_test_ids: string[];
+  /** From the ready list; it cannot be ordered until its ranges are checked. */
+  needs_review: boolean;
   is_active: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface HmsLabOrderItem {
-  id: string;
-  organization_id: string;
-  lab_order_id: string;
-  lab_test_id: string | null;
-  line_no: number;
-  test_name: string;
-  price: number;
-  status: HmsLabOrderStatus;
-  result_value: string | null;
-  result_unit: string | null;
-  reference_range: string | null;
-  is_abnormal: boolean | null;
-  result_notes: string | null;
-  resulted_at: string | null;
-  resulted_by: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -334,11 +381,17 @@ export interface HmsLabOrder {
   doctor_id: string | null;
   appointment_id: string | null;
   prescription_id: string | null;
+  /** `completed` means approved: the report is locked. */
   status: HmsLabOrderStatus;
   priority: HmsLabPriority;
   ordered_at: string;
   sample_collected_at: string | null;
+  results_ready_at: string | null;
   completed_at: string | null;
+  report_version: number;
+  revision_reason: string | null;
+  cancelled_reason: string | null;
+  report_token: string;
   total_amount: number;
   notes: string | null;
   created_by: string | null;
@@ -346,8 +399,88 @@ export interface HmsLabOrder {
   updated_at: string;
   items?: HmsLabOrderItem[];
   patient_name?: string | null;
+  patient_uhid?: string | null;
+  patient_mobile?: string | null;
+  patient_gender?: HmsGender | null;
+  /** "32 Y", "5 M" or "12 D". */
+  patient_age?: string | null;
   doctor_name?: string | null;
+  bill?: HmsLabBill | null;
+  versions?: HmsLabReportVersion[];
 }
+
+export interface HmsLabOrderItem {
+  id: string;
+  organization_id: string;
+  lab_order_id: string;
+  lab_test_id: string | null;
+  line_no: number;
+  test_name: string;
+  package_name: string | null;
+  sample_type: string | null;
+  method: string | null;
+  price: number;
+  status: HmsLabOrderStatus;
+  results: HmsLabResult[];
+  is_abnormal: boolean | null;
+  result_notes: string | null;
+  resulted_at: string | null;
+  resulted_by: string | null;
+  created_at: string;
+  updated_at: string;
+  /** Only while the order is open: what to fill in, and the last approved result. */
+  fields?: HmsLabField[];
+  previous?: { results: HmsLabResult[]; reported_at: string } | null;
+  /** What the lab should know about this test, from its setup. */
+  lab_note?: string | null;
+}
+
+export interface HmsLabBill {
+  id: string;
+  invoice_no: string;
+  grand_total: number;
+  amount_paid: number;
+  amount_due: number;
+  payment_status: HmsPaymentStatus;
+}
+
+export interface HmsLabSignatory {
+  name: string;
+  qualification: string;
+  registration_no: string;
+  /** A small picture, as a data URL. */
+  signature: string | null;
+}
+
+/** One approved version of a report, exactly as it was approved. */
+export interface HmsLabReportVersion {
+  version_no: number;
+  items: Array<
+    Pick<HmsLabOrderItem, 'id' | 'test_name' | 'results'> &
+      Partial<Pick<HmsLabOrderItem, 'package_name' | 'sample_type' | 'method' | 'result_notes'>>
+  >;
+  reason: string | null;
+  approver_name: string | null;
+  approver_qualification: string | null;
+  approver_registration_no: string | null;
+  approved_at: string;
+  signature?: string | null;
+}
+
+/** What the QR code on a report shows. */
+export interface HmsPublicLabReport {
+  hospital: string;
+  report_no: string;
+  patient: string;
+  is_being_revised: boolean;
+  version_no: number;
+  approved_at: string;
+  approver_name: string | null;
+  approver_qualification: string | null;
+}
+
+/** Which prescription and record-keeping rules a medicine falls under. */
+export type HmsDrugSchedule = 'none' | 'H' | 'H1' | 'X';
 
 export interface HmsInventoryItem {
   id: string;
@@ -363,6 +496,10 @@ export interface HmsInventoryItem {
   reorder_level: number;
   hsn_code: string | null;
   gst_rate: number;
+  /** Missing until migration 103 has been run. */
+  barcode?: string | null;
+  rack_location?: string | null;
+  schedule_type?: HmsDrugSchedule;
   is_prescription_required: boolean;
   is_active: boolean;
   created_at: string;
@@ -372,6 +509,12 @@ export interface HmsInventoryItem {
   nearest_expiry?: string | null;
   stock_status?: HmsStockStatus;
 }
+
+/** The few columns a prescriber needs; no pharmacy access required. */
+export type HmsPrescribableMedicine = Pick<
+  HmsInventoryItem,
+  'id' | 'name' | 'unit' | 'reorder_level'
+> & { total_quantity: number };
 
 export interface HmsInventoryBatch {
   id: string;
@@ -388,6 +531,9 @@ export interface HmsInventoryBatch {
   created_at: string;
   updated_at: string;
   item_name?: string | null;
+  /** The number printed on this batch's own barcode stickers. */
+  label_no?: number;
+  supplier_id?: string | null;
 }
 
 export interface HmsStockMovement {
@@ -456,7 +602,7 @@ export interface HmsPayment {
   id: string;
   organization_id: string;
   invoice_id: string;
-  patient_id: string;
+  patient_id: string | null;
   receipt_no: string;
   amount: number;
   payment_method: HmsPaymentMethod;
@@ -472,7 +618,12 @@ export interface HmsInvoice {
   id: string;
   organization_id: string;
   invoice_no: string;
-  patient_id: string;
+  /** Empty for a counter bill to someone who is not a registered patient. */
+  patient_id: string | null;
+  customer_name?: string | null;
+  customer_mobile?: string | null;
+  customer_address?: string | null;
+  prescriber_name?: string | null;
   doctor_id: string | null;
   appointment_id: string | null;
   prescription_id: string | null;
@@ -501,7 +652,170 @@ export interface HmsInvoice {
   payments?: HmsPayment[];
   patient_name?: string | null;
   patient_uhid?: string | null;
+  patient_mobile?: string | null;
   doctor_name?: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Pharmacy counter
+// ---------------------------------------------------------------------------
+
+export interface HmsCounterBatch {
+  id: string;
+  batch_number: string;
+  expiry_date: string | null;
+  quantity: number;
+  mrp: number;
+  label_no: number;
+}
+
+/** One medicine as the counter needs it: codes, shelf and every batch in stock. */
+export type HmsCounterItem = Pick<
+  HmsInventoryItem,
+  | 'id'
+  | 'name'
+  | 'composition'
+  | 'manufacturer'
+  | 'sku'
+  | 'is_prescription_required'
+  | 'unit'
+  | 'units_per_strip'
+  | 'gst_rate'
+  | 'reorder_level'
+> & {
+  barcode: string | null;
+  rack_location: string | null;
+  schedule_type: HmsDrugSchedule;
+  /** First to expire first. Expired batches are included. */
+  batches: HmsCounterBatch[];
+};
+
+export interface HmsCounterSale {
+  /** Made once per bill, so sending it twice never sells twice. */
+  client_ref: string;
+  patient_id?: string;
+  doctor_id?: string;
+  prescription_id?: string;
+  customer_name?: string;
+  customer_mobile?: string;
+  customer_address?: string;
+  prescriber_name?: string;
+  discount_percent?: number;
+  items: Array<{ item_id: string; batch_id?: string; quantity: number; discount_percent?: number }>;
+  payments: Array<{ method: HmsPaymentMethod; amount: number; reference_no?: string }>;
+}
+
+export interface HmsSupplier {
+  id: string;
+  name: string;
+  phone: string | null;
+  gstin: string | null;
+  drug_license_no: string | null;
+  address: string | null;
+  credit_days: number;
+  opening_balance: number;
+  is_active: boolean;
+  purchased: number;
+  returned: number;
+  paid: number;
+  /** What is still owed to them. */
+  balance: number;
+  last_bill_date: string | null;
+}
+
+export interface HmsPurchaseItem {
+  id: string;
+  /** Per dispensing unit, like the stock. */
+  quantity: number;
+  free_quantity: number;
+  rate: number;
+  mrp: number;
+  discount_percent: number;
+  gst_rate: number;
+  taxable_amount: number;
+  tax_amount: number;
+  item: { name: string; unit: string; units_per_strip: number | null } | null;
+  batch: {
+    id: string;
+    batch_number: string;
+    expiry_date: string | null;
+    label_no: number;
+    quantity_on_hand: number;
+    cost_price: number;
+  } | null;
+}
+
+export interface HmsPurchase {
+  id: string;
+  /** A return is a debit note: goods sent back. */
+  kind: 'purchase' | 'return';
+  purchase_no: string;
+  supplier_id: string;
+  bill_no: string | null;
+  bill_date: string;
+  is_interstate: boolean;
+  taxable_amount: number;
+  tax_amount: number;
+  round_off: number;
+  grand_total: number;
+  notes: string | null;
+  created_at: string;
+  supplier?: { id: string; name: string; phone: string | null } | null;
+  items?: HmsPurchaseItem[];
+}
+
+export interface HmsSupplierLedger {
+  bills: Array<Pick<HmsPurchase, 'id' | 'kind' | 'purchase_no' | 'bill_no' | 'bill_date' | 'grand_total' | 'created_at'>>;
+  payments: Array<{
+    id: string;
+    amount: number;
+    payment_method: string;
+    reference_no: string | null;
+    paid_on: string;
+    notes: string | null;
+    created_at: string;
+  }>;
+}
+
+/** Figures arrive as numbers; Postgres adds them up. */
+export interface HmsSalesReport {
+  totals: { bills: number; billed: number; discount: number; tax: number; due: number };
+  collected: number;
+  daily: Array<{ day: string; billed: number; bills: number; collected: number }>;
+  closing: Array<{ staff: string; payment_method: HmsPaymentMethod; receipts: number; collected: number; refunded: number }>;
+  types: Array<{ item_type: HmsInvoiceItemType; bills: number; amount: number }>;
+  doctors: Array<{
+    doctor_id: string;
+    doctor_name: string;
+    bills: number;
+    billed: number;
+    consultation: number;
+    lab: number;
+    medicine: number;
+    prescriptions: number;
+    filled: number;
+  }>;
+  medicines: Array<{ item_id: string; name: string; unit: string; quantity: number; sales: number; cost: number; profit: number }>;
+  pharmacy: { sales: number; cost: number };
+  gst: Array<{ gst_rate: number; hsn_code: string; quantity: number; taxable: number; tax: number }>;
+  purchases: { taxable: number; tax: number; igst: number };
+}
+
+export interface HmsDrugRegisterRow {
+  id: string;
+  sold_at: string;
+  invoice_no: string | null;
+  cancelled: boolean;
+  customer_name: string | null;
+  customer_address: string | null;
+  customer_mobile: string | null;
+  prescriber_name: string | null;
+  prescriber_registration: string | null;
+  item_name: string;
+  batch_number: string | null;
+  expiry_date: string | null;
+  quantity: number;
+  unit: string;
 }
 
 export interface HmsListQuery {

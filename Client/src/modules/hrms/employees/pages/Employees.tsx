@@ -21,9 +21,8 @@ import {
   withItemsPerPageInSearchParams
 } from '@shared/utils/pagination'
 import { StatCard } from '@shared/components/StatCards'
-import '@shared/components/GlobalBirthdayBanner.css'
 import { Confetti } from '@shared/components/CelebrationEffects'
-import { FormField, Select } from '@shared/components/ui'
+import { FormField, Pagination, Select, TableHeader } from '@shared/components/ui'
 
 /* ============================================================================
  * Constants & helpers
@@ -267,19 +266,6 @@ function StatusBadge({ status }: { status: string }) {
   )
 }
 
-function BirthdayOverlays() {
-  return (
-    <>
-      <div className="festive-shimmer-overlay" />
-      <div className="background-stars-twinkle" />
-      <div
-        className="festive-corner-ribbon"
-        style={{ top: '-10px', right: '-5px', transform: 'scale(0.6) rotate(45deg)' }}
-      />
-    </>
-  )
-}
-
 /** Avatar + name (+ optional email) used in both table rows and mobile cards. */
 function EmployeeIdentity({
   employee,
@@ -292,8 +278,7 @@ function EmployeeIdentity({
 }) {
   return (
     <div className="relative z-10 flex min-w-0 items-center gap-3">
-      <div className="rotating-ring-container flex-shrink-0">
-        {isBirthday && <div className="rotating-ring" />}
+      <div className="flex-shrink-0">
         {employee.profile_image ? (
           <img
             src={employee.profile_image}
@@ -310,23 +295,12 @@ function EmployeeIdentity({
       <div className="min-w-0 flex-1">
         <div className="relative flex items-center gap-2 text-sm font-semibold text-neutral-900">
           <span className="truncate">{employee.name}</span>
-          {isBirthday && (
-            <>
-              <span className="animate-bounce">🎈</span>
-              <div className="floating-ornament text-xs" style={{ top: '-15px', right: '-20px' }}>
-                🎁
-              </div>
-              <div className="birthday-sparkle text-[10px]" style={{ top: '-10px', left: '-15px' }}>
-                ✨
-              </div>
-            </>
-          )}
         </div>
         {showEmail && <p className="truncate text-xs text-neutral-500">{employee.email}</p>}
         {isBirthday && (
-          <span className="birthday-badge-festive mt-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold">
-            <i className="fas fa-birthday-cake"></i>
-            BIRTHDAY
+          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary-700">
+            <i className="fas fa-birthday-cake" aria-hidden />
+            Birthday
           </span>
         )}
       </div>
@@ -413,10 +387,9 @@ function EmployeeCard({
       id={`employee-card-${employee.id}`}
       onClick={onOpen}
       className={`relative cursor-pointer overflow-hidden p-4 transition-colors active:bg-neutral-50 ${
-        isBirthday ? 'festive-birthday-row-highlight' : 'bg-white'
+        isBirthday ? 'bg-primary-50' : 'bg-white'
       }`}
     >
-      {isBirthday && <BirthdayOverlays />}
 
       <div className="relative z-10 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -434,75 +407,6 @@ function EmployeeCard({
 
       <div className="relative z-10 mt-3">
         <EmployeeActions employeeId={employee.id} canChangePassword={canChangePassword} fullWidth />
-      </div>
-    </div>
-  )
-}
-
-function PagerButton({
-  onClick,
-  disabled,
-  children,
-  hideOnMobile = false
-}: {
-  onClick: () => void
-  disabled: boolean
-  children: React.ReactNode
-  hideOnMobile?: boolean
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`${
-        hideOnMobile ? 'hidden sm:inline-flex' : 'inline-flex'
-      } items-center justify-center gap-1 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer`}
-    >
-      {children}
-    </button>
-  )
-}
-
-function Pagination({
-  currentPage,
-  totalPages,
-  disabled,
-  onChange
-}: {
-  currentPage: number
-  totalPages: number
-  disabled: boolean
-  onChange: (page: number) => void
-}) {
-  const atStart = currentPage === 1 || disabled
-  const atEnd = currentPage === totalPages || disabled
-
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
-        <PagerButton hideOnMobile onClick={() => onChange(1)} disabled={atStart}>
-          <i className="fas fa-angle-double-left"></i>
-          First
-        </PagerButton>
-        <PagerButton onClick={() => onChange(Math.max(currentPage - 1, 1))} disabled={atStart}>
-          <i className="fas fa-angle-left"></i>
-          <span className="hidden xs:inline sm:inline">Prev</span>
-        </PagerButton>
-      </div>
-
-      <span className="whitespace-nowrap text-sm text-neutral-600">
-        Page {currentPage} of {totalPages}
-      </span>
-
-      <div className="flex items-center gap-2">
-        <PagerButton onClick={() => onChange(Math.min(currentPage + 1, totalPages))} disabled={atEnd}>
-          <span className="hidden xs:inline sm:inline">Next</span>
-          <i className="fas fa-angle-right"></i>
-        </PagerButton>
-        <PagerButton hideOnMobile onClick={() => onChange(totalPages)} disabled={atEnd}>
-          Last
-          <i className="fas fa-angle-double-right"></i>
-        </PagerButton>
       </div>
     </div>
   )
@@ -709,7 +613,6 @@ export default function Employees() {
   /* ----------------------------- Pagination ----------------------------- */
 
   const totalItems = filteredEmployees.length
-  const totalPages = Math.max(Math.ceil(totalItems / itemsPerPage), 1)
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
   const paginatedEmployees = filteredEmployees.slice(startIndex, endIndex)
@@ -903,18 +806,12 @@ export default function Employees() {
             </div>
           )}
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background-secondary shadow-lg">
+          <div data-table-card className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
             {/* List header */}
-            <div className="flex-shrink-0 border-b border-neutral-200 px-4 py-4 sm:px-6">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h2 className="text-lg font-semibold text-neutral-900">Employees</h2>
-                  <p className="mt-0.5 text-sm text-neutral-500">
-                    Showing {totalItems > 0 ? `${startIndex + 1}-${Math.min(endIndex, totalItems)}` : '0-0'} of{' '}
-                    {totalItems} items
-                  </p>
-                </div>
-
+            <TableHeader
+              title="Employees"
+              subtitle={`Showing ${totalItems > 0 ? `${startIndex + 1}–${Math.min(endIndex, totalItems)}` : '0'} of ${totalItems} items`}
+            >
                 <FormField inline label="Show:" htmlFor="employees-per-page">
                   <Select
                     id="employees-per-page"
@@ -936,8 +833,7 @@ export default function Employees() {
                     <option value={100}>100 items</option>
                   </Select>
                 </FormField>
-              </div>
-            </div>
+            </TableHeader>
 
             {/* List body */}
             {isPaginating ? (
@@ -992,11 +888,10 @@ export default function Employees() {
                             id={`employee-row-${employee.id}`}
                             onClick={() => navigate(`/hrms/employees/${employee.id}`)}
                             className={`cursor-pointer transition-all duration-300 hover:bg-neutral-50 ${
-                              isBirthday ? 'festive-birthday-row-highlight' : ''
+                              isBirthday ? 'bg-primary-50' : ''
                             }`}
                           >
                             <td className="relative px-4 py-3">
-                              {isBirthday && <BirthdayOverlays />}
                               <EmployeeIdentity employee={employee} isBirthday={isBirthday} />
                             </td>
                             <td className="max-w-[240px] px-4 py-3">
@@ -1027,14 +922,15 @@ export default function Employees() {
 
             {/* Pagination */}
             {totalItems > 0 && (
-              <div className="flex-shrink-0 border-t border-neutral-200 bg-background-secondary px-4 py-3 sm:px-6 sm:py-4">
-                <Pagination
-                  currentPage={currentPage}
-                  totalPages={totalPages}
-                  disabled={isPaginating}
-                  onChange={handlePageChange}
-                />
-              </div>
+              <Pagination
+                page={currentPage}
+                limit={itemsPerPage}
+                total={totalItems}
+                itemLabel="employees"
+                loading={isPaginating}
+                onPageChange={handlePageChange}
+                className="shrink-0 px-4"
+              />
             )}
           </div>
         </div>

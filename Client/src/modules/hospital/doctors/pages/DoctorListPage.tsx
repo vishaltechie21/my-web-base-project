@@ -108,7 +108,6 @@ export default function DoctorListPage() {
       {
         key: 'registration_no',
         header: 'Registration no',
-        inDl: true,
         cell: (doctor) => (
           <span className="font-mono text-xs text-neutral-700">
             {doctor.registration_no || '—'}
@@ -118,7 +117,6 @@ export default function DoctorListPage() {
       {
         key: 'department',
         header: 'Department',
-        inDl: true,
         cell: (doctor) => (
           <span className="text-xs text-neutral-700">
             {doctorIdentity(doctor).departmentName || 'Unassigned'}
@@ -129,7 +127,6 @@ export default function DoctorListPage() {
         key: 'experience_years',
         header: 'Experience',
         align: 'right',
-        inDl: true,
         cell: (doctor) => (
           <span className="text-xs tabular-nums text-neutral-700">
             {doctor.experience_years === null ? '—' : `${doctor.experience_years} yrs`}
@@ -140,7 +137,6 @@ export default function DoctorListPage() {
         key: 'consultation_fee',
         header: 'Consultation fee',
         align: 'right',
-        inDl: true,
         cell: (doctor) => (
           <span className="text-xs font-semibold tabular-nums text-neutral-900">
             {formatMoney(doctor.consultation_fee)}
@@ -177,7 +173,6 @@ export default function DoctorListPage() {
         title="Doctors"
         subtitle="Staff accounts with a clinical profile attached"
         icon="fa-solid fa-user-doctor"
-        breadcrumbs={[{ label: 'Hospital', href: '/hospital/dashboard' }, { label: 'Doctors' }]}
         actions={
           <>
             {canAddLogins && (
@@ -300,9 +295,7 @@ export default function DoctorListPage() {
         showSearch={false}
         showItemsPerPageSelector={false}
         defaultItemsPerPage={PAGE_SIZE}
-        defaultDensity="compact"
         stickyHeader
-        mobileFallback
         emptyState={
           <EmptyState
             icon="fa-user-doctor"

@@ -478,7 +478,6 @@ export default function LeaveTypesPage() {
         key: 'quota',
         header: 'Quota & Limits',
         widthClassName: 'w-[20%]',
-        inDl: true,
         render: (_, row) =>
           row.is_short_leave ? (
             <div className="text-xs leading-tight tabular-nums">
@@ -502,7 +501,6 @@ export default function LeaveTypesPage() {
         key: 'carry_forward',
         header: 'Carry Forward',
         widthClassName: 'w-[15%]',
-        inDl: true,
         render: (_, row) =>
           row.carry_forward_allowed ? (
             <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
@@ -517,7 +515,6 @@ export default function LeaveTypesPage() {
         key: 'rules',
         header: 'Policy Rules',
         widthClassName: 'w-[21%]',
-        inDl: true,
         render: (_, row) => (
           <div className="flex flex-wrap gap-1">
             <span
@@ -607,7 +604,7 @@ export default function LeaveTypesPage() {
     : undefined
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="Leave Types & Policies"
         titleSize="lg"
@@ -667,13 +664,10 @@ export default function LeaveTypesPage() {
         fixedLayout={true}
         stickyHeader={true}
         striped={true}
-        defaultDensity="compact"
-        showDensityToggle={true}
         showSearch={false}
         loading={loading}
         defaultItemsPerPage={10}
         itemsPerPageOptions={[10, 25, 50]}
-        mobileFallback={true}
         emptyIcon="fa-sliders-h"
         emptyTitle="No leave types found"
         emptyDescription={

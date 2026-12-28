@@ -4,7 +4,16 @@ import type { CrmUserProfile } from '@shared/types/user'
 import type { DashboardMetrics, SystemAnalyticsData } from '@crm/dashboard/api/dashboardService'
 import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
 import StatCard from '@shared/components/StatCards'
+import CountUp from './CountUp'
 import MissedCallNotifications from '@crm/calls/components/MissedCallNotifications'
+
+/** ₹45,20,000 as ₹45.2L, the way it is read in India. */
+const COMPACT_INR = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
 
 interface TooltipPayloadItem {
   name: string
@@ -306,7 +315,6 @@ function SystemAnalyticsChart({ data, loading }: { data?: SystemAnalyticsData[],
 interface SystemAnalyticsSectionProps {
   metrics: DashboardMetrics | null
   projectsCount: number
-  recentTasksCount: number
   navigate: (path: string) => void
   profile: CrmUserProfile | null
   dateRange: { startYear: number; startMonth: number; endYear: number; endMonth: number }
@@ -319,7 +327,6 @@ interface SystemAnalyticsSectionProps {
 export default function SystemAnalyticsSection({
   metrics,
   projectsCount,
-  recentTasksCount,
   navigate,
   profile,
   dateRange,
@@ -332,54 +339,27 @@ export default function SystemAnalyticsSection({
 
   return (
     <>
-      {/* KPI Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-8">
+      {/* Administrator-only figures; the shared ones are on the dashboard above. */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
         <StatCard
-          title="Total Leads"
-          value={metrics?.leads.total || 0}
-          icon="fas fa-users"
-          variant="success"
-          subtext="+12.5% vs last month"
-          onClick={() => navigate(getRoleBasedRoute('/leads', profile?.role))}
-        />
-        <StatCard
-          title="Closed Deals"
-          value={metrics?.deals.total || 0}
-          icon="fas fa-handshake"
-          variant="info"
-          subtext="+5.2% conversion"
-          onClick={() => navigate(getRoleBasedRoute('/deals/won', profile?.role))}
-        />
-        <StatCard
-          title="Open Tasks"
-          value={recentTasksCount}
-          icon="fas fa-check-double"
-          variant="warning"
-          subtext="4 Overdue items"
-          onClick={() => navigate(getRoleBasedRoute('/activities', profile?.role))}
-        />
-        <StatCard
+          minimal
           title="Active Projects"
-          value={projectsCount}
-          icon="fas fa-building"
+          value={<CountUp value={projectsCount} />}
           variant="primary"
-          subtext="2 New this week"
           onClick={() => navigate(getRoleBasedRoute('/inventory-management', profile?.role))}
         />
         <StatCard
-          title="Revenue"
-          value="₹45.2M"
-          icon="fas fa-indian-rupee-sign"
+          minimal
+          title="Won Deal Value"
+          value={metrics?.wonRevenue == null ? '—' : COMPACT_INR.format(metrics.wonRevenue)}
           variant="success"
-          subtext="+18% growth"
           onClick={() => navigate(getRoleBasedRoute('/deals/won', profile?.role))}
         />
         <StatCard
+          minimal
           title="Missed Calls"
-          value={8}
-          icon="fas fa-phone-slash"
+          value={<CountUp value={metrics?.missedCalls} />}
           variant="error"
-          subtext="-20% vs LW"
           onClick={() => navigate(getRoleBasedRoute('/calls', profile?.role))}
         />
       </div>
@@ -426,7 +406,7 @@ export default function SystemAnalyticsSection({
                   <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                   </svg>
-                  Quick Actions
+                  Total Leads by Month
                 </h2>
               </div>
               <div className="h-[350px] w-full">
@@ -439,7 +419,7 @@ export default function SystemAnalyticsSection({
                       contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)'}}
                       itemStyle={{fontWeight: 'bold'}}
                     />
-                    <Line type="monotone" dataKey="totalLeads" stroke="#10b981" strokeWidth={4} dot={{r: 6, fill: '#10b981', strokeWidth: 3, stroke: '#fff'}} activeDot={{r: 8}} />
+                    <Line type="monotone" dataKey="leads" name="Leads" stroke="#10b981" strokeWidth={4} dot={{r: 6, fill: '#10b981', strokeWidth: 3, stroke: '#fff'}} activeDot={{r: 8}} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

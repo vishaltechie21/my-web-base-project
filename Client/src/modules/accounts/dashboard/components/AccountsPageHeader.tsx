@@ -1,4 +1,5 @@
 import React from 'react';
+import PageHeader from '@shared/components/ui/PageHeader';
 import ModuleStatCard, { type ModuleStatTone } from '@shared/components/ui/ModuleStatCard';
 
 export interface AccountsMetric {
@@ -30,26 +31,21 @@ export const AccountsPageHeader: React.FC<AccountsPageHeaderProps> = ({
   children,
 }) => {
   return (
-    <div className="mb-6 space-y-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold tracking-tight text-neutral-900 sm:text-2xl">
-              {title}
-            </h1>
+    <div className="mb-4 sm:mb-6">
+      <PageHeader
+        title={
+          <>
+            {title}
             {badge && (
-              <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary-700">
+              <span className="ml-2 inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 align-middle text-xs font-semibold text-primary-700">
                 {badge}
               </span>
             )}
-          </div>
-          {subtitle && (
-            <p className="mt-1 text-xs text-neutral-500 sm:text-sm">{subtitle}</p>
-          )}
-        </div>
-
-        {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
-      </div>
+          </>
+        }
+        subtitle={subtitle}
+        actions={children}
+      />
 
       {metrics.length > 0 && (
         <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
