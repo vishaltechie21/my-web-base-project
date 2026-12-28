@@ -103,7 +103,8 @@ export const LAB_STATUS_META: Record<HmsLabOrderStatus, LabStatusMeta> = {
   cancelled: { label: 'Cancelled', tone: 'neutral', icon: 'fa-ban' },
 };
 
-type OrderProgress = Pick<HmsLabOrder, 'status'> & Partial<Pick<HmsLabOrder, 'results_ready_at' | 'report_version'>>;
+type OrderProgress = Pick<HmsLabOrder, 'status'> &
+  Partial<Pick<HmsLabOrder, 'results_ready_at' | 'report_version' | 'sample_status'>>;
 
 /** Every result is in, waiting for the pathologist. */
 export function isReadyToApprove(order: OrderProgress): boolean {
@@ -115,7 +116,12 @@ export function isBeingRevised(order: OrderProgress): boolean {
   return order.status === 'in_progress' && (order.report_version ?? 0) > 0;
 }
 
+export function isSampleRejected(order: OrderProgress): boolean {
+  return order.status !== 'cancelled' && order.status !== 'completed' && order.sample_status === 'rejected';
+}
+
 export function statusMeta(order: OrderProgress): LabStatusMeta {
+  if (isSampleRejected(order)) return { label: 'Sample Rejected', tone: 'rose', icon: 'fa-vial-circle-check' };
   if (isBeingRevised(order)) return { label: 'Being Revised', tone: 'rose', icon: 'fa-pen' };
   if (isReadyToApprove(order)) return { label: 'Ready to Approve', tone: 'purple', icon: 'fa-file-signature' };
   return LAB_STATUS_META[order.status] ?? LAB_STATUS_META.ordered;
@@ -123,6 +129,7 @@ export function statusMeta(order: OrderProgress): LabStatusMeta {
 
 /** What the next person has to do, as shown on the worklist. */
 export function nextStep(order: OrderProgress): { label: string; icon: string } {
+  if (isSampleRejected(order)) return { label: 'Recollect', icon: 'fa-rotate-right' };
   if (order.status === 'ordered') return { label: 'Collect Sample', icon: 'fa-vial' };
   if (isReadyToApprove(order)) return { label: 'Review', icon: 'fa-file-signature' };
   return { label: 'Enter Results', icon: 'fa-pen-to-square' };

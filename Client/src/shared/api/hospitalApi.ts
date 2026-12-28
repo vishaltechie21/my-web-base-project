@@ -19,6 +19,8 @@ import type {
   HmsLabPriority,
   HmsLabSignatory,
   HmsLabTest,
+  HmsLabWorklistSummary,
+  HmsLabCriticalMethod,
   HmsListQuery,
   HmsPaginatedResult,
   HmsPatient,
@@ -308,14 +310,33 @@ export const hospitalLabApi = {
   listOrders: (query?: HmsListQuery) =>
     getPaged<HmsLabOrder>(`/lab/orders${toQueryString(query)}`),
   worklist: () => get<HmsLabOrder[]>('/lab/orders/worklist'),
+  summary: () => get<HmsLabWorklistSummary>('/lab/summary'),
   getOrder: (id: string) => get<HmsLabOrder>(`/lab/orders/${id}`),
   createOrder: (body: NewLabOrder) => post<HmsLabOrder>('/lab/orders', body),
   collectSample: (id: string, collected_at?: string) =>
     post<HmsLabOrder>(`/lab/orders/${id}/sample`, { collected_at }),
+  rejectSample: (id: string, reason: string) =>
+    post<HmsLabOrder>(`/lab/orders/${id}/sample/reject`, { reason }),
   cancelOrder: (id: string, reason: string) => post<HmsLabOrder>(`/lab/orders/${id}/cancel`, { reason }),
 
-  saveResults: (id: string, items: Array<{ id: string; values: Record<string, string>; notes: string }>) =>
-    put<HmsLabOrder>(`/lab/orders/${id}/results`, { items }),
+  saveResults: (
+    id: string,
+    items: Array<{ id: string; values: Record<string, string>; notes: string }>,
+    reason?: string,
+  ) => put<HmsLabOrder>(`/lab/orders/${id}/results`, { items, ...(reason ? { reason } : {}) }),
+  addCriticalLog: (
+    id: string,
+    body: {
+      lab_order_item_id?: string | null;
+      parameter_name: string;
+      value: string;
+      flag: 'LL' | 'HH';
+      informed_to: string;
+      method: HmsLabCriticalMethod;
+      informed_at?: string;
+      notes?: string;
+    },
+  ) => post<HmsLabOrder>(`/lab/orders/${id}/critical-logs`, body),
   approve: (id: string) => post<HmsLabOrder>(`/lab/orders/${id}/approve`, {}),
   reopen: (id: string, reason: string) => post<HmsLabOrder>(`/lab/orders/${id}/reopen`, { reason }),
   getSignatory: () =>

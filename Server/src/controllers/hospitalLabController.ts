@@ -21,12 +21,15 @@ export const HospitalLabController = {
 
   listOrders: answer((scope, req) => Lab.listOrders(scope, req.query)),
   worklist: answer((scope) => Lab.worklist(scope)),
+  summary: answer((scope) => Lab.getWorklistSummary(scope)),
   getOrder: answer((scope, _req, id) => Lab.getOrder(scope, id)),
   createOrder: answer((scope, req) => Lab.createOrder(scope, req.body ?? {}), 201),
   collectSample: answer((scope, req, id) => Lab.collectSample(scope, id, req.body?.collected_at)),
+  rejectSample: answer((scope, req, id) => Lab.rejectSample(scope, id, req.body?.reason)),
   cancelOrder: answer((scope, req, id) => Lab.cancelOrder(scope, id, req.body?.reason)),
 
-  saveResults: answer((scope, req, id) => Lab.saveResults(scope, id, req.body?.items)),
+  saveResults: answer((scope, req, id) => Lab.saveResults(scope, id, req.body?.items, req.body?.reason)),
+  addCriticalLog: answer((scope, req, id) => Lab.addCriticalLog(scope, id, req.body ?? {}), 201),
   approve: answer((scope, _req, id) => Lab.approve(scope, id)),
   reopen: answer((scope, req, id) => Lab.reopen(scope, id, req.body?.reason)),
   getSignatory: answer((scope) => Lab.getSignatory(scope)),

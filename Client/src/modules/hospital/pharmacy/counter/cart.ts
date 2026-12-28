@@ -104,6 +104,13 @@ export function priceCart(
     let left = units;
     let lineGross = 0;
     let lineOff = 0;
+    const charge = (quantity: number, mrp: number) => {
+      const batchGross = round2(quantity * mrp);
+      const off = round2((batchGross * percent) / 100);
+      lineGross += batchGross;
+      lineOff += off;
+      tax += round2(batchGross - off - round2(((batchGross - off) * 100) / (100 + item.gst_rate)));
+    };
     for (const batch of batches) {
       if (left <= 0) break;
       const quantity = round2(Math.min(left, batch.quantity - (used.get(batch.id) ?? 0)));
@@ -111,13 +118,10 @@ export function priceCart(
       used.set(batch.id, (used.get(batch.id) ?? 0) + quantity);
       left = round2(left - quantity);
       taken.push({ batch, quantity });
-
-      const batchGross = round2(quantity * batch.mrp);
-      const off = round2((batchGross * percent) / 100);
-      lineGross += batchGross;
-      lineOff += off;
-      tax += round2(batchGross - off - round2(((batchGross - off) * 100) / (100 + item.gst_rate)));
+      charge(quantity, batch.mrp);
     }
+    // The bill cannot be saved like this, but its total should match the quantity on screen.
+    if (left > 0 && batches.length > 0) charge(left, batches[batches.length - 1].mrp);
     gross += lineGross;
     discount += lineOff;
 
@@ -234,6 +238,18 @@ export function pendingMedicines(prescription: HmsPrescription) {
           .join(' · '),
       };
     });
+}
+
+/** Why nothing more can be dispensed on a prescription, or null if something can. The server refuses the same ones. */
+export function dispenseBlock(prescription: HmsPrescription): { title: string; description: string } | null {
+  if (prescription.status === 'cancelled') {
+    return { title: 'Prescription cancelled', description: 'Medicines cannot be dispensed on a cancelled prescription.' };
+  }
+  const items = prescription.items ?? [];
+  if (prescription.status === 'completed' || (items.length > 0 && items.every((entry) => entry.is_dispensed))) {
+    return { title: 'Already dispensed', description: 'Nothing is left to give on this prescription. Load a different one to continue.' };
+  }
+  return null;
 }
 
 /** Takes a saved bill out of the stock on screen, without asking the server for all of it again. */

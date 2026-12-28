@@ -17,7 +17,8 @@ import Loader from '@shared/components/Loader';
 import PageHeader from '@shared/components/ui/PageHeader';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import { WhatsAppButton } from '@shared/components/ui';
-import { hospitalPatientApi, type PatientHistory } from '@shared/api/hospitalApi';
+import { hospitalLabApi, hospitalPatientApi, type PatientHistory } from '@shared/api/hospitalApi';
+import { statusMeta as labStatusMeta } from '@hospital/lab/components/labFormat';
 import type {
   HmsAppointment,
   HmsInvoice,
@@ -59,14 +60,6 @@ interface BadgeView {
 const PRESCRIPTION_VIEWS: Record<string, BadgeView> = {
   draft: { label: 'Draft', tone: 'neutral' },
   active: { label: 'Active', status: 'active' },
-  completed: { label: 'Completed', status: 'completed' },
-  cancelled: { label: 'Cancelled', status: 'cancelled' },
-};
-
-const LAB_VIEWS: Record<string, BadgeView> = {
-  ordered: { label: 'Ordered', tone: 'blue' },
-  sample_collected: { label: 'Sample Collected', tone: 'amber' },
-  in_progress: { label: 'In Progress', status: 'in_progress' },
   completed: { label: 'Completed', status: 'completed' },
   cancelled: { label: 'Cancelled', status: 'cancelled' },
 };
@@ -119,6 +112,8 @@ export default function PatientDetailPage() {
 
   const [patient, setPatient] = useState<HmsPatient | null>(null);
   const [history, setHistory] = useState<PatientHistory>(EMPTY_HISTORY);
+  const [labOrders, setLabOrders] = useState<HmsLabOrder[]>([]);
+  const [labTotal, setLabTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>('overview');
@@ -133,9 +128,10 @@ export default function PatientDetailPage() {
     setError(null);
     try {
       // One round trip for the record and one for the whole history.
-      const [patientResult, historyResult] = await Promise.allSettled([
+      const [patientResult, historyResult, labResult] = await Promise.allSettled([
         hospitalPatientApi.getById(id),
         hospitalPatientApi.history(id),
+        hospitalLabApi.listOrders({ patientId: id, page: 1, limit: 100 }),
       ]);
 
       if (patientResult.status === 'fulfilled') {
@@ -148,14 +144,24 @@ export default function PatientDetailPage() {
       }
 
       if (historyResult.status === 'fulfilled') {
-        setHistory({
+        const nextHistory = {
           appointments: historyResult.value?.appointments ?? [],
           prescriptions: historyResult.value?.prescriptions ?? [],
           lab_orders: historyResult.value?.lab_orders ?? [],
           invoices: historyResult.value?.invoices ?? [],
-        });
+        };
+        setHistory(nextHistory);
+        if (labResult.status === 'fulfilled') {
+          setLabOrders(labResult.value.data ?? []);
+          setLabTotal(labResult.value.total ?? (labResult.value.data?.length ?? 0));
+        } else {
+          setLabOrders(nextHistory.lab_orders);
+          setLabTotal(nextHistory.lab_orders.length);
+        }
       } else {
         setHistory(EMPTY_HISTORY);
+        setLabOrders(labResult.status === 'fulfilled' ? labResult.value.data ?? [] : []);
+        setLabTotal(labResult.status === 'fulfilled' ? labResult.value.total ?? 0 : 0);
         toast.error(errorMessage(historyResult.reason));
       }
     } catch (err) {
@@ -291,7 +297,10 @@ export default function PatientDetailPage() {
       key: 'status',
       header: 'Status',
       icon: 'fa-circle-info',
-      cell: (item) => <StatusBadge {...badgeView(LAB_VIEWS, item.status)} />,
+      cell: (item) => {
+        const meta = labStatusMeta(item);
+        return <StatusBadge tone={meta.tone} label={meta.label} />;
+      },
     },
     {
       key: 'total_amount',
@@ -400,7 +409,7 @@ export default function PatientDetailPage() {
       icon: 'fa-prescription',
       count: history.prescriptions.length,
     },
-    { key: 'lab', label: 'Lab Orders', icon: 'fa-flask', count: history.lab_orders.length },
+    { key: 'lab', label: 'Lab Orders', icon: 'fa-flask', count: labTotal || history.lab_orders.length },
     {
       key: 'invoices',
       label: 'Invoices',
@@ -657,22 +666,47 @@ export default function PatientDetailPage() {
       )}
 
       {tab === 'lab' && (
-        <DataTable<HmsLabOrder>
-          title="Lab Orders"
-          data={history.lab_orders}
-          columns={labColumns}
-          showSearch={false}
-          showItemsPerPageSelector={false}
-          defaultItemsPerPage={10}
-          onRowClick={(item) => navigate(`/hospital/lab/orders/${item.id}`)}
-          emptyState={
-            <EmptyState
-              icon="fa-flask"
-              title="No lab orders yet"
-              description="Tests ordered for this patient will be listed here."
-            />
-          }
-        />
+        <div className="space-y-2">
+          <DataTable<HmsLabOrder>
+            title={`Lab Orders${labTotal > 0 ? ` (${labTotal})` : ''}`}
+            data={labOrders}
+            columns={labColumns}
+            showSearch={false}
+            showItemsPerPageSelector={false}
+            defaultItemsPerPage={25}
+            onRowClick={(item) => navigate(`/hospital/lab/orders/${item.id}`)}
+            emptyState={
+              <EmptyState
+                icon="fa-flask"
+                title="No lab orders yet"
+                description="Tests ordered for this patient will be listed here."
+              />
+            }
+          />
+          {labOrders.length < labTotal && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                className={SECONDARY_BUTTON_CLASS}
+                onClick={async () => {
+                  try {
+                    const nextPage = Math.floor(labOrders.length / 100) + 1;
+                    const more = await hospitalLabApi.listOrders({ patientId: id, page: nextPage, limit: 100 });
+                    setLabOrders((prev) => {
+                      const seen = new Set(prev.map((row) => row.id));
+                      return [...prev, ...(more.data ?? []).filter((row) => !seen.has(row.id))];
+                    });
+                    setLabTotal(more.total ?? labTotal);
+                  } catch (err) {
+                    toast.error(errorMessage(err));
+                  }
+                }}
+              >
+                Load more reports ({labTotal - labOrders.length} remaining)
+              </button>
+            </div>
+          )}
+        </div>
       )}
 
       {tab === 'invoices' && (

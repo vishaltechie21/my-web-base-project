@@ -40,7 +40,8 @@ export const HOSPITAL_ROUTE_PATHS: readonly string[] = [
   "/hospital/pharmacy/drug-register",
   "/hospital/pharmacy/purchases",
   "/hospital/pharmacy/suppliers",
-  "/hospital/billing/summary"
+  "/hospital/billing/summary",
+  "/hospital/tutorials"
 ];
 
 export const ACCOUNTS_ROUTE_PATHS: readonly string[] = [

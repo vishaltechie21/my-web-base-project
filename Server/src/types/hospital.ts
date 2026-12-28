@@ -460,6 +460,59 @@ export interface HmsLabTest {
   updated_at: string;
 }
 
+export type HmsLabSampleStatus = 'pending' | 'collected' | 'rejected';
+export type HmsLabCriticalMethod = 'phone' | 'in_person' | 'whatsapp' | 'sms' | 'other';
+export type HmsLabHistoryAction =
+  | 'sample_collected'
+  | 'sample_rejected'
+  | 'results_saved'
+  | 'approved'
+  | 'reopened'
+  | 'cancelled';
+
+export interface HmsLabCriticalLog {
+  id: string;
+  lab_order_id: string;
+  lab_order_item_id: string | null;
+  parameter_name: string;
+  value: string;
+  flag: 'LL' | 'HH';
+  informed_to: string;
+  method: HmsLabCriticalMethod;
+  informed_at: string;
+  notes: string | null;
+  recorded_by: string | null;
+  recorded_by_name?: string | null;
+  created_at: string;
+}
+
+export interface HmsLabHistoryChange {
+  test_name: string;
+  field: string;
+  from: string | null;
+  to: string | null;
+}
+
+export interface HmsLabResultHistoryEntry {
+  id: string;
+  lab_order_id: string;
+  lab_order_item_id: string | null;
+  action: HmsLabHistoryAction;
+  reason: string | null;
+  changes: HmsLabHistoryChange[];
+  changed_by: string | null;
+  changed_by_name?: string | null;
+  changed_at: string;
+}
+
+export interface HmsLabWorklistSummary {
+  today_orders: number;
+  pending_reports: number;
+  today_collection: number;
+  unpaid_bills_count: number;
+  unpaid_bills_amount: number;
+}
+
 export interface HmsLabOrder {
   id: string;
   organization_id: string;
@@ -473,6 +526,10 @@ export interface HmsLabOrder {
   priority: HmsLabPriority;
   ordered_at: string;
   sample_collected_at: string | null;
+  sample_status?: HmsLabSampleStatus;
+  sample_rejected_at?: string | null;
+  sample_rejected_by?: string | null;
+  sample_rejection_reason?: string | null;
   results_ready_at: string | null;
   completed_at: string | null;
   report_version: number;
@@ -555,6 +612,8 @@ export interface HmsLabOrderWithItems extends HmsLabOrder {
   doctor_name?: string | null;
   bill?: HmsLabBill | null;
   versions?: HmsLabReportVersion[];
+  critical_logs?: HmsLabCriticalLog[];
+  history?: HmsLabResultHistoryEntry[];
 }
 
 // ---------------------------------------------------------------------------

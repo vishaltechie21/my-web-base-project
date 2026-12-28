@@ -25,6 +25,7 @@ import {
   formatDate,
   statusBadgeVariant,
 } from '@hospital/prescriptions/components/prescriptionFormat';
+import { statusMeta as labStatusMeta } from '@hospital/lab/components/labFormat';
 import { doctorIdentity } from '@hospital/doctors/components/doctorFormat';
 import { useLabTests } from '@hospital/lab/useLabTests';
 import { Alert } from '@shared/components/ui/Alert';
@@ -289,16 +290,20 @@ export default function PrescriptionDetailPage() {
               Mark {PRESCRIPTION_STATUS_LABELS[status].toLowerCase()}
             </button>
           ))}
-          {labOrders.map((order) => (
-            <Link
-              key={order.id}
-              to={`/hospital/lab/orders/${order.id}`}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold text-primary hover:underline"
-            >
-              <i className="fa-solid fa-vials text-[10px]" aria-hidden />
-              Lab order {order.order_no}
-            </Link>
-          ))}
+          {labOrders.map((order) => {
+            const meta = labStatusMeta(order);
+            return (
+              <Link
+                key={order.id}
+                to={`/hospital/lab/orders/${order.id}`}
+                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold text-primary hover:underline"
+              >
+                <i className="fa-solid fa-vials text-[10px]" aria-hidden />
+                Lab order {order.order_no}
+                <StatusBadge tone={meta.tone} label={meta.label} size="sm" />
+              </Link>
+            );
+          })}
         </div>
         {labTestIds.length > 0 && prescription.status !== 'draft' && (
           <Alert
