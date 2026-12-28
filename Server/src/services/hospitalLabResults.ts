@@ -280,12 +280,12 @@ function tidy(value: string, field: HmsLabField): string {
 export interface ReadResults {
   results: HmsLabResult[];
   is_abnormal: boolean;
-  /** Every value is filled, or a remark says why not. */
+  /** Every value is filled (use NA if a value could not be measured). Remarks never mark blank tests complete. */
   is_complete: boolean;
 }
 
 /** Turns what was typed, by field id, into the results to keep. */
-export function readResults(fields: HmsLabField[], values: Record<string, unknown>, notes: string): ReadResults {
+export function readResults(fields: HmsLabField[], values: Record<string, unknown>, _notes: string): ReadResults {
   const results = fields.flatMap((field): HmsLabResult[] => {
     const typed = text(values[field.id] === undefined ? '' : String(values[field.id]), 500);
     if (!typed) return [];
@@ -306,6 +306,6 @@ export function readResults(fields: HmsLabField[], values: Record<string, unknow
   return {
     results,
     is_abnormal: results.some((result) => result.flag),
-    is_complete: notes.trim() !== '' || (results.length > 0 && results.length === fields.length),
+    is_complete: results.length > 0 && results.length === fields.length,
   };
 }

@@ -74,7 +74,8 @@ test('results keep their own unit and range, and say when a test is finished', (
   ]);
   assert.equal(part.is_abnormal, true);
   assert.equal(part.is_complete, false);
-  assert.equal(readResults(fields, { hb: '9' }, 'Sample clotted').is_complete, true);
+  // A typed remark must NOT mark an incomplete test as complete.
+  assert.equal(readResults(fields, { hb: '9' }, 'Sample clotted').is_complete, false);
   assert.equal(readResults(fields, { hb: 'na', note: 'Normal' }, '').is_complete, true);
   assert.equal(readResults(fields, { hb: 0 }, '').results[0]?.value, '0.0');
   assert.throws(() => readResults(fields, { hb: '1o' }, ''), /not a number/);
