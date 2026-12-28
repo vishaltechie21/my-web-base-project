@@ -180,7 +180,6 @@ export default function HrDashboard() {
     activeOnboarding: 0,
     activeOffboarding: 0,
     birthdaysThisMonth: 0,
-    contractsExpiring: 0,
   }
 
   return (
