@@ -13,7 +13,7 @@ import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt';
 import type { HmsLabField, HmsLabOrder, HmsLabOrderItem, HmsLabResult } from '@hospital/types';
 import { flagOf, isMistyped, typedFrom, withCalculated } from '../labMath';
 import { FlagChip } from './LabChips';
-import { errorMessage, formatDate } from './labFormat';
+import { errorMessage, formatDate, isSampleRejected } from './labFormat';
 
 interface Draft {
   typed: Record<string, string>;
@@ -38,9 +38,12 @@ export interface ResultEntryProps {
 export default function ResultEntry({ order, canEnter, onSaved, onReview }: ResultEntryProps) {
   /** Only the tests that were touched, so a refresh never undoes typing. */
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [changeReason, setChangeReason] = useState('');
   const [saving, setSaving] = useState(false);
+  const sampleRejected = isSampleRejected(order);
   const items = useMemo(() => order.items ?? [], [order.items]);
   const changed = items.filter((item) => drafts[item.id]);
+  const editingExisting = changed.some((item) => item.results.length > 0);
 
   useUnsavedChangesPrompt({
     active: changed.length > 0,
@@ -71,8 +74,10 @@ export default function ResultEntry({ order, canEnter, onSaved, onReview }: Resu
       const saved = await hospitalLabApi.saveResults(
         order.id,
         entries.map(({ item, values, notes }) => ({ id: item.id, values, notes })),
+        changeReason.trim() || undefined,
       );
       setDrafts({});
+      setChangeReason('');
       onSaved(saved);
       toast.success(saved.results_ready_at ? 'Saved. Every result is in.' : 'Results saved', { toastId: 'lab-result' });
       return saved;
@@ -88,7 +93,7 @@ export default function ResultEntry({ order, canEnter, onSaved, onReview }: Resu
     const saved = await save();
     if (!saved) return;
     if (saved.results_ready_at) onReview?.();
-    else toast.info('Fill the missing results first, or write a remark on the test.');
+    else toast.info('Fill every missing value first (write NA if not measured). A remark alone does not complete a test.');
   };
 
   return (
@@ -113,18 +118,30 @@ export default function ResultEntry({ order, canEnter, onSaved, onReview }: Resu
             item={item}
             draft={drafts[item.id]}
             isFirst={index === 0}
-            disabled={!canEnter || saving}
+            disabled={!canEnter || saving || sampleRejected}
             onType={(fieldId, value) => patch(item, (draft) => ({ ...draft, typed: { ...draft.typed, [fieldId]: value } }))}
             onNotes={(notes) => patch(item, (draft) => ({ ...draft, notes }))}
           />
         </section>
       ))}
 
-      {canEnter && (
+      {canEnter && !sampleRejected && (
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-neutral-200 bg-white/95 px-3 py-2 shadow-sm">
-          <p className="mr-auto text-[11px] text-neutral-500">
-            {changed.length > 0 ? 'Not saved yet' : 'Enter: next value. Ctrl+S: save.'}
-          </p>
+          {editingExisting ? (
+            <div className="mr-auto w-full sm:w-80">
+              <Input
+                value={changeReason}
+                maxLength={300}
+                onChange={(event) => setChangeReason(event.target.value)}
+                placeholder="Reason for editing saved value (optional)"
+                aria-label="Reason for editing saved value"
+              />
+            </div>
+          ) : (
+            <p className="mr-auto text-[11px] text-neutral-500">
+              {changed.length > 0 ? 'Not saved yet · write NA if not measured' : 'Enter: next value. Ctrl+S: save.'}
+            </p>
+          )}
           <Button
             type="submit"
             size="sm"

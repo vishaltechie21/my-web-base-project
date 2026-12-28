@@ -13,13 +13,16 @@ import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable
 import EmptyState from '@shared/components/ui/EmptyState';
 import PageHeader from '@shared/components/ui/PageHeader';
 import { ScrollableTabs } from '@shared/components/ui/ScrollableTabs';
+import { StatTile } from '@hospital/shared/components/StatTile';
 import type { HmsLabOrder } from '@hospital/types';
 import { LabBillChip, LabStatusChip, PriorityBadge } from '@hospital/lab/components/LabChips';
 import ReasonDialog from '@hospital/lab/components/ReasonDialog';
 import { WORKLIST_KEY, useKeepLabOrder } from '@hospital/lab/useLabOrder';
 import {
   errorMessage,
+  formatCount,
   formatDateTime,
+  formatMoney,
   isReadyToApprove,
   nextStep,
   priorityMeta,
@@ -45,6 +48,12 @@ export default function LabWorklistPage() {
     queryKey: WORKLIST_KEY,
     queryFn: hospitalLabApi.worklist,
     staleTime: 0,
+    refetchInterval: REFRESH_MS,
+  });
+  const { data: summary, refetch: refetchSummary } = useQuery({
+    queryKey: ['hms-lab-summary'],
+    queryFn: hospitalLabApi.summary,
+    staleTime: 30_000,
     refetchInterval: REFRESH_MS,
   });
   const orders = useMemo(() => data ?? [], [data]);
@@ -198,7 +207,10 @@ export default function LabWorklistPage() {
               icon={`fa-solid fa-rotate ${isFetching ? 'fa-spin' : ''}`}
               aria-label="Refresh"
               disabled={isFetching}
-              onClick={() => void refetch()}
+              onClick={() => {
+                void refetch();
+                void refetchSummary();
+              }}
             />
             {canManage && (
               <Button size="sm" icon="fa-solid fa-plus" to="/hospital/lab/orders?mode=entry">
@@ -208,6 +220,58 @@ export default function LabWorklistPage() {
           </>
         }
       />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => navigate('/hospital/lab/orders')}
+          className="text-left transition-transform hover:-translate-y-0.5 cursor-pointer"
+        >
+          <StatTile
+            label="Today's Orders"
+            value={formatCount(summary?.today_orders ?? 0)}
+            icon="fa-vials"
+            accentClass="bg-sky-50 text-sky-600"
+          />
+        </button>
+        <button
+          type="button"
+          onClick={() => setStage('all')}
+          className="text-left transition-transform hover:-translate-y-0.5 cursor-pointer"
+        >
+          <StatTile
+            label="Pending Reports"
+            value={formatCount(summary?.pending_reports ?? orders.length)}
+            icon="fa-hourglass-half"
+            accentClass="bg-amber-50 text-amber-700"
+          />
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate('/hospital/billing/summary')}
+          className="text-left transition-transform hover:-translate-y-0.5 cursor-pointer"
+        >
+          <StatTile
+            label="Today's Collection"
+            value={formatMoney(summary?.today_collection ?? 0)}
+            icon="fa-indian-rupee-sign"
+            accentClass="bg-emerald-50 text-emerald-700"
+          />
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate('/hospital/billing/outstanding')}
+          className="text-left transition-transform hover:-translate-y-0.5 cursor-pointer"
+        >
+          <StatTile
+            label="Unpaid Bills"
+            value={formatMoney(summary?.unpaid_bills_amount ?? 0)}
+            icon="fa-file-invoice-dollar"
+            accentClass={(summary?.unpaid_bills_count ?? 0) > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-700'}
+            hint={`${formatCount(summary?.unpaid_bills_count ?? 0)} unpaid bill${(summary?.unpaid_bills_count ?? 0) === 1 ? '' : 's'}`}
+          />
+        </button>
+      </div>
 
       <ScrollableTabs tabs={tabs} activeTab={stage} onChange={setStage} sticky={false} />
 
