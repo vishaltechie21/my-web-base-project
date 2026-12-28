@@ -2,7 +2,7 @@
  * Inventory item lookup for the dispense counter: filters the already-loaded
  * item list and shows what is actually on the shelf next to each name.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { HmsInventoryItem } from '@hospital/types';
 import { categoryLabel, formatCount, resolveStockStatus, stockStatusMeta } from './pharmacyFormat';
 
@@ -25,7 +25,10 @@ export default function ItemPicker({
 }: ItemPickerProps) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
+  /** The highlighted result, or -1 before anything is typed. */
+  const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -54,6 +57,36 @@ export default function ItemPicker({
     return pool.slice(0, 50);
   }, [items, query]);
 
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex]);
+
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+    setActiveIndex(-1);
+  };
+
+  const pick = (itemId: string) => {
+    close();
+    onChange(itemId);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      setOpen(true);
+      setActiveIndex((index) => Math.max(0, Math.min(matches.length - 1, index + step)));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const item = open ? matches[activeIndex] : undefined;
+      if (item) pick(item.id);
+    } else if (event.key === 'Escape') {
+      close();
+    }
+  };
+
   if (selected && !open) {
     const status = resolveStockStatus(selected);
     return (
@@ -62,6 +95,7 @@ export default function ItemPicker({
         disabled={disabled}
         onClick={() => {
           setQuery('');
+          setActiveIndex(-1);
           setOpen(true);
         }}
         className="flex w-full items-center gap-2.5 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-left transition-colors hover:border-primary disabled:bg-neutral-100"
@@ -103,10 +137,17 @@ export default function ItemPicker({
         value={query}
         disabled={disabled}
         autoComplete="off"
+        // Opened from the chosen item, so typing can start straight away.
+        autoFocus={Boolean(selected)}
+        role="combobox"
+        aria-expanded={open}
+        aria-label={placeholder}
         onChange={(e) => {
           setQuery(e.target.value);
+          setActiveIndex(e.target.value.trim() ? 0 : -1);
           setOpen(true);
         }}
+        onKeyDown={handleKeyDown}
         onFocus={() => setOpen(true)}
         placeholder={placeholder}
         className="w-full rounded-lg border border-neutral-300 bg-white py-2 pl-8 pr-3 text-sm text-neutral-800 placeholder-neutral-400 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-neutral-100"
@@ -119,20 +160,19 @@ export default function ItemPicker({
               {items.length === 0 ? 'No items loaded yet.' : 'Nothing on the shelf matched that.'}
             </p>
           ) : (
-            matches.map((item) => {
+            matches.map((item, index) => {
               const status = resolveStockStatus(item);
               const meta = stockStatusMeta(status);
               return (
                 <button
                   key={item.id}
+                  ref={index === activeIndex ? activeRef : undefined}
                   type="button"
-                  onClick={() => {
-                    onChange(item.id);
-                    setOpen(false);
-                    setQuery('');
-                  }}
-                  className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-primary-50 ${
-                    item.id === value ? 'bg-primary-50/70' : ''
+                  tabIndex={-1}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => pick(item.id)}
+                  className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors ${
+                    index === activeIndex ? 'bg-primary-50' : item.id === value ? 'bg-primary-50/70' : ''
                   }`}
                 >
                   <span className="min-w-0 flex-1">

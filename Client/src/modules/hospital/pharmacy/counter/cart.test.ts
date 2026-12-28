@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { HmsCounterItem } from '@hospital/types'
-import { addToCart, afterSale, findByCode, matchPrescribed, newLine, priceCart, searchItems, stockOf, substitutesFor } from './cart'
+import type { HmsCounterItem, HmsPrescription } from '@hospital/types'
+import { addToCart, afterSale, dispenseBlock, findByCode, matchPrescribed, newLine, priceCart, searchItems, stockOf, substitutesFor } from './cart'
 
 const item = (changes: Partial<HmsCounterItem>): HmsCounterItem => ({
   id: 'dolo', name: 'Dolo 650', composition: 'Paracetamol 650mg', manufacturer: null, sku: null, barcode: '8901234567890',
@@ -31,6 +31,12 @@ describe('priceCart', () => {
     expect(priceCart([newLine(calpol, { quantity: '11' })], byId, '').problem).toBe('Calpol 650: Only 10 tablet in stock')
     const two = [newLine(calpol, { quantity: '6' }), newLine(calpol, { batchId: 'c', quantity: '6' })]
     expect(priceCart(two, byId, '').problem).toBe('Calpol 650: Only 4 tablet in stock')
+  })
+  it('totals the quantity typed, even when stock is short', () => {
+    const cart = priceCart([newLine(calpol, { quantity: '50' })], byId, '10')
+    expect(cart).toMatchObject({ gross: 75, discount: 7.5, problem: 'Calpol 650: Only 10 tablet in stock' })
+    expect(cart.lines[0].total).toBe(67.5)
+    expect(cart.lines[0].taken.map(({ quantity }) => quantity)).toEqual([10])
   })
   it('lets a line set its own discount', () => {
     const cart = priceCart([newLine(calpol, { quantity: '10' }), newLine(dolo, { quantity: '5', discount: '0' })], byId, '10')
@@ -67,6 +73,16 @@ it('matches a prescribed medicine by link, name, then part of the name', () => {
   expect(matchPrescribed(items, 'dolo 650', null)).toBe(dolo)
   expect(matchPrescribed(items, 'Dolo', null)).toBe(dolo)
   expect(matchPrescribed(items, 'Amoxy', null)).toBeUndefined()
+})
+
+it('blocks a prescription with nothing left to dispense', () => {
+  const rx = (status: string, ...given: boolean[]) =>
+    ({ status, items: given.map((is_dispensed) => ({ is_dispensed })) }) as HmsPrescription
+  expect(dispenseBlock(rx('active', true, false))).toBeNull()
+  expect(dispenseBlock(rx('active'))).toBeNull()
+  expect(dispenseBlock(rx('active', true, true))?.title).toBe('Already dispensed')
+  expect(dispenseBlock(rx('completed', false))?.title).toBe('Already dispensed')
+  expect(dispenseBlock(rx('cancelled', false))?.title).toBe('Prescription cancelled')
 })
 
 it('takes sold stock off the screen', () => {

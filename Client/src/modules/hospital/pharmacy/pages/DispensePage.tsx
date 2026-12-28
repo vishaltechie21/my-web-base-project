@@ -25,7 +25,7 @@ import type {
 } from '@hospital/types';
 import ItemPicker from '@hospital/pharmacy/components/ItemPicker';
 import PrescriptionPicker from '@hospital/pharmacy/components/PrescriptionPicker';
-import { matchPrescribed, pendingMedicines } from '@hospital/pharmacy/counter/cart';
+import { dispenseBlock, matchPrescribed, pendingMedicines } from '@hospital/pharmacy/counter/cart';
 import {
   errorMessage,
   formatCount,
@@ -78,15 +78,18 @@ export default function DispensePage() {
   }, [loadItems]);
 
   const linesFromPrescription = useCallback(
-    (source: HmsPrescription): DispenseLine[] =>
-      pendingMedicines(source).map(({ entry, quantity, prescribedAs, instructions }) =>
+    (source: HmsPrescription): DispenseLine[] => {
+      if (dispenseBlock(source)) return [newLine()];
+      const pending = pendingMedicines(source).map(({ entry, quantity, prescribedAs, instructions }) =>
         newLine({
           item_id: matchPrescribed(items, entry.drug_name, entry.inventory_item_id)?.id ?? '',
           quantity: quantity > 0 ? String(quantity) : '',
           prescribedAs,
           instructions: instructions || undefined,
         }),
-      ),
+      );
+      return pending.length > 0 ? pending : [newLine()];
+    },
     [items],
   );
 
@@ -94,9 +97,7 @@ export default function DispensePage() {
     setFailure(null);
     setLastDispense(null);
     setPrescription(loaded);
-    const prefilled = linesFromPrescription(loaded);
-    setLines(prefilled.length > 0 ? prefilled : [newLine()]);
-    if (prefilled.length === 0) toast.info('Every medicine on this prescription is already dispensed.');
+    setLines(linesFromPrescription(loaded));
   };
 
   const clearPrescription = () => {
@@ -191,8 +192,7 @@ export default function DispensePage() {
       try {
         const refreshed = await hospitalPrescriptionApi.getById(prescription.id);
         setPrescription(refreshed);
-        const remaining = linesFromPrescription(refreshed);
-        setLines(remaining.length > 0 ? remaining : [newLine()]);
+        setLines(linesFromPrescription(refreshed));
       } catch {
         // The dispense itself succeeded; a stale prescription view is not worth
         // a second error toast.
@@ -202,11 +202,18 @@ export default function DispensePage() {
       const message = errorMessage(err);
       setFailure(message);
       toast.error(message);
+      // Another desk may have dispensed it, or the doctor cancelled it, since it was loaded.
+      const latest = await hospitalPrescriptionApi.getById(prescription.id).catch(() => null);
+      if (latest && dispenseBlock(latest)) {
+        setPrescription(latest);
+        setLines(linesFromPrescription(latest));
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
+  const blocked = prescription && dispenseBlock(prescription);
   const dispenseAllocations = lastDispense?.allocations ?? [];
   const movementsValue = lastDispense?.total_value ?? 0;
 
@@ -236,10 +243,6 @@ export default function DispensePage() {
             <div className="min-w-0">
               <p className="text-sm font-bold text-rose-800">Nothing was dispensed</p>
               <p className="mt-0.5 text-xs font-medium text-rose-700">{failure}</p>
-              <p className="mt-1.5 text-[11px] text-rose-600">
-                Stock is issued first-expiry-first-out and the whole request is rejected if any
-                line is short, so no batch was touched. Fix the line and try again.
-              </p>
             </div>
             <button
               type="button"
@@ -390,14 +393,22 @@ export default function DispensePage() {
           <button
             type="button"
             onClick={() => setLines((current) => [...current, newLine()])}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50"
+            disabled={Boolean(blocked)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <i className="fa-solid fa-plus text-[11px]" aria-hidden />
             Add Line
           </button>
         </div>
 
-        {lines.length === 0 ? (
+        {blocked ? (
+          <EmptyState
+            icon={prescription.status === 'cancelled' ? 'fa-ban' : 'fa-circle-check'}
+            title={blocked.title}
+            description={blocked.description}
+            compact
+          />
+        ) : lines.length === 0 ? (
           <EmptyState
             icon="fa-pills"
             title="Nothing on this dispense yet"
@@ -446,12 +457,16 @@ export default function DispensePage() {
                       <ItemPicker
                         items={items}
                         value={line.item_id}
-                        onChange={(itemId) => updateLine(line.key, { item_id: itemId })}
+                        onChange={(itemId) => {
+                          updateLine(line.key, { item_id: itemId });
+                          document.getElementById(`quantity-${line.key}`)?.focus();
+                        }}
                         disabled={submitting}
                       />
                     </div>
                     <div className="w-full sm:w-36">
                       <input
+                        id={`quantity-${line.key}`}
                         type="number"
                         min={1}
                         step="1"
@@ -520,8 +535,8 @@ export default function DispensePage() {
         <button
           type="button"
           onClick={() => void handleDispense()}
-          disabled={submitting || filledLines.length === 0 || totals.shortLines > 0}
-          title={totals.shortLines > 0 ? 'Fix short-stock lines before dispensing' : undefined}
+          disabled={submitting || Boolean(blocked) || filledLines.length === 0 || totals.shortLines > 0}
+          title={blocked ? blocked.title : totals.shortLines > 0 ? 'Fix short-stock lines before dispensing' : undefined}
           className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-2xs transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           <i
