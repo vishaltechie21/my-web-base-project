@@ -67,6 +67,20 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
     }
   }, [defaultGuardMessage])
 
+  async function openPage(path: string) {
+    if (signOutGuard.disabled) {
+      await Swal.fire({
+        title: 'Finish Editing',
+        text: signOutGuard.message,
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+    setIsOpen(false)
+    await attemptNavigation(path)
+  }
+
   async function handleLogoutClick() {
     if (signOutGuard.disabled) {
       await Swal.fire({
@@ -151,20 +165,10 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
               <div className="p-1.5 space-y-0.5">
                 <button
                   onClick={async () => {
-                    if (signOutGuard.disabled) {
-                      await Swal.fire({
-                        title: 'Finish Editing',
-                        text: signOutGuard.message,
-                        icon: 'info',
-                        confirmButtonText: 'OK'
-                      })
-                      return
-                    }
-                    setIsOpen(false)
                     const profilePath = activeModule === 'hrms' || location.pathname.startsWith('/hrms') 
                       ? '/hrms/profile' 
                       : '/profile'
-                    await attemptNavigation(profilePath)
+                    await openPage(profilePath)
                   }}
                   disabled={signOutGuard.disabled}
                   aria-disabled={signOutGuard.disabled}
@@ -177,6 +181,22 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
                   <i className="fa-solid fa-user-gear w-4 text-neutral-400" aria-hidden />
                   <span>Profile Settings</span>
                 </button>
+
+                {activeModule === 'hospital' && (
+                  <button
+                    type="button"
+                    onClick={() => void openPage('/hospital/tutorials')}
+                    disabled={signOutGuard.disabled}
+                    className={`flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 ${
+                      signOutGuard.disabled 
+                        ? 'text-neutral-400 cursor-not-allowed' 
+                        : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer'
+                    }`}
+                  >
+                    <i className="fa-solid fa-circle-play w-4 text-neutral-400" aria-hidden />
+                    <span>Tutorials</span>
+                  </button>
+                )}
 
                 <button
                   type="button"

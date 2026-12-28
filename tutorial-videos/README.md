@@ -1,5 +1,7 @@
 # Vishray Hospital (HMS) Tutorial Videos
 
+The video files are in `Client/public/tutorials/hospital`, so the app can play them (profile menu > Tutorials in the hospital module). To add one, put the `.mp4` and a `.jpg` preview with the same name there, then list it in `Client/src/modules/hospital/tutorials/hospitalTutorials.ts`.
+
 All tutorial videos feature **fluent Hinglish voiceover** (`hi-IN-SwaraNeural`) with **clean English subtitles (no background box)**.
 
 | # | Video | Covers |
