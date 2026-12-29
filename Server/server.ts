@@ -118,6 +118,7 @@ import portalSettingsRoutes from './src/routes/portalSettings.js';
 import printFormatRoutes from './src/routes/printFormats.js';
 import form16Routes from './src/routes/form16.js';
 import essRoutes from './src/routes/ess.js';
+import hrmsAssetRoutes from './src/routes/hrmsAssets.js';
 import orgSubscriptionRoutes from './src/routes/orgSubscription.js';
 // Hospital Management (HMS)
 import hospitalDashboardRoutes from './src/routes/hospitalDashboard.js';
@@ -553,6 +554,7 @@ app.use('/api/portal-settings', portalSettingsRoutes);
 app.use('/api/print-formats', printFormatRoutes);
 app.use('/api/form16', form16Routes);
 app.use('/api/ess', essRoutes);
+app.use('/api/hrms/assets', hrmsAssetRoutes);
 
 // ── Hospital Management (HMS) ──
 // Each router calls authenticateJWT itself and gates every route with an

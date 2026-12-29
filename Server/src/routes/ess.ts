@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { authenticateJWT } from '../middleware/auth.js'
 import { EssController } from '../controllers/essController.js'
+import { HrmsAssetController } from '../controllers/hrmsAssetController.js'
 
 const router = Router()
 
@@ -56,5 +57,11 @@ router.get('/team', EssController.getTeamOverview)
 router.get('/approvals', EssController.getApprovalsInbox)
 router.post('/approvals/:kind/:id/decision', EssController.decideApproval)
 router.get('/usage', EssController.getUsageReport)
+
+// Employee self-service Assets
+router.get('/assets/my', HrmsAssetController.getMyAssets)
+router.post('/assets/my/:assignmentId/acknowledge', HrmsAssetController.acknowledge)
+router.get('/assets/requests', HrmsAssetController.getMyRequests)
+router.post('/assets/requests', HrmsAssetController.createMyRequest)
 
 export default router
