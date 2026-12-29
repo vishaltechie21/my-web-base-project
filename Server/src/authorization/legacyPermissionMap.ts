@@ -18,7 +18,7 @@ function permissionsOfModules(prefixes: string[]): Record<string, string> {
 
 /** Maps legacy users.permissions[] strings to canonical module.action keys (in-code catalog). */
 export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
-  ...permissionsOfModules(['hospital.', 'accounts.']),
+  ...permissionsOfModules(['hospital.', 'accounts.', 'hrms.assets.']),
   transfer_agents: 'users.transfer',
   delete_managers: 'users.delete_managers',
   delete_agents: 'users.delete_agents',

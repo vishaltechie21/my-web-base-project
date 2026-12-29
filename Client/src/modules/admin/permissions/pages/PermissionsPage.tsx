@@ -1059,7 +1059,8 @@ export default function PermissionsPage() {
               if (selectedRole === "other") {
                 return (
                   permission === "manage_performance" ||
-                  permission === "view_previous_month_attendance"
+                  permission === "view_previous_month_attendance" ||
+                  permission.includes("hrms_asset")
                 );
               }
               return true;

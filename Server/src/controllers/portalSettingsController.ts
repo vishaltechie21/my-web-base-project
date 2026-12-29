@@ -17,6 +17,7 @@ const ESS_ALL_MODULES = [
   'loans',
   'tasks',
   'appraisal',
+  'assets',
   'team',
   'approvals',
 ]
@@ -43,15 +44,34 @@ export const DEFAULT_PORTAL_SETTINGS: Record<string, unknown> = {
     loans: true,
     tasks: true,
     appraisal: true,
+    assets: true,
     team: true,
     approvals: true,
     role_matrix: {
-      agent: ['attendance', 'leaves', 'payslips', 'documents', 'helpdesk', 'directory', 'policies', 'requests', 'resignation', 'loans', 'tasks', 'appraisal'],
-      user: ['attendance', 'leaves', 'payslips', 'documents', 'helpdesk', 'directory', 'policies', 'requests', 'resignation', 'loans', 'tasks', 'appraisal'],
-      other: ['attendance', 'leaves', 'payslips', 'documents', 'helpdesk', 'directory', 'policies', 'requests', 'resignation', 'loans', 'tasks', 'appraisal'],
+      agent: ['attendance', 'leaves', 'payslips', 'documents', 'helpdesk', 'directory', 'policies', 'requests', 'resignation', 'loans', 'tasks', 'appraisal', 'assets'],
+      user: ['attendance', 'leaves', 'payslips', 'documents', 'helpdesk', 'directory', 'policies', 'requests', 'resignation', 'loans', 'tasks', 'appraisal', 'assets'],
+      other: ['attendance', 'leaves', 'payslips', 'documents', 'helpdesk', 'directory', 'policies', 'requests', 'resignation', 'loans', 'tasks', 'appraisal', 'assets'],
       manager: ESS_ALL_MODULES,
       hr: ESS_ALL_MODULES,
     },
+  },
+  asset_config: {
+    categories: [
+      { name: 'Laptop', prefix: 'LAP', kind: 'hardware', useful_life_months: 36, salvage_percent: 10, requires_acknowledgement: true },
+      { name: 'Desktop', prefix: 'DT', kind: 'hardware', useful_life_months: 48, salvage_percent: 10, requires_acknowledgement: true },
+      { name: 'Mobile Phone', prefix: 'MOB', kind: 'hardware', useful_life_months: 24, salvage_percent: 5, requires_acknowledgement: true },
+      { name: 'Monitor & Accessories', prefix: 'ACC', kind: 'accessory', useful_life_months: 36, salvage_percent: 5, requires_acknowledgement: false },
+      { name: 'ID / Access Card', prefix: 'ID', kind: 'access_card', useful_life_months: 24, salvage_percent: 0, requires_acknowledgement: true },
+      { name: 'Furniture', prefix: 'FRN', kind: 'furniture', useful_life_months: 60, salvage_percent: 10, requires_acknowledgement: false },
+      { name: 'Software License', prefix: 'SW', kind: 'software', useful_life_months: 12, salvage_percent: 0, requires_acknowledgement: false },
+    ],
+    locations: ['Head Office', 'Remote / WFH', 'Branch Office'],
+    kits: [
+      { name: 'New Joiner Standard Kit', items: ['Laptop', 'Monitor & Accessories', 'ID / Access Card'] },
+    ],
+    aup_text:
+      'I confirm receipt of the company asset(s) listed in the stated condition and agree to use them responsibly for official work, report any loss or damage immediately, and return them upon transfer or exit.',
+    block_offboarding_on_unreturned: true,
   },
   profile_workflows: {
     direct_edit_fields: ['phone', 'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relation', 'address', 'city', 'state', 'pincode'],

@@ -249,6 +249,18 @@ if (normalizedPath === '/hrms/me/pay') return { title: 'My Pay & Loans', icon: '
 if (normalizedPath === '/hrms/me/resignation') return { title: 'Resignation & Exit', icon: 'fas fa-door-open' }
 if (normalizedPath === '/hrms/me/team') return { title: 'My Team', icon: 'fas fa-users' }
 if (normalizedPath === '/hrms/me/approvals') return { title: 'Approvals Inbox', icon: 'fas fa-inbox' }
+if (normalizedPath === '/hrms/me/assets') return { title: 'My Assets', icon: 'fas fa-laptop' }
+
+  // HRMS Asset Management Routes
+  if (normalizedPath === '/hrms/assets') return { title: 'Assets Dashboard', icon: 'fas fa-laptop' }
+  if (normalizedPath === '/hrms/assets/list') return { title: 'All Assets', icon: 'fas fa-laptop' }
+  if (normalizedPath === '/hrms/assets/assignments') return { title: 'Assignments & Returns', icon: 'fas fa-right-left' }
+  if (normalizedPath === '/hrms/assets/requests') return { title: 'Asset Requests', icon: 'fas fa-inbox' }
+  if (normalizedPath === '/hrms/assets/maintenance') return { title: 'Maintenance & Warranty', icon: 'fas fa-screwdriver-wrench' }
+  if (normalizedPath === '/hrms/assets/audits') return { title: 'Audits & Verification', icon: 'fas fa-clipboard-check' }
+  if (normalizedPath === '/hrms/assets/reports') return { title: 'Asset Reports', icon: 'fas fa-file-export' }
+  if (normalizedPath === '/hrms/assets/setup') return { title: 'Assets Setup', icon: 'fas fa-sliders-h' }
+  if (normalizedPath.startsWith('/hrms/assets/')) return { title: 'Asset Details', icon: 'fas fa-laptop' }
 
   // Hospital Routes (friendly tab names instead of raw UUIDs)
   if (normalizedPath === '/hospital' || normalizedPath === '/hospital/dashboard') return { title: 'Hospital Dashboard', icon: 'fas fa-hospital' }

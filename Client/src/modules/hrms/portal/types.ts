@@ -1,3 +1,5 @@
+import type { HrmsAssetConfig } from '@hrms/assets/types'
+
 export interface PortalGeneralBranding {
   portal_name: string
   welcome_message: string
@@ -20,6 +22,7 @@ export type EssModuleKey =
   | 'loans'
   | 'tasks'
   | 'appraisal'
+  | 'assets'
   | 'team'
   | 'approvals'
 
@@ -36,6 +39,7 @@ export interface PortalModulesAccess {
   loans?: boolean
   tasks?: boolean
   appraisal?: boolean
+  assets?: boolean
   team?: boolean
   approvals?: boolean
   role_matrix: Record<string, string[]>
@@ -127,6 +131,7 @@ export interface PortalSettingsMap {
   dpdp_config?: PortalDpdpConfig
   punch_geofence?: PortalPunchGeofence
   security_policy?: PortalSecurityPolicy
+  asset_config?: HrmsAssetConfig
 }
 
 export interface PortalAuditLogEntry {

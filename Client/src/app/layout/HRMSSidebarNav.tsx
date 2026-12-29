@@ -125,7 +125,7 @@ function NavItem({
 
 const CATEGORY_DEFINITIONS = [
   { id: "dashboard", label: "Dashboard & Notice", shortLabel: "Dashboard", icon: "fas fa-chart-pie", keywords: "home employees departments manage notices" },
-  { id: "selfService", label: "Self Service", shortLabel: "Self Service", icon: "fas fa-user-circle", keywords: "my profile portal home me pay loans salary leaves attendance documents requests helpdesk support company directory policies handbook resignation exit approvals inbox team preferences" },
+  { id: "selfService", label: "Self Service", shortLabel: "Self Service", icon: "fas fa-user-circle", keywords: "my profile portal home me pay loans salary leaves attendance documents requests helpdesk support company directory policies handbook resignation exit approvals inbox team preferences assets laptop" },
   { id: "attendance", label: "Attendance", shortLabel: "Attendance", icon: "fas fa-calendar-check", keywords: "records manual shifts working schedules summary today biometric" },
   { id: "leaves", label: "Leaves", shortLabel: "Leaves", icon: "fas fa-calendar-times", keywords: "apply leave requests balance team calendar holidays types policies setup control" },
   { id: "workforce", label: "Workforce & Boarding", shortLabel: "Workforce", icon: "fas fa-users-cog", keywords: "hr directory create assign assigned team onboarding offboarding checklists my" },
@@ -134,6 +134,7 @@ const CATEGORY_DEFINITIONS = [
   { id: "documents", label: "Documents", shortLabel: "Documents", icon: "fas fa-file", keywords: "my team manage documents vault" },
   { id: "tasks", label: "Tasks", shortLabel: "Tasks", icon: "fas fa-list-check", keywords: "my hrms task management" },
   { id: "payroll", label: "Payroll", shortLabel: "Payroll", icon: "fas fa-calculator", keywords: "dashboard monthly run employee salary payslips reports masters setup settings" },
+  { id: "assets", label: "Assets", shortLabel: "Assets", icon: "fas fa-laptop", keywords: "asset management laptop device hardware software assignment return request maintenance warranty audit depreciation barcode sticker" },
   { id: "portalSetup", label: "Portal Setup", shortLabel: "Portal Setup", icon: "fas fa-sliders-h", keywords: "general branding modules access profile workflows approvals announcements policies helpdesk notifications dashboard calendar audit logs" },
 ] as const;
 
@@ -141,6 +142,7 @@ type CategoryId = (typeof CATEGORY_DEFINITIONS)[number]["id"];
 
 function getCategoryFromPath(path: string): CategoryId {
   if (path.startsWith("/hrms/portal")) return "portalSetup";
+  if (path.startsWith("/hrms/assets")) return "assets";
   if (path.startsWith("/hrms/me")) return "selfService";
   if (
     path.startsWith("/hrms/employees") ||
@@ -305,6 +307,18 @@ export default function HRMSSidebarNav({
     isHr ||
     hasPermissionSync(profile, "view_employees", contextPermissions) ||
     hasPermissionSync(profile, "create_employees", contextPermissions);
+  const canViewAssets =
+    isAdministrator ||
+    isOrganization ||
+    isHr ||
+    hasPermissionSync(profile, "view_hrms_assets", contextPermissions) ||
+    hasPermissionSync(profile, "manage_hrms_assets", contextPermissions) ||
+    hasPermissionSync(profile, "assign_hrms_assets", contextPermissions) ||
+    hasPermissionSync(profile, "approve_hrms_asset_requests", contextPermissions) ||
+    hasPermissionSync(profile, "manage_hrms_asset_maintenance", contextPermissions) ||
+    hasPermissionSync(profile, "manage_hrms_asset_audits", contextPermissions) ||
+    hasPermissionSync(profile, "view_hrms_asset_reports", contextPermissions) ||
+    hasPermissionSync(profile, "configure_hrms_assets", contextPermissions);
   const canManageAttendance =
     isAdministrator ||
     isOrganization ||
@@ -533,6 +547,8 @@ export default function HRMSSidebarNav({
           return true;
         case "portalSetup":
           return isAdministrator || isOrganization || isHr;
+        case "assets":
+          return canViewAssets;
         case "attendance":
           return showAttendance;
         case "leaves":
@@ -557,6 +573,7 @@ export default function HRMSSidebarNav({
     isAdministrator,
     isOrganization,
     isHr,
+    canViewAssets,
     showAttendance,
     showLeaves,
     showBoarding,
@@ -639,6 +656,16 @@ export default function HRMSSidebarNav({
               iconColorClass="text-neutral-500"
               {...guardProps}
             />
+            {isEssModuleAllowed(portalSettings, profile?.role, "assets") && (
+              <NavItem
+                to="/hrms/me/assets"
+                icon={<i className="fas fa-laptop" />}
+                label="My Assets"
+                onClick={handleItemClick}
+                iconColorClass="text-sky-600"
+                {...guardProps}
+              />
+            )}
             {isEssModuleAllowed(portalSettings, profile?.role, "attendance") && (
               <NavItem
                 to="/hrms/me/attendance"
@@ -1295,6 +1322,20 @@ export default function HRMSSidebarNav({
                 </div>
               )}
             </div>
+          </div>
+        );
+
+      case "assets":
+        return (
+          <div className="space-y-0.5">
+            <NavItem to="/hrms/assets" end={true} icon={<i className="fas fa-chart-pie" />} label="Assets Dashboard" onClick={handleItemClick} iconColorClass="text-primary" {...guardProps} />
+            <NavItem to="/hrms/assets/list" icon={<i className="fas fa-laptop" />} label="All Assets" onClick={handleItemClick} iconColorClass="text-sky-600" {...guardProps} />
+            <NavItem to="/hrms/assets/assignments" icon={<i className="fas fa-right-left" />} label="Assignments & Returns" onClick={handleItemClick} iconColorClass="text-blue-500" {...guardProps} />
+            <NavItem to="/hrms/assets/requests" icon={<i className="fas fa-inbox" />} label="Asset Requests" onClick={handleItemClick} iconColorClass="text-amber-500" {...guardProps} />
+            <NavItem to="/hrms/assets/maintenance" icon={<i className="fas fa-screwdriver-wrench" />} label="Maintenance & Warranty" onClick={handleItemClick} iconColorClass="text-purple-500" {...guardProps} />
+            <NavItem to="/hrms/assets/audits" icon={<i className="fas fa-clipboard-check" />} label="Audits & Verification" onClick={handleItemClick} iconColorClass="text-emerald-600" {...guardProps} />
+            <NavItem to="/hrms/assets/reports" icon={<i className="fas fa-file-export" />} label="Asset Reports" onClick={handleItemClick} iconColorClass="text-teal-600" {...guardProps} />
+            <NavItem to="/hrms/assets/setup" icon={<i className="fas fa-sliders-h" />} label="Categories & Setup" onClick={handleItemClick} iconColorClass="text-neutral-500" {...guardProps} />
           </div>
         );
 
