@@ -1,4 +1,4 @@
-/** Materials and stores: one page, told which by its route. */
+/** Materials, stores, products, stages and workers: one page, told which by its route. */
 import { useMemo, useState } from 'react';
 import { Alert, Button, PageHeader } from '@shared/components/ui';
 import { EntrySearch, SearchPane, StatusDotCell, type RecordColumn } from '@shared/components/workbench';
@@ -11,6 +11,11 @@ import { allRows, useFactoryAccess, useFactorySetup, useListState, useMasters } 
 import ExcelButton from '../components/ExcelButton';
 import FactoryMasterForm from '../components/FactoryMasterForm';
 import MaterialImportDialog from '../components/MaterialImportDialog';
+import ProductForm from '../components/ProductForm';
+
+/** Names of the colours or stages of a product, as one line. */
+const partNames = (row: FactoryMaster, key: 'colours' | 'route') =>
+  ((row.data as unknown as Record<string, Array<{ name: string }> | undefined>)[key] ?? []).map(({ name }) => name).filter(Boolean).join(', ') || '—';
 
 const CHIPS = [
   { key: 'yes', label: 'In use', dotClass: 'bg-emerald-500' },
@@ -39,10 +44,16 @@ export default function FactoryMasterPage({ kind }: { kind: MasterKindKey }) {
             { key: 'reorder_level', header: 'Reorder level', align: 'right' as const, cell: (row: FactoryMaster) => formatCount(row.reorder_level) },
           ]
         : []),
+      ...(kind === 'style'
+        ? [
+            { key: 'colours', header: 'Colours', cell: (row: FactoryMaster) => partNames(row, 'colours') },
+            { key: 'route', header: 'Stages', cell: (row: FactoryMaster) => partNames(row, 'route') },
+          ]
+        : []),
       ...fields.map(({ key, label }) => ({ key: `data.${key}`, header: label, cell: (row: FactoryMaster) => row.data[key] ?? '—' })),
       { key: 'is_active', header: 'Status', cell: (row) => <StatusDotCell label={row.is_active ? 'In use' : 'Not in use'} tone={row.is_active ? 'success' : 'neutral'} /> },
     ],
-    [definition, fields],
+    [definition, fields, kind],
   );
 
   const exportRows = async () => {
@@ -51,22 +62,24 @@ export default function FactoryMasterPage({ kind }: { kind: MasterKindKey }) {
       Name: row.name,
       Code: row.code,
       ...(definition.hasStock && { Unit: row.unit ?? '', 'Reorder level': row.reorder_level }),
+      ...(kind === 'style' && { Colours: partNames(row, 'colours'), Stages: partNames(row, 'route') }),
       ...Object.fromEntries(fields.map(({ key, label }) => [label, String(row.data[key] ?? '')])),
     }));
   };
 
+  const form = { record: entry.record, onClose: entry.close, onSaved: entry.close };
   return (
     <div className="mx-auto w-full max-w-7xl space-y-3 pb-6 pt-2">
       <PageHeader
         title={definition.plural}
-        icon={kind === 'place' ? 'fa-solid fa-warehouse' : 'fa-solid fa-layer-group'}
+        icon={definition.icon}
         actions={kind === 'material' && canSave && <Button variant="secondary" size="sm" icon="fa-solid fa-file-arrow-up" onClick={() => setIsImporting(true)}>Load from Excel</Button>}
       />
       <EntrySearch
         state={entry}
         newLabel={`New ${definition.label.toLowerCase()}`}
         canCreate={canSave}
-        entry={<FactoryMasterForm kind={kind} record={entry.record} onClose={entry.close} onSaved={entry.close} />}
+        entry={kind === 'style' ? <ProductForm {...form} /> : <FactoryMasterForm kind={kind} {...form} />}
       >
         {error && <Alert action={<Button variant="secondary" size="xs" onClick={() => void refetch()}>Try again</Button>}>{errorMessage(error)}</Alert>}
         <SearchPane<FactoryMaster>

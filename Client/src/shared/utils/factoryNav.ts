@@ -25,7 +25,7 @@ export interface FactoryNavSection {
 
 type PermissionCheck = (permission: OrganizationPermission) => boolean
 
-const VIEW: OrganizationPermission[] = ['access_factory', 'manage_factory_store', 'manage_factory']
+const VIEW: OrganizationPermission[] = ['access_factory', 'manage_factory_store', 'manage_factory_production', 'manage_factory_orders', 'manage_factory']
 const MANAGE: OrganizationPermission[] = ['manage_factory']
 
 export const FACTORY_NAV: FactoryNavSection[] = [
@@ -44,12 +44,26 @@ export const FACTORY_NAV: FactoryNavSection[] = [
     ],
   },
   {
+    id: 'production',
+    title: 'PRODUCTION',
+    shortLabel: 'Making',
+    icon: 'fa-solid fa-industry',
+    items: [
+      { to: '/factory/customer-orders', label: 'Customer Orders', icon: 'fa-solid fa-file-signature', end: true, permissions: VIEW, keywords: 'sales order so buyer' },
+      { to: '/factory/work-orders', label: 'Work Orders', icon: 'fa-solid fa-clipboard-list', end: true, permissions: VIEW, keywords: 'job card wip plan' },
+      { to: '/factory/production', label: 'Work Done', icon: 'fa-solid fa-hammer', end: true, permissions: VIEW, keywords: 'production entry cutting stitching stage reject rework' },
+    ],
+  },
+  {
     id: 'setup',
     title: 'LISTS & SETTINGS',
     shortLabel: 'Setup',
     icon: 'fa-solid fa-sliders',
     items: [
       { to: '/factory/materials', label: 'Materials', icon: 'fa-solid fa-layer-group', end: true, permissions: VIEW, keywords: 'items leather sole import excel' },
+      { to: '/factory/products', label: 'Products', icon: 'fa-solid fa-shoe-prints', end: true, permissions: VIEW, keywords: 'style article colour size recipe bom' },
+      { to: '/factory/workers', label: 'Workers', icon: 'fa-solid fa-user-gear', end: true, permissions: VIEW, keywords: 'karigar labour contractor' },
+      { to: '/factory/stages', label: 'Stages', icon: 'fa-solid fa-diagram-next', end: true, permissions: VIEW, keywords: 'process department route' },
       { to: '/factory/stores', label: 'Stores', icon: 'fa-solid fa-warehouse', end: true, permissions: VIEW, keywords: 'godown location place' },
       { to: '/factory/settings', label: 'Factory Settings', icon: 'fa-solid fa-gear', end: true, permissions: MANAGE, keywords: 'units categories fields' },
     ],

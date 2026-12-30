@@ -11,6 +11,7 @@ import type {
   FactoryStockPage,
   ImportResult,
   MasterKindKey,
+  PartyType,
   PlaceStockRow,
 } from '@factory/factoryTypes';
 import { createApiClient, toQueryString } from './apiClient';
@@ -21,7 +22,8 @@ const { request, send } = createApiClient('factory');
 export const factoryApi = {
   setup: () => request<FactorySetup>('/setup'),
   saveSettings: (body: object) => send<FactorySetup>('PUT', '/settings', body),
-  createSupplier: (body: { name: string }) => send<{ id: string; name: string }>('POST', '/suppliers', body),
+  /** A supplier or a customer. Both are kept in Accounts. */
+  createParty: (type: PartyType, body: { name: string }) => send<{ id: string; name: string }>('POST', `/${type}s`, body),
 
   board: () => request<FactoryBoard>('/board'),
   stock: (query: FactoryQuery) => request<FactoryStockPage>(`/stock${toQueryString(query)}`),

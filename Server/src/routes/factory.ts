@@ -11,13 +11,14 @@ import { authenticateJWT } from '../middleware/auth.js';
 import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = Router();
-const { view, store, manage } = authz.factory;
+const { view, store, orders, manage } = authz.factory;
 
 router.use(authenticateJWT);
 
 router.get('/setup', view, FactoryController.setup);
 router.put('/settings', manage, FactoryController.saveSettings);
 router.post('/suppliers', store, FactoryController.createSupplier);
+router.post('/customers', orders, FactoryController.createCustomer);
 
 router.get('/board', view, FactoryController.board);
 router.get('/stock', view, FactoryController.listStock);

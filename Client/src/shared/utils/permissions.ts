@@ -217,7 +217,9 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   // Factory
   access_factory: 'See factory stock and papers, without rates and values',
   manage_factory_store: 'Buy, receive, issue and count material, and see its rates',
-  manage_factory: 'Change factory settings and stores, and cancel papers',
+  manage_factory_production: 'Enter the work done at each stage, without rates',
+  manage_factory_orders: 'Manage products, customer orders, work orders and workers, and see their rates',
+  manage_factory: 'Change factory settings, stores and stages, and cancel papers',
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [

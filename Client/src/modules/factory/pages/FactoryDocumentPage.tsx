@@ -1,4 +1,4 @@
-/** Purchase orders, goods receipts, material issues and stock counts: one page, told which by its route. */
+/** Every kind of paper, from purchase orders to production: one page, told which by its route. */
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Loader from '@shared/components/Loader';
@@ -14,6 +14,7 @@ import { allRows, useDocument, useDocuments, useFactoryAccess, useFactorySetup, 
 import ExcelButton from '../components/ExcelButton';
 import FactoryDocumentDetail from '../components/FactoryDocumentDetail';
 import FactoryDocumentForm from '../components/FactoryDocumentForm';
+import ProductionForm from '../components/ProductionForm';
 import { DOCUMENT_PATHS, documentStatus } from '../components/documentLinks';
 
 const ORDER_CHIPS = [
@@ -34,12 +35,16 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
   const entry = useEntrySearch<FactoryDocument>();
   const [openId, setOpenId] = useState(params.get('open'));
   const orderId = definition.parent ? params.get('order') : null;
-  const order = useDocument('purchase_order', orderId);
+  const order = useDocument(definition.parent ?? kind, orderId);
   const list = useListState();
   const query = { ...list.query, status: list.filter || undefined };
   const { data, isPending, error, refetch } = useDocuments(kind, query, entry.mode === 'search');
   const page = findFactoryPage(DOCUMENT_PATHS[kind]);
   const hasRate = definition.lineColumns.includes('rate') && data?.data.some((row) => row.total_amount !== undefined);
+
+  const partyLabel = definition.party === 'customer' ? 'Customer' : 'Supplier';
+  const isArticles = definition.itemKind === 'article';
+  const facts = useMemo(() => definition.facts ?? [], [definition]);
 
   /** Drops `?open=` and `?order=` once used, so they do not come back on the next form. */
   const clearLink = () => {
@@ -51,22 +56,30 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
     return [
       { key: 'doc_no', header: 'Number', cell: (row) => <strong>{row.doc_no}</strong> },
       { key: 'doc_date', header: 'Date', cell: (row) => formatDate(row.doc_date) },
-      ...(definition.hasParty ? [{ key: 'party', header: 'Supplier', cell: (row: FactoryDocumentRow) => row.party ?? '—' }] : []),
+      ...(definition.party ? [{ key: 'party', header: partyLabel, cell: (row: FactoryDocumentRow) => row.party ?? '—' }] : []),
+      ...facts.map(({ key, label, isNumber }) => ({
+        key,
+        header: label,
+        ...(isNumber && { align: 'right' as const }),
+        cell: (row: FactoryDocumentRow) => (isNumber ? formatCount(Number(row.data[key] ?? 0)) : (row.data[key] ?? '—')),
+      })),
       ...definition.fields
         .filter(({ key }) => key !== 'notes')
         .map(({ key, label }) => ({ key, header: label, hiddenByDefault: key === 'vehicle_no', cell: (row: FactoryDocumentRow) => row.data[key] ?? '—' })),
       ...(definition.hasPlace ? [{ key: 'place', header: 'Store', cell: (row: FactoryDocumentRow) => placeName(row.data.place_id) }] : []),
-      { key: 'line_count', header: 'Materials', align: 'right', cell: (row) => formatCount(row.line_count) },
+      isArticles
+        ? { key: 'total_qty', header: kind === 'production' ? 'Good' : 'Quantity', align: 'right', cell: (row) => formatCount(row.total_qty) }
+        : { key: 'line_count', header: 'Materials', align: 'right', cell: (row) => formatCount(row.line_count) },
       ...(definition.isOrder
         ? [
             { key: 'due_date', header: definition.dueLabel ?? 'Due', cell: (row: FactoryDocumentRow) => formatDate(row.due_date) },
-            { key: 'progress', header: 'Received', align: 'right' as const, cell: (row: FactoryDocumentRow) => `${Math.floor(row.progress)}%` },
           ]
         : []),
+      ...(definition.progressLabel ? [{ key: 'progress', header: definition.progressLabel, align: 'right' as const, cell: (row: FactoryDocumentRow) => `${Math.floor(row.progress)}%` }] : []),
       ...(hasRate ? [{ key: 'total_amount', header: 'Before GST', align: 'right' as const, cell: (row: FactoryDocumentRow) => formatMoney(row.total_amount) }] : []),
       { key: 'status', header: 'Status', cell: (row) => <StatusDotCell {...documentStatus(row)} /> },
     ];
-  }, [definition, places, hasRate]);
+  }, [definition, facts, isArticles, kind, partyLabel, places, hasRate]);
 
   const chips: CountChip[] = (definition.isOrder ? ORDER_CHIPS : ENTRY_CHIPS).map((chip) => ({ ...chip, count: data?.counts[chip.key || 'all'] }));
 
@@ -75,16 +88,30 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
     return rows.map((row) => ({
       Date: row.doc_date,
       Number: row.doc_no,
-      ...(definition.hasParty && { Supplier: row.party ?? '' }),
+      ...(definition.party && { [partyLabel]: row.party ?? '' }),
+      ...Object.fromEntries(facts.map(({ key, label }) => [label, String(row.data[key] ?? '')])),
       ...Object.fromEntries(definition.fields.map(({ key, label }) => [label, String(row.data[key] ?? '')])),
-      ...(definition.isOrder && { [definition.dueLabel ?? 'Due']: row.due_date ?? '', 'Received %': row.progress }),
-      Materials: row.line_count,
+      ...(definition.isOrder && { [definition.dueLabel ?? 'Due']: row.due_date ?? '' }),
+      ...(definition.progressLabel && { [`${definition.progressLabel} %`]: row.progress }),
+      ...(isArticles ? { Quantity: row.total_qty } : { Materials: row.line_count }),
       ...(row.total_amount !== undefined && definition.lineColumns.includes('rate') && { 'Before GST': row.total_amount }),
       Status: documentStatus(row).label,
     }));
   };
 
-  // A link from an order opens a receipt already filled with what is still to come.
+  const form = {
+    source: entry.record ?? order.data ?? null,
+    onClose: () => {
+      clearLink();
+      entry.close();
+    },
+    onSaved: (saved: FactoryDocument) => {
+      clearLink();
+      entry.close();
+      setOpenId(saved.id);
+    },
+  };
+  // A link from an order opens the next paper already filled with what is still to do.
   const isWaiting = orderId !== null && order.isPending;
   return (
     <div className="mx-auto w-full max-w-7xl space-y-3 pb-6 pt-2">
@@ -97,19 +124,7 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
           isWaiting ? <Loader embedded /> : (
             <>
               {order.error && <Alert className="mb-2">{errorMessage(order.error)}</Alert>}
-              <FactoryDocumentForm
-                kind={kind}
-                source={entry.record ?? order.data ?? null}
-                onClose={() => {
-                  clearLink();
-                  entry.close();
-                }}
-                onSaved={(saved) => {
-                  clearLink();
-                  entry.close();
-                  setOpenId(saved.id);
-                }}
-              />
+              {kind === 'production' ? <ProductionForm {...form} /> : <FactoryDocumentForm kind={kind} {...form} />}
             </>
           )
         }
@@ -120,7 +135,7 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
           key={hasRate ? 'priced' : 'plain'}
           search={list.search}
           onSearchChange={list.setSearch}
-          searchPlaceholder={definition.hasParty ? 'Number, supplier or bill' : 'Number or name'}
+          searchPlaceholder={isArticles ? 'Number, product or customer' : definition.party ? 'Number, supplier or bill' : 'Number or name'}
           chips={chips}
           chipValue={list.filter}
           onChipChange={list.setFilter}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countLines, filledLines, lineProblem, newLine, receivableLines, requestLines } from './documentDraft';
+import { articleLines, countLines, filledLines, lineProblem, newLine, lineAmount, receivableLines, requestLines, sizesOf, unplannedLines } from './documentDraft';
 import type { DocumentKind, FactoryDocument } from './factoryTypes';
 
 const kind = (lineColumns: DocumentKind['lineColumns']) => ({ lineColumns }) as DocumentKind;
@@ -30,6 +30,28 @@ describe('document draft', () => {
   it('gives a copied line its own key', () => {
     const line = newLine({ item });
     expect(newLine({ ...line }).key).not.toBe(line.key);
+  });
+
+  it('puts the sizes of a product on one line, and sends one line for each size', () => {
+    const order = {
+      items: { p: { code: 'D-BLK', name: 'Derby Black', unit: 'pair', sizes: '8, 9, 10' } },
+      lines: [
+        { line: 1, item_id: 'p', size: '8', qty: 10, planned: 10, rate: 500 },
+        { line: 2, item_id: 'p', size: '9', qty: 10, planned: 4, rate: 500 },
+      ],
+    } as unknown as FactoryDocument;
+    const [line, ...others] = articleLines(order);
+    expect(others).toEqual([]);
+    expect(line.item?.sizes).toEqual(['8', '9', '10']);
+    expect(line.bySize).toEqual({ 8: '10', 9: '10' });
+    expect(lineAmount(line)).toBe(10000);
+    expect(requestLines(unplannedLines(order))).toEqual([{ item_id: 'p', size: '9', qty: '6', rate: '500' }]);
+    expect(lineProblem([{ ...line, bySize: { 8: '' } }], kind(['size', 'qty']))).toBe('Enter how many of Derby Black');
+  });
+
+  it('gives a product without sizes one box', () => {
+    expect(sizesOf(null)).toEqual(['']);
+    expect(sizesOf('6, 7')).toEqual(['6', '7']);
   });
 
   it('ignores the empty line at the foot but not a half-typed one', () => {

@@ -12,6 +12,7 @@ const LISTS: Array<{ key: SettingList; label: string }> = [
   { key: 'units', label: 'Units' },
   { key: 'categories', label: 'Material categories' },
   { key: 'reject_reasons', label: 'Reasons for rejecting' },
+  { key: 'size_sets', label: 'Sizes, such as 6, 7, 8' },
 ];
 const TYPES = [
   { value: 'text', label: 'Text' },
@@ -77,7 +78,7 @@ export default function FactorySettingsPage() {
       {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
       <Form id="factory-settings" onSubmit={submit}>
         <FormSection title="Choices" description="One on each line. Removing one does not change what already uses it.">
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {LISTS.map(({ key, label }) => (
               <FormField key={key} label={label}>
                 <Textarea rows={9} value={lists[key]} onChange={(event) => setLists((all) => ({ ...all, [key]: event.target.value }))} />
@@ -85,7 +86,7 @@ export default function FactorySettingsPage() {
             ))}
           </div>
         </FormSection>
-        <FormSection title="Receiving">
+        <FormSection title="Receiving and making">
           <FormGrid columns={2}>
             <FormField label="Extra allowed on an order (%)" hint="0 means never more than ordered">
               <Input type="number" min={0} max={100} step="any" value={tolerance} onChange={(event) => setTolerance(event.target.value)} />

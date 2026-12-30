@@ -9,6 +9,12 @@ export const FACTORY_ROUTE_PATHS: readonly string[] = [
   "/factory/materials",
   "/factory/stores",
   "/factory/settings",
+  "/factory/customer-orders",
+  "/factory/work-orders",
+  "/factory/production",
+  "/factory/products",
+  "/factory/workers",
+  "/factory/stages",
 ];
 
 export const HOSPITAL_ROUTE_PATHS: readonly string[] = [

@@ -225,6 +225,8 @@ export type OrganizationPermission =
   // Factory. Each one includes the one before it.
   | 'access_factory'
   | 'manage_factory_store'
+  | 'manage_factory_production'
+  | 'manage_factory_orders'
   | 'manage_factory';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
@@ -253,7 +255,7 @@ export type CRMFeature =
   | 'hrms_payroll'
   | 'support_tickets'
   | 'hospital'           // Hospital Management Module (patients, OPD, lab, pharmacy, billing)
-  | 'factory'            // Factory Module (materials, buying, stock)
+  | 'factory'            // Factory Module (materials, buying, stock, production)
 
 export interface CrmUserProfile {
   full_name: string

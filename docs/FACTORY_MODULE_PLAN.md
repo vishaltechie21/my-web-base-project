@@ -1,8 +1,8 @@
 # Factory module plan
 
-Status: **Phase 1 (stock and buying) is built.** It is tested on a local database and in a browser, not yet on hosted Supabase or in a real factory. Phases 2 to 5 are still a plan. Last updated 30 December 2026.
+Status: **Phase 1 (stock and buying) and Phase 2 (production) are built.** They are tested on a local database and in a browser, not yet on hosted Supabase or in a real factory. Phases 3 to 5 are still a plan. Last updated 30 December 2026.
 
-What Phase 1 contains, and where it differs from the first plan, is in [section 10](#what-phase-1-contains).
+What each phase contains, and where it differs from the first plan, is in [section 10](#what-phase-1-contains).
 
 One module, sold to small Indian factories, starting with shoe factories. It must be small enough for one person to understand and maintain.
 
@@ -24,7 +24,7 @@ One module, sold to small Indian factories, starting with shoe factories. It mus
 - 20 people taking the same leather at the same moment: 12 succeeded, 8 were told "not enough stock", and stock never went below zero.
 - 20 factories, 200,000 documents and 1.6 million stock movements: the slowest of the 6 queries measured took about 7 ms inside the database.
 
-These numbers are for the full plan, including phases that are not built. Phase 1 has its own checks: see section 10.
+These numbers are for the full plan, including phases that are not built. Phases 1 and 2 have their own checks: see section 10.
 
 ## 2. Who it is for
 
@@ -59,7 +59,8 @@ Two ideas remove most of the tables:
 | Material, component and sole master | `fac_masters`, kind `material` |
 | Style, size and colour master | `fac_masters`, kinds `style` and `article` |
 | BOM and routing | Inside the style's `data` |
-| Machines, lines, stores, stages, job workers | `fac_masters`, kind `place` |
+| Machines, lines, stores, job workers | `fac_masters`, kind `place` |
+| Stages, such as cutting | `fac_masters`, kind `stage` |
 | Workers, including contract workers with no login | `fac_masters`, kind `worker` |
 | Customers and suppliers | Existing `acc_ledgers` |
 | Sales, purchase and work orders | `fac_documents` |
@@ -87,7 +88,7 @@ For comparison, the Hospital module has 25 tables of its own.
 
 **Why not one or two tables?** Stock and wages are money. They need real number columns, "never below zero" checks and fast totals. JSON gives none of these safely. The balance is a separate table because adding up years of movements on every screen gets slower each month.
 
-The SQL is in migrations 107 and 108.
+The SQL is in migrations 107, 108 and 109.
 
 ### What is a column and what is `data`
 
@@ -103,18 +104,18 @@ Examples for `data`: leather thickness, heel type, last number, BIS licence numb
 
 A style with 5 colours and 10 sizes could become 50 items, each with its own BOM. Here it is **1 style and 5 articles** (one per colour), and size is a column on stock.
 
-The BOM sits on the style. An article stores only what differs:
+The sizes, BOM and stages sit on the style (called "Product" on screen). Names are kept next to the ids, so old papers stay readable:
 
 ```json
 {
-  "size_set": "UK 6-11",
+  "sizes": "6, 7, 8, 9, 10, 11",
+  "colours": [ { "id": "<article id>", "name": "Black" } ],
   "bom": [
-    { "part": "upper", "material": "<id>", "qty": 1.2, "stage": "cutting", "by_size": { "11": 1.3 } },
-    { "part": "sole",  "material": "<id>", "qty": 1,   "stage": "lasting" }
+    { "item_id": "<id>", "name": "Nappa black", "unit": "sq ft", "qty": 1.2, "stage_id": "<id>" }
   ],
   "route": [
-    { "stage": "cutting",   "place": "<id>", "rate": 5 },
-    { "stage": "stitching", "place": "<id>", "rate": 20 }
+    { "stage_id": "<id>", "name": "Cutting",   "rate": 5 },
+    { "stage_id": "<id>", "name": "Stitching", "rate": 20 }
   ]
 }
 ```
@@ -123,7 +124,7 @@ When a work order is made, the server **copies** the BOM and route into it. Chan
 
 ### Settings (one row per factory)
 
-Kind `setting`, code `factory`. It holds size sets, reject reasons, custom fields, dated GST rates and `wages_closed_until`. Stages are `place` rows. The template for each factory type is a starting copy of these.
+Kind `setting`, code `factory`. It holds size sets, reject reasons, custom fields, dated GST rates and `wages_closed_until`. Stages are rows of their own kind, `stage`; stock can lie at a stage just as in a store. The template for each factory type is a starting copy of these.
 
 ```json
 { "fields": { "material": [ { "key": "thickness", "label": "Thickness (mm)", "type": "number" } ] } }
@@ -136,7 +137,7 @@ The form, list, Excel export and server check all read this one entry.
 1. A new list is a new master `kind`. A new paper is a new document `kind`.
 2. A new detail is a custom field, not a column.
 3. Add a table only if the data is not a list, paper, movement or balance, **and** it needs its own database checks.
-4. Only `fn_fac_post_document` and `fn_fac_cancel_document` change stock. No service writes to it directly.
+4. Only `fn_fac_post_document` and `fn_fac_cancel_document` change stock. `fn_fac_post_production` checks the work order first and then uses the same save. No service writes to it directly.
 5. Mistakes are cancelled, which writes opposite rows. Nothing is deleted.
 
 ### Limits to accept
@@ -154,12 +155,12 @@ The form, list, Excel export and server check all read this one entry.
 | `purchase_order` | None | |
 | `goods_receipt` | + store | Purchase order progress |
 | `work_order` | None; copies BOM and route | |
-| `production` | − previous stage, − materials, + next stage, + rejects | Work order progress at the last stage; wages |
+| `production` | − previous stage (good and rejected), − materials, + this stage or, after the last one, the store | Work order progress at the last stage; wages |
 | `jobwork_out` | − store or stage, + job worker | Return due date |
 | `jobwork_in` | − job worker, + next stage | Challan progress; job charge joins the cost |
 | `dispatch` | − finished goods | Sales order progress; GST bill |
 | `sales_return` | + finished goods or rejects | Credit note |
-| `material_issue` | − store | Until Phase 2 adds production, this is how material leaves the store |
+| `material_issue` | − store | For material that is in no recipe. Production takes recipe material by itself |
 | `stock_count` | + or − the difference | |
 | `wage_sheet` | None | Closes the wage period |
 
@@ -192,15 +193,17 @@ All under `/api/factory`. Every answer is `{ success, data }`, or `{ success, er
 
 | Method and path | Use |
 |---|---|
-| `GET /setup` | Settings, document definitions, places and supplier names. Later: workers, styles, customers |
+| `GET /setup` | Settings, definitions of every kind, stores, stages, workers, supplier and customer names |
 | `PUT /settings` | Save settings |
 | `POST /suppliers` | Add a supplier; it becomes a vendor ledger in Accounts |
+| `POST /customers` | Add a customer; it becomes a customer ledger in Accounts |
 | `GET /board` | Dashboard and WIP board in one answer |
-| `GET /masters/:kind` · `POST` · `PUT /:id` | Any list |
+| `GET /masters/:kind` · `POST` · `PUT /:id` | Any list. A `style` is saved with its colours, stages and materials in one call |
 | `POST /masters/material/import` | Many materials at once, with opening stock; all or nothing |
 | `GET /documents/:kind` · `POST` | Any paper: list and save |
 | `GET /documents/:kind/:id` · `PUT` | Open; edit details that do not affect stock, close or reopen an order |
 | `POST /documents/:kind/:id/cancel` | Cancel |
+| `GET /stock?kind=article` | The same for finished products, with what is being made |
 | `GET /stock` · `/stock/:id` · `/stock/place/:id` | Balance by material; one material's lots and ledger; everything in one store |
 | `GET /reports/:name` | Later: wages, cost per pair, material used against BOM, pending job work |
 
@@ -245,6 +248,10 @@ Client/src/modules/factory/
     FactoryStockPage.tsx
     FactorySettingsPage.tsx
   components/                   forms, lines, pickers, Excel import, stock ledger
+    ProductForm.tsx             colours, sizes, stages and recipe
+    ProductionForm.tsx          work done, made for a phone
+    WorkOrderProgress.tsx       where every piece is
+  workOrder.ts                  works out where the pieces are; no React
   documentDraft.ts              what the form sends; no React, easy to test
   materialSheet.ts              reads the material Excel sheet
   factoryQueries.ts             every fetch and save hook
@@ -256,16 +263,22 @@ Server/src/
   routes/factory.ts
   controllers/factoryController.ts
   services/factoryInput.ts              checks what the client sent
-  services/factoryRecordService.ts      lists, search, save, cancel
+  services/factoryDatabase.ts           how the services reach the database
+  services/factorySetupService.ts       settings, lists, suppliers and customers
+  services/factoryRecordService.ts      papers, stock and dashboard
   services/factoryMovementPlanner.ts    input → movements; no database, easy to test
+  services/factoryProductionPlanner.ts  the same for orders, work orders and production
+  services/factoryMoney.ts              leaves out rates and amounts for people who may not see them
+  services/factoryRecipe.ts             checks sizes, colours, stages and materials of a product
   config/factoryKinds.ts                definition of every kind
   config/factoryTemplates.ts            shoe, dye, toy and other starting settings
 
 Server/supabase/migrations/107_factory_core.sql     tables, saving, cancelling
 Server/supabase/migrations/108_factory_reads.sql    lists, stock and dashboard
+Server/supabase/migrations/109_factory_production.sql   products, work orders, production
 ```
 
-Later phases add `SizeQuantityGrid`, `StyleRecipeEditor`, `ProductionEntry` and `FactoryReportPage`.
+Later phases add `FactoryReportPage`.
 
 ### One definition per document
 
@@ -275,11 +288,10 @@ The server owns it and sends it in `setup`, so client and server cannot disagree
 goods_receipt: {
   label: 'Goods receipt',
   prefix: 'GRN',
-  party: 'vendor',
+  party: 'supplier',
   parent: 'purchase_order',
-  lineType: 'material',
+  itemKind: 'material',
   permission: 'store',
-  plan: planGoodsReceipt,   // stays on the server
 }
 ```
 
@@ -318,7 +330,7 @@ Change old files only when you are already working in them. Renaming the whole p
 | Thing | Rule | Example |
 |---|---|---|
 | Page | Module + thing + `Page` | `FactoryBoardPage.tsx` |
-| Component | What it shows | `SizeQuantityGrid.tsx` |
+| Component | What it shows | `SizeTable.tsx` |
 | Hook | `use` + what it gives | `useFactorySetup.ts` |
 | Server file | Module + job | `factoryMovementPlanner.ts` |
 | Table | `fac_` + plural | `fac_documents` |
@@ -337,12 +349,14 @@ Use the same pattern as Hospital: `authz.factory.<action>` with `alwaysEnforce: 
 | `view` | Board and lists, without money | Supervisor |
 | `store` | Purchase order, receipt, stock count, job work | Storekeeper |
 | `produce` | Production entry | Supervisor, quality inspector |
-| `plan` | Styles, sales orders, work orders | Production manager |
+| `orders` | Products, customer orders, work orders, workers; includes `produce` | Production manager |
 | `dispatch` | Dispatch and bill | Accountant |
 | `wages` | See and close wages | Accountant, owner |
 | `manage` | Settings, cancel, reports with cost | Owner |
 
-**Built in Phase 1:** three permissions. `access_factory` is `view`, `manage_factory_store` is `store`, and `manage_factory` is `manage`. Each includes the one before it. The others come with their phases.
+**Built:** `access_factory` is `view`, `manage_factory_store` is `store`, `manage_factory_production` is `produce`, `manage_factory_orders` is `orders`, and `manage_factory` is `manage`, which includes all. Everyone with one of them may view. The others come with their phases.
+
+A storekeeper sees buying rates but not selling prices or piece rates. A planner sees selling prices and piece rates but not buying rates or stock value. A supervisor who enters work sees no money at all.
 
 Cost, wage and price values are removed **on the server** for people without permission. Hiding a column on screen is not enough.
 
@@ -371,7 +385,7 @@ Build and sell shoes first. Dye and toys start as a template file, then a visit 
 |---|---|---|
 | **0. Safety** | Section 11 | All items closed |
 | **1. Stock and buying** (built, waiting for a real factory) | Migrations 107 and 108, shared clean-up, module registration, masters, purchase order, receipt, stock count, low stock, Excel import | A storekeeper enters a real week of purchases, and stock matches a physical count |
-| **2. Production** | Styles, sales orders, work orders, production entry on phone, rejects and rework, board | One real order is followed from cutting to finished goods, and every pair is accounted for |
+| **2. Production** (built, waiting for a real factory) | Migration 109, styles, sales orders, work orders, production entry on phone, rejects and rework, board | One real order is followed from cutting to finished goods, and every pair is accounted for |
 | **3. Job work and wages** | Challans, return reminders, wage sheet, link to salary | One real week of wages matches the factory's own notebook |
 | **4. Dispatch and bill** | Packing, dispatch, GST bill, returns, cost per pair, Tally export | A CA checks one month of bills and the export |
 | **5. When customers ask** | E-way bill, BIS label details, offline entry, WhatsApp updates through the official API | A paying customer needs it |
@@ -390,6 +404,25 @@ Materials, stores, suppliers, purchase orders, goods receipts (several lots on o
 - A supplier bill is not posted to Accounts by itself. That comes with Phase 4.
 - Lots are used oldest first unless the storekeeper chooses one.
 - A closed order must be opened again before more goods can be received on it.
+
+### What Phase 2 contains
+
+Products with colours, sizes, stages, piece rates and a recipe; customers and customer orders by size; work orders; production entry on a phone with good, "do again" and rejected; the work order's own page showing where every piece is; finished stock by size; work in progress on the dashboard; a printed job card.
+
+**To turn it on:** run migration 109 after 107 and 108. Then give people the new permissions.
+
+**How it behaves**
+
+- One work order is for one product in one colour. A customer order with three products gets three work orders.
+- No stage can take more pieces than the stage before has ready, and no more can be started than was ordered plus the extra allowed in Settings.
+- A rejected piece is gone. The good pieces carry its cost, and it may be started again. There is no "second quality" stock yet.
+- "Do again" is only counted. The piece waits at the same stage.
+- Recipe material leaves stock when the work is entered. Do not also enter it as a material issue.
+- Piece-rate pay is recorded with each entry that names a worker. The wage sheet comes with Phase 3.
+- Finished goods leave stock only from Phase 4, when dispatch is built. Until then a customer order is closed by hand.
+- Stock counts and material issues are for materials only.
+- The recipe is the same for all sizes. If a big size needs more leather, enter what was measured.
+- A factory set up before Phase 2 has no stages or size sets. Add them under Stages and Settings.
 
 ### Tests for every phase
 

@@ -9,6 +9,8 @@
 
 import { round2 } from '../utils/serviceHelpers.js';
 import { documentKind, type DocumentKindKey, type FactoryField } from '../config/factoryKinds.js';
+import { planProduction, planSalesOrder, planWorkOrder } from './factoryProductionPlanner.js';
+import type { Recipe } from './factoryRecipe.js';
 import { amount, asRow, date, fail, fieldValues, isUuid, pastDate, text, uuid, type Row } from './factoryInput.js';
 
 const MAX_LINES = 200;
@@ -17,22 +19,30 @@ export interface PlanItem {
   id: string;
   name: string;
   is_active: boolean;
+  /** Products only. */
+  sizes?: string[];
 }
 
-/** The order a receipt is made from. */
+/** The order a paper is made from. */
 export interface PlanParent {
   id: string;
   kind: string;
   doc_no: string;
   status: string;
   party_ledger_id: string | null;
-  lines: Array<{ line: number; item_id: string; qty: number; rate?: number; done?: number }>;
+  lines: Array<{ line: number; item_id: string; qty: number; size?: string; rate?: number; done?: number }>;
+  data?: Row;
 }
 
 export interface PlanContext {
   items: Map<string, PlanItem>;
   placeIds: Set<string>;
   supplierIds: Set<string>;
+  customerIds?: Set<string>;
+  /** Names by id. */
+  workers?: Map<string, string>;
+  /** By product item. */
+  recipes?: Map<string, Recipe>;
   parent: PlanParent | null;
   fields: FactoryField[];
   tolerance: number;
@@ -41,6 +51,7 @@ export interface PlanContext {
 export interface PlannedMove {
   item_id: string;
   place_id: string;
+  size?: string;
   lot?: string;
   qty?: number;
   /** A counted quantity: the database moves the difference. */
@@ -48,6 +59,10 @@ export interface PlannedMove {
   /** Take from the oldest lots first. */
   any_lot?: boolean;
   unit_cost?: number;
+  /** Takes over the cost of everything that went out on the same paper. */
+  absorb?: boolean;
+  worker_id?: string;
+  pay_amount?: number;
   reason?: string;
 }
 
@@ -55,9 +70,11 @@ export interface DocumentLine {
   line: number;
   item_id: string;
   qty: number;
+  size?: string;
   rate?: number;
   lot?: string;
   rejected?: number;
+  rework?: number;
   reject_reason?: string;
   parent_line?: number;
 }
@@ -73,7 +90,7 @@ export function itemIdsOf(input: Row): string[] {
   return [...new Set(lines.map((line) => asRow(line)['item_id']).filter(isUuid))];
 }
 
-interface LineInput {
+export interface LineInput {
   number: number;
   source: Row;
   item: PlanItem;
@@ -99,7 +116,16 @@ function quantity({ number, source, item }: LineInput): number {
 
 const total = (lines: DocumentLine[]) => round2(lines.reduce((sum, { qty, rate = 0 }) => sum + qty * rate, 0));
 
-type Rule = (lines: LineInput[], placeId: string, context: PlanContext) => { lines: DocumentLine[]; moves: PlannedMove[]; finishes?: Array<{ line: number; qty: number }> };
+export interface Planned {
+  lines: DocumentLine[];
+  moves: PlannedMove[];
+  /** What it completes on the lines of its parent. */
+  finishes?: Array<{ line: number; qty: number }>;
+  /** Facts to keep on the paper. */
+  data?: Row;
+}
+
+type Rule = (lines: LineInput[], placeId: string, context: PlanContext) => Planned;
 
 /** An order is a promise. It moves nothing. */
 const planPurchaseOrder: Rule = (lines) => ({
@@ -183,11 +209,14 @@ const planStockCount: Rule = (lines, placeId) => {
   };
 };
 
-const RULES: Record<DocumentKindKey, Rule> = {
+/** Production is not here: its lines are sizes of its work order, not items to choose. */
+const RULES: Record<Exclude<DocumentKindKey, 'production'>, Rule> = {
   purchase_order: planPurchaseOrder,
   goods_receipt: planGoodsReceipt,
   material_issue: planMaterialIssue,
   stock_count: planStockCount,
+  sales_order: planSalesOrder,
+  work_order: planWorkOrder,
 };
 
 export function planDocument(kind: DocumentKindKey, input: Row, context: PlanContext): DocumentPlan {
@@ -197,11 +226,14 @@ export function planDocument(kind: DocumentKindKey, input: Row, context: PlanCon
   if (parent?.status === 'cancelled') fail(`${parent.doc_no} is cancelled`);
   if (parent?.status === 'done') fail(`${parent.doc_no} is closed. Open it again, or enter this without an order.`);
 
-  let partyId: string | null = null;
-  if (definition.hasParty) {
+  // A work order remembers its customer, but nobody has to choose one.
+  let partyId = definition.party ? null : (parent?.party_ledger_id ?? null);
+  if (definition.party) {
     // Goods against an order always come from the supplier on that order.
-    partyId = parent?.party_ledger_id ?? uuid(input['party_ledger_id'], 'Choose the supplier');
-    if (!parent && !context.supplierIds.has(partyId)) fail('Choose the supplier');
+    const choose = `Choose the ${definition.party}`;
+    partyId = parent?.party_ledger_id ?? uuid(input['party_ledger_id'], choose);
+    const known = definition.party === 'customer' ? context.customerIds : context.supplierIds;
+    if (!parent && !known?.has(partyId)) fail(choose);
   }
 
   const placeId = definition.hasPlace ? String(asRow(input['data'])['place_id'] ?? '') : '';
@@ -211,7 +243,7 @@ export function planDocument(kind: DocumentKindKey, input: Row, context: PlanCon
   const dueDate = definition.dueLabel ? date(input['due_date'], definition.dueLabel) : null;
   if (dueDate && dueDate < docDate) fail(`"${definition.dueLabel}" is before the date of the order`);
 
-  const planned = RULES[kind](readLines(input, context.items), placeId, context);
+  const planned = kind === 'production' ? planProduction(input, context) : RULES[kind](readLines(input, context.items), placeId, context);
   return {
     document: {
       kind,
@@ -227,7 +259,7 @@ export function planDocument(kind: DocumentKindKey, input: Row, context: PlanCon
       lines: planned.lines,
       finishes: planned.finishes ?? [],
       tolerance: context.tolerance,
-      data: { ...fieldValues(context.fields, input['data']), ...(definition.hasPlace ? { place_id: placeId } : {}) },
+      data: { ...fieldValues(context.fields, input['data']), ...(definition.hasPlace ? { place_id: placeId } : {}), ...planned.data },
     },
     moves: planned.moves,
   };

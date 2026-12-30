@@ -114,7 +114,7 @@ SELECT pg_temp.ok('count to zero empties quantity and value', (SELECT sum(qty)=0
 SELECT (pg_temp.post(jsonb_build_object('kind','purchase_order','due_date','2020-01-01','lines',jsonb_build_array(jsonb_build_object('line',1,'item_id',:'thr','qty',30))))).id AS po2 \gset
 SELECT (pg_temp.post(jsonb_build_object('kind','goods_receipt','parent_id',:'po2','finishes','[{"line":1,"qty":12}]'::jsonb),
   jsonb_build_array(jsonb_build_object('item_id',:'thr','place_id',pg_temp.id('STORE'),'qty',12,'unit_cost',45)))).id AS rc2 \gset
-SELECT pg_temp.ok('stock list shows low stock and what is on order', (SELECT r->'data'->0->>'is_low'='true' AND (r->'data'->0->>'on_order')::numeric=18 AND (r->>'total')::int=1 FROM fn_fac_stock_list(pg_temp.org(),'thread','low',NULL,25,0) r));
+SELECT pg_temp.ok('stock list shows low stock and what is on order', (SELECT r->'data'->0->>'is_low'='true' AND (r->'data'->0->>'on_order')::numeric=18 AND (r->>'total')::int=1 FROM fn_fac_stock_list(pg_temp.org(),'thread','low',NULL,25,0,'material') r));
 SELECT pg_temp.ok('late orders are counted', (SELECT (r->'counts'->>'late')::int=1 AND (r->>'total')::int=1 FROM fn_fac_document_list(pg_temp.org(),'purchase_order',NULL,'late',NULL,25,0) r));
 SELECT version AS ver FROM fac_documents WHERE id=:'po2' \gset
 SELECT pg_temp.fails('change an order someone else changed', format('SELECT fn_fac_update_document(pg_temp.org(),NULL,%L,0,%L)',:'po2','{"status":"done"}'));
@@ -139,7 +139,7 @@ SELECT pg_temp.ok('and nothing of it is kept', (SELECT count(*)=:before FROM fac
 -- reads stay inside one factory, and the browser cannot call them
 SELECT pg_temp.ok('another factory sees nothing', fn_fac_document_get(pg_temp.org('F2'),'purchase_order',:'po2') IS NULL
   AND fn_fac_item_ledger(pg_temp.org('F2'),:'thr',10,0) IS NULL
-  AND (fn_fac_stock_list(pg_temp.org('F2'),'thread',NULL,NULL,25,0)->>'total')::int=0
+  AND (fn_fac_stock_list(pg_temp.org('F2'),'thread',NULL,NULL,25,0,'material')->>'total')::int=0
   AND (fn_fac_board(pg_temp.org('F2'))->>'stock_value')::numeric=0);
 SELECT pg_temp.ok('board, setup, ledger and place sheet answer', fn_fac_board(pg_temp.org())->'open_orders'->0->>'doc_no' IS NOT NULL
   AND jsonb_array_length(fn_fac_setup(pg_temp.org())->'places')>=5

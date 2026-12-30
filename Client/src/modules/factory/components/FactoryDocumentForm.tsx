@@ -1,4 +1,4 @@
-/** One form for every paper: order, receipt, issue, count. */
+/** One form for every paper with lines to fill in: orders, receipts, issues, counts, work orders. */
 import { useId, useState, type FormEvent } from 'react';
 import { toast } from 'react-toastify';
 import { Alert, Button, CreatableSelect, Form, FormField, FormGrid, Input, Modal, Select } from '@shared/components/ui';
@@ -8,7 +8,8 @@ import { errorMessage } from '@shared/utils/errorMessage';
 import { formatDate, formatMoney, todayInputValue } from '@shared/utils/formatters';
 import type { DocumentKindKey, FactoryDocument, FieldValues } from '../factoryTypes';
 import { useDocumentAction, useDocuments, useFactorySetup, useSetupUpdate } from '../factoryQueries';
-import { copiedLines, countLines, filledLines, lineAmount, lineProblem, newLine, receivableLines, requestLines, type DraftLine } from '../documentDraft';
+import { articleLines, copiedLines, countLines, filledLines, lineAmount, lineProblem, newLine, receivableLines, requestLines, unplannedLines, type DraftLine } from '../documentDraft';
+import ArticleLines from './ArticleLines';
 import DocumentLines from './DocumentLines';
 import FactoryFields from './FactoryFields';
 
@@ -19,28 +20,34 @@ export default function FactoryDocumentForm({
   onSaved,
 }: {
   kind: DocumentKindKey;
-  /** The order being received, or an earlier paper to copy. */
+  /** The order this is made from, or an earlier paper to copy. */
   source: FactoryDocument | null;
   onClose: () => void;
   onSaved: (saved: FactoryDocument) => void;
 }) {
   const formId = useId();
-  const { settings, places, suppliers, documents } = useFactorySetup();
+  const { settings, places, suppliers, customers, documents } = useFactorySetup();
   const updateSetup = useSetupUpdate();
   const definition = documents[kind];
   const isCount = definition.lineColumns.includes('counted');
+  const isArticles = definition.itemKind === 'article';
+  // A work order is for one product. A customer order may have several to choose from.
+  const isSingle = kind === 'work_order';
+  const fields = [...definition.fields, ...(settings?.fields[kind] ?? [])];
   const copied = source?.kind === kind ? source : null;
+  const blankLine = () => newLine(isArticles ? { bySize: {} } : {});
+  const linesFrom = (parent: FactoryDocument) => (isArticles ? unplannedLines(parent) : receivableLines(parent));
 
   const [order, setOrder] = useState(source && !copied ? source : null);
   const [partyId, setPartyId] = useState(source?.party_ledger_id ?? '');
   const [docDate, setDocDate] = useState(todayInputValue());
   const [dueDate, setDueDate] = useState('');
   const [placeId, setPlaceId] = useState(String(copied?.data.place_id ?? places[0]?.id ?? ''));
-  const [data, setData] = useState<FieldValues>(copied?.data ?? {});
+  const [data, setData] = useState<FieldValues>(() => Object.fromEntries(fields.filter(({ key }) => copied?.data[key]).map(({ key }) => [key, copied!.data[key]])));
   const [lines, setLines] = useState<DraftLine[]>(() => {
-    if (copied) return copiedLines(copied);
-    if (source) return receivableLines(source);
-    return isCount ? [] : [newLine()];
+    if (copied) return isArticles ? articleLines(copied) : copiedLines(copied);
+    if (source) return linesFrom(source).slice(0, isSingle ? 1 : undefined);
+    return isCount ? [] : [blankLine()];
   });
   const [problem, setProblem] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -48,7 +55,9 @@ export default function FactoryDocumentForm({
   const [requestKey] = useState(() => crypto.randomUUID());
   const save = useDocumentAction(kind, (body: object) => factoryApi.createDocument(kind, body));
 
-  const openOrders = useDocuments('purchase_order', { status: 'open', party_id: partyId, limit: 100 }, Boolean(definition.parent && partyId));
+  const parentKind = definition.parent ?? kind;
+  const canChooseOrder = Boolean(definition.parent && (partyId || !definition.party));
+  const openOrders = useDocuments(parentKind, { status: 'open', party_id: definition.party ? partyId : undefined, limit: 100 }, canChooseOrder);
 
   /** Fetches something to fill the lines with, and shows what goes wrong. */
   const load = async (work: () => Promise<void>) => {
@@ -66,13 +75,15 @@ export default function FactoryDocumentForm({
   const chooseOrder = (id: string) => {
     if (!id) {
       setOrder(null);
-      setLines([newLine()]);
+      setLines([blankLine()]);
       return;
     }
     void load(async () => {
-      const chosen = await factoryApi.document('purchase_order', id);
+      const chosen = await factoryApi.document(parentKind, id);
+      const offered = linesFrom(chosen);
+      if (offered.length === 0) setProblem(`Everything on ${chosen.doc_no} is already ${isArticles ? 'planned' : 'received'}`);
       setOrder(chosen);
-      setLines(receivableLines(chosen));
+      setLines(offered.slice(0, isSingle ? 1 : undefined));
     });
   };
 
@@ -81,11 +92,14 @@ export default function FactoryDocumentForm({
     if (order) chooseOrder('');
   };
 
-  const addSupplier = async (name: string) => {
+  const party = definition.party ?? 'supplier';
+  const partyLabel = party === 'supplier' ? 'Supplier' : 'Customer';
+  const addParty = async (name: string) => {
+    const list = party === 'supplier' ? 'suppliers' : 'customers';
     try {
-      const supplier = await factoryApi.createSupplier({ name });
-      updateSetup((setup) => ({ ...setup, suppliers: [...setup.suppliers, supplier].sort((a, b) => a.name.localeCompare(b.name)) }));
-      return supplier.id;
+      const added = await factoryApi.createParty(party, { name });
+      updateSetup((setup) => ({ ...setup, [list]: [...setup[list], added].sort((a, b) => a.name.localeCompare(b.name)) }));
+      return added.id;
     } catch (error) {
       toast.error(errorMessage(error));
       return undefined;
@@ -102,7 +116,7 @@ export default function FactoryDocumentForm({
   const filled = filledLines(lines, definition);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const wrong = definition.hasParty && !partyId ? 'Choose the supplier' : lineProblem(filled, definition);
+    const wrong = definition.party && !partyId ? `Choose the ${party}` : lineProblem(filled, definition);
     setProblem(wrong);
     if (wrong) return;
     save.mutate(
@@ -112,7 +126,7 @@ export default function FactoryDocumentForm({
         parent_id: order?.id,
         doc_date: docDate,
         due_date: dueDate || undefined,
-        data: { ...data, place_id: placeId },
+        data: { ...data, ...(definition.hasPlace && { place_id: placeId }) },
         lines: requestLines(filled),
       },
       {
@@ -125,12 +139,13 @@ export default function FactoryDocumentForm({
     );
   };
 
+  const orderArticles = isSingle && order ? unplannedLines(order) : [];
   const total = filled.reduce((sum, line) => sum + lineAmount(line), 0);
   return (
     <Modal
       isOpen
       onClose={onClose}
-      title={order ? `Receive ${order.doc_no}` : `New ${definition.label.toLowerCase()}`}
+      title={order ? `${definition.fromParentLabel}: ${order.doc_no}` : `New ${definition.label.toLowerCase()}`}
       size="full"
       disableDismiss={save.isPending}
       footer={
@@ -152,36 +167,45 @@ export default function FactoryDocumentForm({
       <Form id={formId} onSubmit={submit}>
         {problem && <Alert className="mb-2">{problem}</Alert>}
         <FormGrid columns={2}>
-          {definition.hasParty && (
-            <FormField label="Supplier" required>
+          {definition.party && (
+            <FormField label={partyLabel} required>
               <CreatableSelect
-                aria-label="Supplier"
-                placeholder="Choose the supplier"
-                addLabel="Add supplier"
-                options={suppliers.map(({ id, name }) => ({ value: id, label: name }))}
+                aria-label={partyLabel}
+                placeholder={`Choose the ${party}`}
+                addLabel={`Add ${party}`}
+                options={(party === 'supplier' ? suppliers : customers).map(({ id, name }) => ({ value: id, label: name }))}
                 value={partyId}
                 onChange={chooseParty}
-                onCreateInline={addSupplier}
+                onCreateInline={addParty}
               />
             </FormField>
           )}
           {definition.parent && (
-            <FormField label="Against order" hint={partyId ? undefined : 'Choose the supplier first'}>
+            <FormField label="Against order" hint={canChooseOrder ? undefined : `Choose the ${party} first`}>
               <Select
-                disabled={!partyId || isLoading}
+                disabled={!canChooseOrder || isLoading}
                 value={order?.id ?? ''}
                 options={[
                   { value: '', label: 'Without an order' },
-                  // The one being received is listed even before the list has loaded.
+                  // The one chosen is listed even before the list has loaded.
                   ...(order && !openOrders.data?.data.some(({ id }) => id === order.id) ? [{ value: order.id, label: order.doc_no }] : []),
-                  ...(partyId ? (openOrders.data?.data ?? []) : []).map(({ id, doc_no, doc_date }) => ({ value: id, label: `${doc_no}, ${formatDate(doc_date)}` })),
+                  ...(canChooseOrder ? (openOrders.data?.data ?? []) : []).map(({ id, doc_no, doc_date, party: name }) => ({ value: id, label: `${doc_no}, ${definition.party ? formatDate(doc_date) : name}` })),
                 ]}
                 onChange={(event) => chooseOrder(event.target.value)}
               />
             </FormField>
           )}
+          {orderArticles.length > 1 && (
+            <FormField label="Product" required hint="One work order for each">
+              <Select
+                value={lines[0]?.item?.id ?? ''}
+                options={orderArticles.map(({ item }) => ({ value: item!.id, label: item!.name }))}
+                onChange={(event) => setLines(orderArticles.filter(({ item }) => item!.id === event.target.value).slice(0, 1))}
+              />
+            </FormField>
+          )}
           {definition.hasPlace && (
-            <FormField label="Store" required>
+            <FormField label="Store" required hint={definition.placeHint}>
               <Select
                 value={placeId}
                 options={places.map(({ id, name }) => ({ value: id, label: name }))}
@@ -203,7 +227,7 @@ export default function FactoryDocumentForm({
             </FormField>
           )}
           <FactoryFields
-            fields={[...definition.fields, ...(settings?.fields[kind] ?? [])]}
+            fields={fields}
             values={data}
             settings={settings}
             onChange={(key, value) => setData((current) => ({ ...current, [key]: value }))}
@@ -217,14 +241,18 @@ export default function FactoryDocumentForm({
             <span className="text-xs text-neutral-500">Lines you leave empty are not changed.</span>
           </div>
         )}
-        <DocumentLines
-          kind={definition}
-          lines={lines}
-          settings={settings}
-          placeId={definition.hasPlace ? placeId : ''}
-          fromOrder={order !== null}
-          onChange={setLines}
-        />
+        {isArticles ? (
+          <ArticleLines lines={lines} hasRate={definition.lineColumns.includes('rate')} isSingle={isSingle} fromOrder={order !== null} onChange={setLines} />
+        ) : (
+          <DocumentLines
+            kind={definition}
+            lines={lines}
+            settings={settings}
+            placeId={definition.hasPlace ? placeId : ''}
+            fromOrder={order !== null}
+            onChange={setLines}
+          />
+        )}
       </Form>
     </Modal>
   );

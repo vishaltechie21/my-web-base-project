@@ -1008,8 +1008,22 @@ export const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => (checked ? addPerm(perms, 'manage_factory_store') : removePerm(perms, 'manage_factory_store')),
     },
     {
+      id: 'factory_production',
+      label: 'Enter Work Done',
+      icon: 'fa-solid fa-hammer',
+      checked: (perms) => perms.includes('manage_factory_production'),
+      toggle: (perms, checked) => (checked ? addPerm(perms, 'manage_factory_production') : removePerm(perms, 'manage_factory_production')),
+    },
+    {
+      id: 'factory_orders',
+      label: 'Products, Customer Orders and Work Orders',
+      icon: 'fa-solid fa-clipboard-list',
+      checked: (perms) => perms.includes('manage_factory_orders'),
+      toggle: (perms, checked) => (checked ? addPerm(perms, 'manage_factory_orders') : removePerm(perms, 'manage_factory_orders')),
+    },
+    {
       id: 'factory_manage',
-      label: 'Settings, Stores and Cancelling',
+      label: 'Settings, Stores, Stages and Cancelling',
       icon: 'fa-solid fa-sliders',
       checked: (perms) => perms.includes('manage_factory'),
       toggle: (perms, checked) => (checked ? addPerm(perms, 'manage_factory') : removePerm(perms, 'manage_factory')),

@@ -42,6 +42,8 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   export_hospital_billing: 'hospital',
   access_factory: 'factory',
   manage_factory_store: 'factory',
+  manage_factory_production: 'factory',
+  manage_factory_orders: 'factory',
   manage_factory: 'factory',
   transfer_agents: 'team_management',
   delete_managers: 'team_management',

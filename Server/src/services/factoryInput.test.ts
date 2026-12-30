@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FACTORY_TEMPLATES, type FactorySettings } from '../config/factoryTemplates.js';
 import { MASTER_KINDS, isDocumentKind, masterKind } from '../config/factoryKinds.js';
-import { fieldsOf, importRows, masterRow, settingsFrom, supplierRow } from './factoryInput.js';
+import { fieldsOf, importRows, masterRow, settingsFrom, partyRow } from './factoryInput.js';
 
 const settings: FactorySettings = { factory_type: 'shoes', ...FACTORY_TEMPLATES['shoes']!.settings };
 const fields = fieldsOf('material', masterKind('material').fields, settings);
@@ -50,8 +50,8 @@ test('own fields may not hide a built-in one', () => {
 });
 
 test('a supplier GSTIN is checked', () => {
-  assert.equal(supplierRow({ name: 'Agra Leather', gstin: '09abcde1234f1z5' }).gstin, '09ABCDE1234F1Z5');
-  assert.throws(() => supplierRow({ name: 'Agra Leather', gstin: '123' }), /GSTIN/);
+  assert.equal(partyRow({ name: 'Agra Leather', gstin: '09abcde1234f1z5' }).gstin, '09ABCDE1234F1Z5');
+  assert.throws(() => partyRow({ name: 'Agra Leather', gstin: '123' }), /GSTIN/);
 });
 
 test('inherited names are not kinds', () => {

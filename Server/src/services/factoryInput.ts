@@ -140,8 +140,9 @@ export function importRows(fields: FactoryField[], input: unknown): Row[] {
   return rows;
 }
 
-export function supplierRow(input: Row): { name: string; gstin: string; metadata: Row } {
-  const name = text(input['name'], 160) || fail('Enter the supplier name');
+/** A supplier or a customer. */
+export function partyRow(input: Row): { name: string; gstin: string; metadata: Row } {
+  const name = text(input['name'], 160) || fail('Enter the name');
   const gstin = text(input['gstin'], 15).toUpperCase();
   if (gstin && !GSTIN.test(gstin)) fail('The GSTIN is not valid. It has 15 letters and numbers.');
   const phone = text(input['phone'], 20);
@@ -149,7 +150,11 @@ export function supplierRow(input: Row): { name: string; gstin: string; metadata
 }
 
 /** Names already used inside `data`, which a factory's own field may not take. */
-const RESERVED_KEYS = new Set(['place_id', 'finishes', 'cancel_reason', 'opening']);
+const RESERVED_KEYS = new Set([
+  'place_id', 'finishes', 'cancel_reason', 'opening',
+  'colours', 'bom', 'route', 'recipe', 'article_id', 'articles', 'order_no',
+  'stage_id', 'stage', 'worker_id', 'worker', 'materials', 'rejected', 'pay_amount',
+]);
 const FIELD_TYPES: ReadonlyArray<FactoryField['type']> = ['text', 'number', 'date', 'select'];
 const MAX_CHOICES = 100;
 const MAX_OWN_FIELDS = 20;

@@ -271,6 +271,8 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   export_hospital_billing: 'hospital',
   access_factory: 'factory',
   manage_factory_store: 'factory',
+  manage_factory_production: 'factory',
+  manage_factory_orders: 'factory',
   manage_factory: 'factory',
   // Accounts & Ledger
   module_access_accounts: 'accounts',

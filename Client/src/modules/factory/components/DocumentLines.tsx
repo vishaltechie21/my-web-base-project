@@ -1,4 +1,4 @@
-/** The lines of any paper. Its kind decides which boxes each line has. */
+/** The lines of a paper about materials. Its kind decides which boxes each line has. */
 import { useRef, type CSSProperties } from 'react';
 import { Button, Input, Select } from '@shared/components/ui';
 import { cn } from '@shared/utils/cn';
@@ -7,7 +7,7 @@ import type { DocumentKind, FactorySettings, LineColumn } from '../factoryTypes'
 import { lineAmount, newLine, type DraftLine } from '../documentDraft';
 import MaterialPicker from './MaterialPicker';
 
-const COLUMN: Record<LineColumn, { label: string; width: string }> = {
+const COLUMN: Record<Exclude<LineColumn, 'size'>, { label: string; width: string }> = {
   lot: { label: 'Lot', width: '5.5rem' },
   qty: { label: 'Quantity', width: '5.5rem' },
   rejected: { label: 'Rejected', width: '5rem' },
@@ -33,12 +33,12 @@ export default function DocumentLines({
   onChange: (change: (lines: DraftLine[]) => DraftLine[]) => void;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
-  const columns = kind.lineColumns;
+  const columns = kind.lineColumns.filter((column) => column !== 'size');
   const isCount = columns.includes('counted');
   const hasRejects = columns.includes('rejected');
   const hasRate = columns.includes('rate');
   const takesStock = columns.includes('lot') && columns.includes('qty') && !hasRate;
-  const labelOf = (column: LineColumn) => (column === 'qty' && hasRejects ? 'Accepted' : COLUMN[column].label);
+  const labelOf = (column: keyof typeof COLUMN) => (column === 'qty' && hasRejects ? 'Accepted' : COLUMN[column].label);
   const template = ['minmax(10rem,1fr)', ...columns.map((column) => COLUMN[column].width), ...(hasRate ? ['6rem'] : []), '3.75rem'].join(' ');
   const style = { '--line-columns': template } as CSSProperties;
 

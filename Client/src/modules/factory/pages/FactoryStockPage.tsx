@@ -6,7 +6,7 @@ import { SearchPane, StatusDotCell, type RecordColumn } from '@shared/components
 import { factoryApi } from '@shared/api/factoryApi';
 import { errorMessage } from '@shared/utils/errorMessage';
 import { formatCount, formatMoney } from '@shared/utils/formatters';
-import type { FactoryStockRow } from '../factoryTypes';
+import type { FactoryStockRow, ItemKind } from '../factoryTypes';
 import { allRows, useFactorySetup, useListState, useStock } from '../factoryQueries';
 import ExcelButton from '../components/ExcelButton';
 import StockLedgerDialog from '../components/StockLedgerDialog';
@@ -27,36 +27,40 @@ export default function FactoryStockPage() {
   const [params] = useSearchParams();
   const { places } = useFactorySetup();
   const list = useListState(params.get('filter') ?? '');
+  const [kind, setKind] = useState<ItemKind>('material');
+  const isProducts = kind === 'article';
   const [placeId, setPlaceId] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
-  const query = { ...list.query, filter: list.filter || undefined, place_id: placeId || undefined };
+  const query = { ...list.query, kind, filter: list.filter || undefined, place_id: placeId || undefined };
   const { data, isPending, error, refetch } = useStock(query);
   const showValue = data?.value !== undefined;
 
   const columns = useMemo(
     (): RecordColumn<FactoryStockRow>[] => [
-      { key: 'name', header: 'Material', cell: (row) => <strong>{row.name}</strong> },
+      { key: 'name', header: isProducts ? 'Product' : 'Material', cell: (row) => <strong>{row.name}</strong> },
       { key: 'code', header: 'Code' },
-      { key: 'category', header: 'Category', cell: (row) => row.category ?? '—' },
       { key: 'qty', header: 'In stock', align: 'right', cell: (row) => <strong className="tabular-nums">{formatCount(row.qty)} {row.unit}</strong> },
-      { key: 'on_order', header: 'On order', align: 'right', cell: (row) => formatCount(row.on_order) },
-      { key: 'reorder_level', header: 'Reorder level', align: 'right', cell: (row) => formatCount(row.reorder_level) },
+      ...(isProducts
+        ? [{ key: 'in_progress', header: 'Being made', align: 'right' as const, cell: (row: FactoryStockRow) => formatCount(row.in_progress) }]
+        : [
+            { key: 'category', header: 'Category', cell: (row: FactoryStockRow) => row.category ?? '—' },
+            { key: 'on_order', header: 'On order', align: 'right' as const, cell: (row: FactoryStockRow) => formatCount(row.on_order) },
+            { key: 'reorder_level', header: 'Reorder level', align: 'right' as const, cell: (row: FactoryStockRow) => formatCount(row.reorder_level) },
+          ]),
       ...(showValue ? [{ key: 'value', header: 'Value', align: 'right' as const, cell: (row: FactoryStockRow) => formatMoney(row.value) }] : []),
       { key: 'status', header: 'Status', cell: (row) => <StatusDotCell {...stockStatus(row)} /> },
     ],
-    [showValue],
+    [isProducts, showValue],
   );
 
   const exportRows = async () => {
     const rows = await allRows((paging) => factoryApi.stock({ ...query, ...paging }));
     return rows.map((row) => ({
       Code: row.code,
-      Material: row.name,
-      Category: row.category ?? '',
+      [isProducts ? 'Product' : 'Material']: row.name,
       Unit: row.unit,
       'In stock': row.qty,
-      'On order': row.on_order,
-      'Reorder level': row.reorder_level,
+      ...(isProducts ? { 'Being made': row.in_progress } : { Category: row.category ?? '', 'On order': row.on_order, 'Reorder level': row.reorder_level }),
       ...(row.value !== undefined && { Value: row.value }),
     }));
   };
@@ -66,27 +70,37 @@ export default function FactoryStockPage() {
       <PageHeader title="Stock" icon="fa-solid fa-boxes-stacked" subtitle={showValue ? `Worth ${formatMoney(data?.value)}` : undefined} />
       {error && <Alert action={<Button variant="secondary" size="xs" onClick={() => void refetch()}>Try again</Button>}>{errorMessage(error)}</Alert>}
       <SearchPane<FactoryStockRow>
-        key={showValue ? 'priced' : 'plain'}
+        key={`${kind}-${showValue}`}
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Name or code"
-        chips={CHIPS.map((chip) => ({ ...chip, count: data?.counts[chip.key || 'all'] }))}
+        chips={CHIPS.filter(({ key }) => !isProducts || key !== 'low').map((chip) => ({ ...chip, count: data?.counts[chip.key || 'all'] }))}
         chipValue={list.filter}
         onChipChange={list.setFilter}
         columns={columns}
         rows={data?.data ?? []}
         rowKey={(row) => row.id}
         onSelect={(row) => setOpenId(row.id)}
-        emptyMessage={list.search || list.filter ? 'Nothing matched your search.' : 'No materials yet. Add them under Materials, or load them from Excel.'}
+        emptyMessage={list.search || list.filter ? 'Nothing matched your search.' : isProducts ? 'No products yet. Add them under Products.' : 'No materials yet. Add them under Materials, or load them from Excel.'}
         page={list.page}
         limit={list.limit}
         total={data?.total ?? 0}
         onPageChange={list.setPage}
         onLimitChange={list.setLimit}
-        itemLabel="materials"
+        itemLabel={isProducts ? 'products' : 'materials'}
         loading={isPending}
         toolbarExtra={
           <>
+            <Select
+              aria-label="What to show"
+              className="w-32!"
+              value={kind}
+              options={[{ value: 'material', label: 'Materials' }, { value: 'article', label: 'Products' }]}
+              onChange={(event) => {
+                setKind(event.target.value as ItemKind);
+                list.setFilter('');
+              }}
+            />
             {places.length > 1 && (
               <Select
                 aria-label="Store"

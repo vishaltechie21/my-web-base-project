@@ -1,4 +1,4 @@
-/** One material: where it lies, and every movement with the paper behind it. */
+/** One material or product: where it lies, and every movement with the paper behind it. */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Loader from '@shared/components/Loader';
@@ -13,8 +13,9 @@ type Balance = FactoryLedger['balances'][number] & { id: number };
 type Movement = FactoryLedger['movements'][number];
 const LIMIT = 25;
 
+const SIZE = { key: 'size', header: 'Size', cell: ({ size }: { size: string }) => size || '—' };
+const PLACE = { key: 'place', header: 'Place', isTitle: true, cell: (row: Balance) => row.place };
 const BALANCES: DataTableColumn<Balance>[] = [
-  { key: 'place', header: 'Store', isTitle: true, cell: (row) => row.place },
   { key: 'lot', header: 'Lot', cell: (row) => row.lot || '—' },
   { key: 'first_in', header: 'Since', cell: (row) => formatDate(row.first_in) },
   { key: 'qty', header: 'Quantity', align: 'right', cell: (row) => formatCount(row.qty) },
@@ -39,7 +40,7 @@ export default function StockLedgerDialog({ id, onClose }: { id: string; onClose
         </>
       ),
     },
-    { key: 'place', header: 'Store', cell: (row) => row.place },
+    { key: 'place', header: 'Place', cell: (row) => row.place },
     { key: 'lot', header: 'Lot', cell: (row) => row.lot || '—' },
     {
       key: 'qty',
@@ -49,6 +50,8 @@ export default function StockLedgerDialog({ id, onClose }: { id: string; onClose
     },
   ];
 
+  // Only products have sizes, and they also lie at stages.
+  const size = ledger && [...ledger.balances, ...ledger.movements].some((row) => row.size) ? [SIZE] : [];
   const showValue = ledger?.balances.some(({ value }) => value !== undefined);
   return (
     <Modal isOpen onClose={onClose} size="xl" title={ledger?.name ?? 'Stock'} subtitle={ledger && `${ledger.code}, in ${ledger.unit}`} icon="fa-solid fa-boxes-stacked">
@@ -56,8 +59,8 @@ export default function StockLedgerDialog({ id, onClose }: { id: string; onClose
       {isPending && <Loader embedded />}
       {ledger && (
         <div className="space-y-4">
-          <DataTable<Balance> title="In stock" data={ledger.balances.map((row, index) => ({ ...row, id: index }))} columns={showValue ? [...BALANCES, BALANCE_VALUE] : BALANCES} showSearch={false} defaultItemsPerPage={100} showItemsPerPageSelector={false} emptyTitle="Nothing in stock" />
-          <DataTable<Movement> title="Movements" data={ledger.movements} columns={movements} showSearch={false} defaultItemsPerPage={LIMIT} showItemsPerPageSelector={false} emptyTitle="Nothing has moved yet" />
+          <DataTable<Balance> title="In stock" data={ledger.balances.map((row, index) => ({ ...row, id: index }))} columns={[PLACE, ...size, ...BALANCES, ...(showValue ? [BALANCE_VALUE] : [])]} showSearch={false} defaultItemsPerPage={100} showItemsPerPageSelector={false} emptyTitle="Nothing in stock" />
+          <DataTable<Movement> title="Movements" data={ledger.movements} columns={[...movements.slice(0, 3), ...size, ...movements.slice(3)]} showSearch={false} defaultItemsPerPage={LIMIT} showItemsPerPageSelector={false} emptyTitle="Nothing has moved yet" />
           {ledger.total > LIMIT && <Pagination page={page} limit={LIMIT} total={ledger.total} itemLabel="movements" onPageChange={setPage} />}
         </div>
       )}

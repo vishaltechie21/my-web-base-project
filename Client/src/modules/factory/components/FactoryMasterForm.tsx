@@ -1,4 +1,4 @@
-/** Add or change one entry of any list: a material, a store. */
+/** Add or change one entry of a plain list: a material, a store, a stage, a worker. */
 import { useId, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
@@ -9,6 +9,9 @@ import { errorMessage } from '@shared/utils/errorMessage';
 import type { FactoryMaster, FieldValues, MasterKindKey } from '../factoryTypes';
 import { useFactorySetup, useRefreshFactory, useSetupUpdate } from '../factoryQueries';
 import FactoryFields from './FactoryFields';
+
+/** Lists every form needs are kept in the setup, and only while in use. */
+const SETUP_LISTS = { place: 'places', stage: 'stages', worker: 'workers' } as const;
 
 export default function FactoryMasterForm({
   kind,
@@ -50,10 +53,12 @@ export default function FactoryMasterForm({
     onSuccess: (saved) => {
       toast.success(`${saved.name} saved`);
       void refresh();
-      if (kind === 'place') {
+      if (kind in SETUP_LISTS) {
+        const list = SETUP_LISTS[kind as keyof typeof SETUP_LISTS];
         updateSetup((setup) => {
-          const others = setup.places.filter(({ id }) => id !== saved.id);
-          return { ...setup, places: saved.is_active ? [...others, saved] : others };
+          const isKnown = setup[list].some(({ id }) => id === saved.id);
+          const entries = isKnown ? setup[list].map((entry) => (entry.id === saved.id ? saved : entry)) : [...setup[list], saved];
+          return { ...setup, [list]: entries.filter(({ id }) => id !== saved.id || saved.is_active) };
         });
       }
       onSaved(saved);
@@ -73,7 +78,7 @@ export default function FactoryMasterForm({
       isOpen
       onClose={onClose}
       title={record ? `Change ${label}` : `New ${label}`}
-      icon={kind === 'place' ? 'fa-solid fa-warehouse' : 'fa-solid fa-layer-group'}
+      icon={definition.icon}
       closeOnBackdrop={false}
       disableDismiss={save.isPending}
       footer={<FormActions formId={formId} submitLabel="Save" onCancel={onClose} saving={save.isPending} />}

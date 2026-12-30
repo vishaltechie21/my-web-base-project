@@ -24,7 +24,9 @@ export function useFactoryAccess() {
   const { hasPermission } = usePermissions();
   const manage = hasPermission('manage_factory');
   const store = manage || hasPermission('manage_factory_store');
-  const may = (permission: FactoryPermission) => ({ view: true, store, manage })[permission];
+  const orders = manage || hasPermission('manage_factory_orders');
+  const produce = orders || hasPermission('manage_factory_production');
+  const may = (permission: FactoryPermission) => ({ view: true, store, orders, produce, manage })[permission];
   return { store, manage, may };
 }
 

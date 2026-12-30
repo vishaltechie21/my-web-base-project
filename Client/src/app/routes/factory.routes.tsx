@@ -21,9 +21,15 @@ export default function FactoryRoutes() {
           <Route path="/factory/goods-receipts" element={<FactoryDocumentPage key="goods_receipt" kind="goods_receipt" />} />
           <Route path="/factory/material-issues" element={<FactoryDocumentPage key="material_issue" kind="material_issue" />} />
           <Route path="/factory/stock-counts" element={<FactoryDocumentPage key="stock_count" kind="stock_count" />} />
+          <Route path="/factory/customer-orders" element={<FactoryDocumentPage key="sales_order" kind="sales_order" />} />
+          <Route path="/factory/work-orders" element={<FactoryDocumentPage key="work_order" kind="work_order" />} />
+          <Route path="/factory/production" element={<FactoryDocumentPage key="production" kind="production" />} />
           <Route path="/factory/stock" element={<FactoryStockPage />} />
           <Route path="/factory/materials" element={<FactoryMasterPage key="material" kind="material" />} />
           <Route path="/factory/stores" element={<FactoryMasterPage key="place" kind="place" />} />
+          <Route path="/factory/products" element={<FactoryMasterPage key="style" kind="style" />} />
+          <Route path="/factory/workers" element={<FactoryMasterPage key="worker" kind="worker" />} />
+          <Route path="/factory/stages" element={<FactoryMasterPage key="stage" kind="stage" />} />
           <Route path="/factory/settings" element={<FactorySettingsPage />} />
         </Routes>
       </FactorySetupGate>

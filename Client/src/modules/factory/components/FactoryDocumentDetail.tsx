@@ -11,7 +11,9 @@ import { errorMessage } from '@shared/utils/errorMessage';
 import { formatCount, formatDate, formatMoney, todayInputValue } from '@shared/utils/formatters';
 import type { DocumentKindKey, FactoryDocument, FactoryDocumentLine } from '../factoryTypes';
 import { useDocument, useDocumentAction, useFactoryAccess, useFactorySetup } from '../factoryQueries';
-import { documentLink, documentStatus, receiveLink } from './documentLinks';
+import ArticleTables from './ArticleTables';
+import { documentLink, documentStatus, nextLink } from './documentLinks';
+import WorkOrderProgress from './WorkOrderProgress';
 
 function lineColumns(document: FactoryDocument, isOrder: boolean, isCount: boolean, hasRate: boolean, rateClass: string): DataTableColumn<FactoryDocumentLine>[] {
   const { items, lines } = document;
@@ -74,7 +76,13 @@ export default function FactoryDocumentDetail({
   const isCount = definition.lineColumns.includes('counted');
   const hasRate = definition.lineColumns.includes('rate') && document?.total_amount !== undefined;
   const rateClass = sectionClass(format, 'rates');
-  const fields = [...definition.fields, ...(settings?.fields[kind] ?? [])].filter(({ key }) => document?.data[key]);
+  const isArticles = definition.itemKind === 'article';
+  // What can be made from this order, such as a receipt from a purchase order.
+  const next = (Object.keys(documents) as DocumentKindKey[]).find((key) => documents[key].parent === kind);
+  const fields = [
+    ...(definition.facts ?? []).filter(({ key, isNumber }) => !isNumber && key !== 'articles' && key !== 'order_no').map(({ key, label }) => ({ key, label, type: 'text' })),
+    ...definition.fields, ...(settings?.fields[kind] ?? []),
+  ].filter(({ key }) => document?.data[key]);
   const status = document && documentStatus({ ...document, is_late: isOpenOrder && Boolean(document.due_date && document.due_date < todayInputValue()) });
 
   const change = (body: object, message: string) =>
@@ -99,10 +107,10 @@ export default function FactoryDocumentDetail({
               <Button variant="danger" size="sm" className="sm:mr-auto" disabled={isBusy} onClick={() => setReason('')}>Cancel this {definition.label.toLowerCase()}</Button>
             )}
             <Button variant="secondary" size="sm" icon="fa-solid fa-print" onClick={() => window.print()}>Print</Button>
-            {maySave && !isCount && <Button variant="secondary" size="sm" icon="fa-solid fa-copy" onClick={() => onCopy(document)}>Copy</Button>}
+            {maySave && !isCount && !definition.needsParent && <Button variant="secondary" size="sm" icon="fa-solid fa-copy" onClick={() => onCopy(document)}>Copy</Button>}
             {maySave && isOpenOrder && <Button variant="secondary" size="sm" loading={update.isPending} onClick={() => change({ status: 'done' }, 'Order closed')}>Close order</Button>}
             {maySave && isClosedShort && <Button variant="secondary" size="sm" loading={update.isPending} onClick={() => change({ status: 'open' }, 'Order opened again')}>Open again</Button>}
-            {maySave && isOpenOrder && <Button size="sm" icon="fa-solid fa-truck-ramp-box" onClick={() => navigate(receiveLink(id))}>Receive goods</Button>}
+            {next && isOpenOrder && access.may(documents[next].permission) && <Button size="sm" onClick={() => navigate(nextLink(next, id))}>{documents[next].fromParentLabel}</Button>}
           </ModalActions>
         )
       }
@@ -129,7 +137,7 @@ export default function FactoryDocumentDetail({
       {document && (
         <PrintSheet format={format} title={definition.label} reference={<>{document.doc_no}<br />{formatDate(document.doc_date)}</>} screen="content">
           <dl className="mb-3 grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4 [&_dd]:font-semibold [&_dd]:text-neutral-900 [&_dt]:text-neutral-500">
-            {document.party && <div><dt>Supplier</dt><dd>{document.party}{document.party_gstin && <span className="block font-normal text-neutral-500">GSTIN {document.party_gstin}</span>}</dd></div>}
+            {document.party && <div><dt>{definition.party === 'supplier' ? 'Supplier' : 'Customer'}</dt><dd>{document.party}{document.party_gstin && <span className="block font-normal text-neutral-500">GSTIN {document.party_gstin}</span>}</dd></div>}
             <div><dt>Date</dt><dd>{formatDate(document.doc_date)}</dd></div>
             {definition.dueLabel && (
               <div>
@@ -152,24 +160,30 @@ export default function FactoryDocumentDetail({
             {document.place && <div><dt>Store</dt><dd>{document.place}</dd></div>}
             {document.parent && <div><dt>Against</dt><dd><Link className="text-primary" to={documentLink(document.parent.kind, document.parent.id)}>{document.parent.doc_no}</Link></dd></div>}
             {fields.map(({ key, label, type }) => (
-              <div key={key} className={sectionClass(format, 'notes')}><dt>{label}</dt><dd>{type === 'date' ? formatDate(String(document.data[key])) : document.data[key]}</dd></div>
+              <div key={key} className={key === 'notes' ? sectionClass(format, 'notes') : undefined}><dt>{label}</dt><dd>{type === 'date' ? formatDate(String(document.data[key])) : document.data[key]}</dd></div>
             ))}
+            {Number(document.data.pay_amount) > 0 && <div className={rateClass}><dt>Wages</dt><dd>{formatMoney(Number(document.data.pay_amount))}</dd></div>}
             {document.created_by_name && <div className="print-hide"><dt>Entered by</dt><dd>{document.created_by_name}</dd></div>}
           </dl>
           {document.status === 'cancelled' && <Alert tone="warning" className="mb-3">Cancelled: {document.data.cancel_reason}</Alert>}
-          <DataTable<FactoryDocumentLine & { id: number }>
-            data={document.lines.map((line) => ({ ...line, id: line.line }))}
-            columns={lineColumns(document, definition.isOrder, isCount, hasRate, rateClass)}
-            showHeader={false}
-            showSearch={false}
-            defaultItemsPerPage={500}
-          />
+          {isArticles ? (
+            <ArticleTables document={document} hasRate={hasRate} rateClass={rateClass} />
+          ) : (
+            <DataTable<FactoryDocumentLine & { id: number }>
+              data={document.lines.map((line) => ({ ...line, id: line.line }))}
+              columns={lineColumns(document, definition.isOrder, isCount, hasRate, rateClass)}
+              showHeader={false}
+              showSearch={false}
+              defaultItemsPerPage={500}
+            />
+          )}
+          {kind === 'work_order' && <WorkOrderProgress order={document} />}
           {hasRate && (
             <p className={`mt-2 text-right text-sm tabular-nums ${rateClass}`}>Total before GST <strong className="ml-3">{formatMoney(document.total_amount)}</strong></p>
           )}
           {document.children.length > 0 && (
             <div className="print-hide mt-3 text-xs">
-              <p className="font-semibold text-neutral-600">Received on</p>
+              <p className="font-semibold text-neutral-600">{next && documents[next].plural}</p>
               <ul className="mt-1 flex flex-wrap gap-2">
                 {document.children.map((child) => (
                   <li key={child.id}>

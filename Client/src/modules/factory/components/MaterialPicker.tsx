@@ -1,19 +1,22 @@
-/** Finds a material by name or code as it is typed. The server searches, so a long list costs nothing. */
+/** Finds a material or a product by name or code as it is typed. The server searches, so a long list costs nothing. */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Input } from '@shared/components/ui';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { cn } from '@shared/utils/cn';
 import { formatCount } from '@shared/utils/formatters';
-import type { DraftItem } from '../documentDraft';
+import { sizesOf, type DraftItem } from '../documentDraft';
+import type { FactoryStockRow, ItemKind } from '../factoryTypes';
 import { useFactoryAccess, useStock } from '../factoryQueries';
 import FactoryMasterForm from './FactoryMasterForm';
 
 export default function MaterialPicker({
+  kind = 'material',
   item,
   placeId,
   label,
   onChange,
 }: {
+  kind?: ItemKind;
   item: DraftItem | null;
   /** Shows how much is in this store, instead of everywhere. */
   placeId?: string;
@@ -27,7 +30,7 @@ export default function MaterialPicker({
   const [isAdding, setIsAdding] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const search = useDebounce(text.trim(), 300);
-  const { data, isFetching } = useStock({ search: search || undefined, place_id: placeId || undefined, limit: 8 }, isOpen);
+  const { data, isFetching } = useStock({ kind, search: search || undefined, place_id: placeId || undefined, limit: 8 }, isOpen);
   const rows = data?.data ?? [];
   const isCurrent = search === text.trim() && !isFetching;
 
@@ -46,10 +49,12 @@ export default function MaterialPicker({
     setIsOpen(true);
   };
 
-  const choose = (row: DraftItem, inStock: number) => {
-    onChange({ id: row.id, name: row.name, code: row.code, unit: row.unit }, inStock);
+  const what = kind === 'article' ? 'product' : 'material';
+  const choose = ({ id, name, code, unit }: Omit<DraftItem, 'sizes'>, inStock: number, sizes?: string[]) => {
+    onChange({ id, name, code, unit, ...(sizes && { sizes }) }, inStock);
     setIsOpen(false);
   };
+  const chooseRow = (row: FactoryStockRow) => choose(row, row.qty, kind === 'article' ? sizesOf(row.sizes) : undefined);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Tab') {
@@ -64,7 +69,7 @@ export default function MaterialPicker({
     else if (event.key === 'ArrowUp') setActive((index) => Math.max(index - 1, 0));
     else if (event.key === 'Escape') setIsOpen(false);
     else if (event.key === 'Enter') {
-      if (isCurrent && rows[active]) choose(rows[active], rows[active].qty);
+      if (isCurrent && rows[active]) chooseRow(rows[active]);
     } else return;
     event.preventDefault();
     event.stopPropagation();
@@ -77,7 +82,7 @@ export default function MaterialPicker({
         aria-label={label}
         aria-expanded={isOpen}
         autoComplete="off"
-        placeholder="Search material"
+        placeholder={`Search ${what}`}
         value={isOpen ? text : (item?.name ?? '')}
         onFocus={open}
         onClick={() => !isOpen && open()}
@@ -90,7 +95,7 @@ export default function MaterialPicker({
       />
       {isOpen && (
         <div className="absolute left-0 z-50 mt-1 w-full min-w-64 overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-lg">
-          <ul role="listbox" aria-label="Materials" className="max-h-64 overflow-y-auto">
+          <ul role="listbox" aria-label={kind === 'article' ? 'Products' : 'Materials'} className="max-h-64 overflow-y-auto">
             {rows.map((row, index) => (
               <li key={row.id} role="option" aria-selected={index === active}>
                 <button
@@ -99,7 +104,7 @@ export default function MaterialPicker({
                   // Before the box loses focus, so one press is enough.
                   onMouseDown={(event) => {
                     event.preventDefault();
-                    choose(row, row.qty);
+                    chooseRow(row);
                   }}
                   onMouseEnter={() => setActive(index)}
                   className={cn('flex w-full cursor-pointer items-center justify-between gap-3 px-2.5 py-1.5 text-left text-xs', index === active && 'bg-primary-50')}
@@ -115,8 +120,8 @@ export default function MaterialPicker({
               </li>
             ))}
           </ul>
-          {isCurrent && rows.length === 0 && <p className="px-2.5 py-2 text-xs text-neutral-500">No material found</p>}
-          {store && (
+          {isCurrent && rows.length === 0 && <p className="px-2.5 py-2 text-xs text-neutral-500">{kind === 'article' ? 'No product found. Add it under Products.' : 'No material found'}</p>}
+          {store && kind === 'material' && (
             <button
               type="button"
               tabIndex={-1}
