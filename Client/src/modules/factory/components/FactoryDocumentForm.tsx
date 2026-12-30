@@ -155,7 +155,6 @@ export default function FactoryDocumentForm({
           {definition.hasParty && (
             <FormField label="Supplier" required>
               <CreatableSelect
-                size="md"
                 aria-label="Supplier"
                 placeholder="Choose the supplier"
                 addLabel="Add supplier"

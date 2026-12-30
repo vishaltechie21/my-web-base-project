@@ -27,6 +27,11 @@ describe('document draft', () => {
     expect(requestLines(filledLines(lines, kind(['lot', 'counted'])))).toEqual([{ item_id: 'a', parent_line: undefined, lot: 'L2', counted: '0' }]);
   });
 
+  it('gives a copied line its own key', () => {
+    const line = newLine({ item });
+    expect(newLine({ ...line }).key).not.toBe(line.key);
+  });
+
   it('ignores the empty line at the foot but not a half-typed one', () => {
     const lines = [newLine({ item, values: { qty: '5' } }), newLine(), newLine({ values: { qty: '3' } })];
     const filled = filledLines(lines, kind(['qty']));

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { hashKey, keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePermissions } from '@core/auth/permissions-context';
 import { factoryApi } from '@shared/api/factoryApi';
 import { useDebounce } from '@shared/hooks/useDebounce';
@@ -85,11 +85,13 @@ export const useStockLedger = (id: string, page: number, limit: number) =>
     placeholderData: keepPreviousData,
   });
 
-export const useMasters = (kind: MasterKindKey, query: FactoryQuery) =>
+/** `enabled` is off while a form covers the list, so a list nobody sees is not loaded. */
+export const useMasters = (kind: MasterKindKey, query: FactoryQuery, enabled = true) =>
   useQuery({
     queryKey: [...DATA_KEY, kind, query],
     queryFn: () => factoryApi.masters(kind, query),
     placeholderData: keepPreviousData,
+    enabled,
   });
 
 export const useDocuments = (kind: DocumentKindKey, query: FactoryQuery, enabled = true) =>
@@ -114,10 +116,11 @@ export function useDocumentAction<Input>(kind: DocumentKindKey, action: (input: 
   const client = useQueryClient();
   return useMutation({
     mutationFn: action,
-    onSuccess: async (saved) => {
-      void client.invalidateQueries({ queryKey: DATA_KEY });
-      await client.cancelQueries({ queryKey: documentKey(kind, saved.id) });
-      client.setQueryData(documentKey(kind, saved.id), saved);
+    onSuccess: (saved) => {
+      const key = documentKey(kind, saved.id);
+      client.setQueryData(key, saved);
+      // After the form has closed, so what only the form was showing is not loaded again.
+      setTimeout(() => void client.invalidateQueries({ queryKey: DATA_KEY, predicate: ({ queryHash }) => queryHash !== hashKey(key) }));
     },
   });
 }

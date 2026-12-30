@@ -1,6 +1,8 @@
 # Factory module plan
 
-Status: **plan only, nothing is built yet.** Last updated 30 December 2026.
+Status: **Phase 1 (stock and buying) is built.** It is tested on a local database and in a browser, not yet on hosted Supabase or in a real factory. Phases 2 to 5 are still a plan. Last updated 30 December 2026.
+
+What Phase 1 contains, and where it differs from the first plan, is in [section 10](#what-phase-1-contains).
 
 One module, sold to small Indian factories, starting with shoe factories. It must be small enough for one person to understand and maintain.
 
@@ -16,13 +18,13 @@ One module, sold to small Indian factories, starting with shoe factories. It mus
 
 **Build order:** stock and buying → production → job work and wages → dispatch and GST bill. Each phase is usable alone.
 
-**What was tested.** I ran the 4 tables and their functions on a local Postgres 16, on top of this repo's own accounts migrations (095 and 099):
+**What was tested before building.** I ran the 4 tables and their functions on a local Postgres 16, on top of this repo's own accounts migrations (095 and 099):
 
 - A full 100-pair order, from leather purchase to finished stock, with rejects, wages, job work, an invoice and cancellations: 21 of 21 checks passed.
 - 20 people taking the same leather at the same moment: 12 succeeded, 8 were told "not enough stock", and stock never went below zero.
 - 20 factories, 200,000 documents and 1.6 million stock movements: the slowest of the 6 queries measured took about 7 ms inside the database.
 
-Not tested: hosted Supabase, the API, the screens, and real factory data.
+These numbers are for the full plan, including phases that are not built. Phase 1 has its own checks: see section 10.
 
 ## 2. Who it is for
 
@@ -85,7 +87,7 @@ For comparison, the Hospital module has 25 tables of its own.
 
 **Why not one or two tables?** Stock and wages are money. They need real number columns, "never below zero" checks and fast totals. JSON gives none of these safely. The balance is a separate table because adding up years of movements on every screen gets slower each month.
 
-The full tested SQL is in the appendix.
+The SQL is in migrations 107 and 108.
 
 ### What is a column and what is `data`
 
@@ -157,6 +159,7 @@ The form, list, Excel export and server check all read this one entry.
 | `jobwork_in` | − job worker, + next stage | Challan progress; job charge joins the cost |
 | `dispatch` | − finished goods | Sales order progress; GST bill |
 | `sales_return` | + finished goods or rejects | Credit note |
+| `material_issue` | − store | Until Phase 2 adds production, this is how material leaves the store |
 | `stock_count` | + or − the difference | |
 | `wage_sheet` | None | Closes the wage period |
 
@@ -189,14 +192,17 @@ All under `/api/factory`. Every answer is `{ success, data }`, or `{ success, er
 
 | Method and path | Use |
 |---|---|
-| `GET /setup` | Settings, document definitions, places, workers, styles, customer and supplier names |
+| `GET /setup` | Settings, document definitions, places and supplier names. Later: workers, styles, customers |
+| `PUT /settings` | Save settings |
+| `POST /suppliers` | Add a supplier; it becomes a vendor ledger in Accounts |
 | `GET /board` | Dashboard and WIP board in one answer |
-| `GET /masters/:kind` · `POST` · `PATCH /:id` | Any list |
+| `GET /masters/:kind` · `POST` · `PUT /:id` | Any list |
+| `POST /masters/material/import` | Many materials at once, with opening stock; all or nothing |
 | `GET /documents/:kind` · `POST` | Any paper: list and save |
-| `GET /documents/:kind/:id` · `PATCH` | Open; edit a draft or details that do not affect stock |
+| `GET /documents/:kind/:id` · `PUT` | Open; edit details that do not affect stock, close or reopen an order |
 | `POST /documents/:kind/:id/cancel` | Cancel |
-| `GET /stock` | Balance by item, size, lot and place |
-| `GET /reports/:name` | Ledger, wages, cost per pair, material used against BOM, pending job work |
+| `GET /stock` · `/stock/:id` · `/stock/place/:id` | Balance by material; one material's lots and ledger; everything in one store |
+| `GET /reports/:name` | Later: wages, cost per pair, material used against BOM, pending job work |
 
 ### Call budget
 
@@ -205,7 +211,7 @@ All under `/api/factory`. Every answer is `{ success, data }`, or `{ success, er
 | First factory screen after login | 1 `setup` + 1 for the screen |
 | Open any other list | 1, or 0 if seen recently |
 | Open a record from the list | 1 |
-| Open a new form | **0**; every dropdown comes from `setup` |
+| Open a new form | **0**; every dropdown comes from `setup`. A goods receipt asks once for the supplier's open orders |
 | Save | 1 save + 1 refresh of the list on screen |
 | Type in search | 1 after a 300 ms pause |
 
@@ -222,28 +228,26 @@ How this stays true:
 ### Safe saving
 
 - Each form makes one `request_key`. A double click or a retry on bad internet saves once.
-- `PATCH` sends the `version` it opened. If someone else saved first, the user is told and nothing is overwritten.
+- `PUT` sends the `version` it opened. If someone else saved first, the user is told and nothing is overwritten.
 - Stock and the invoice are two steps. If the invoice fails, the dispatch shows "Bill pending" with a retry button. Accounts already refuses a second voucher for the same source.
 - A dispatch with a live invoice cannot be cancelled until the invoice is cancelled.
 
 ## 7. Code: folders, names and reuse
 
-### New files
+### Files
 
 ```
 Client/src/modules/factory/
   pages/
-    FactoryBoardPage.tsx        orders, WIP, low stock
+    FactoryBoardPage.tsx        stock value, low stock, orders to arrive
     FactoryDocumentPage.tsx     every document kind
     FactoryMasterPage.tsx       every list
-    FactoryReportPage.tsx       every report
+    FactoryStockPage.tsx
     FactorySettingsPage.tsx
-  components/
-    SizeQuantityGrid.tsx        pairs by size, used on 6 documents
-    DocumentLines.tsx           item, quantity, rate
-    StyleRecipeEditor.tsx       BOM and route
-    ProductionEntry.tsx         large buttons for phone use on the floor
-  factoryQueries.ts             built with createCrudHooks
+  components/                   forms, lines, pickers, Excel import, stock ledger
+  documentDraft.ts              what the form sends; no React, easy to test
+  materialSheet.ts              reads the material Excel sheet
+  factoryQueries.ts             every fetch and save hook
   factoryTypes.ts
 Client/src/shared/api/factoryApi.ts
 Client/src/app/routes/factory.routes.tsx
@@ -251,16 +255,17 @@ Client/src/app/routes/factory.routes.tsx
 Server/src/
   routes/factory.ts
   controllers/factoryController.ts
+  services/factoryInput.ts              checks what the client sent
   services/factoryRecordService.ts      lists, search, save, cancel
   services/factoryMovementPlanner.ts    input → movements; no database, easy to test
-  services/factoryReportService.ts
   config/factoryKinds.ts                definition of every kind
-  config/factoryTemplates.ts            shoe, dye and toy starting settings
+  config/factoryTemplates.ts            shoe, dye, toy and other starting settings
 
-Server/supabase/migrations/107_factory_core.sql
+Server/supabase/migrations/107_factory_core.sql     tables, saving, cancelling
+Server/supabase/migrations/108_factory_reads.sql    lists, stock and dashboard
 ```
 
-That is 5 pages, not one per screen in the report.
+Later phases add `SizeQuantityGrid`, `StyleRecipeEditor`, `ProductionEntry` and `FactoryReportPage`.
 
 ### One definition per document
 
@@ -273,7 +278,6 @@ goods_receipt: {
   party: 'vendor',
   parent: 'purchase_order',
   lineType: 'material',
-  columns: ['doc_no', 'doc_date', 'party', 'total_qty', 'status'],
   permission: 'store',
   plan: planGoodsReceipt,   // stays on the server
 }
@@ -288,7 +292,6 @@ goods_receipt: {
 | Page with Entry and Search tabs | `shared/components/workbench` (`RecordWorkbench`, `SearchPane`, `EntryGrid`) |
 | Page to copy the pattern from | `modules/hospital/patients/PatientWorkbenchPage.tsx` |
 | Entry or Search state | `shared/hooks/useEntrySearch.ts` |
-| Fetch and save hooks | `shared/hooks/createCrudHooks.ts` |
 | Forms, dialogs, dropdowns, keyboard | `shared/components/ui` |
 | Validation | `shared/validation/rules.ts`, `useFormValidation.ts` |
 | Scanner and labels | `shared/hooks/useBarcodeScanner.ts`, `shared/utils/barcode.ts` |
@@ -299,14 +302,14 @@ goods_receipt: {
 
 ### Clean up first, only where the module needs it
 
-These are copied today. Move each to one shared place, then use it in the new module.
+The factory module uses the shared versions. Hospital and Accounts already use them where marked.
 
-| Copied code | Copies now | New home |
+| Copied code | Moved for | New home |
 |---|---|---|
-| `resolveScope` in controllers | 8 | `Server/src/utils/requestScope.ts` |
-| `sendError` in controllers | 6 | `Server/src/utils/answer.ts` (from `hospitalAnswer.ts`) |
-| `asString` in controllers | 3 | `Server/src/utils/serviceHelpers.ts` |
-| Request wrapper and `toQueryString` | `hospitalApi.ts`, `accountsApi.ts` | `Client/src/shared/api/apiClient.ts` |
+| `resolveScope` in controllers | Hospital billing and pharmacy | `Server/src/utils/requestScope.ts` |
+| `sendError` in controllers | Hospital | `Server/src/controllers/moduleAnswer.ts` |
+| Request wrapper and `toQueryString` | Hospital and Accounts | `Client/src/shared/api/apiClient.ts` |
+| Reading an Excel file | Pharmacy purchase bill | `Client/src/shared/utils/readWorkbook.ts` |
 
 Change old files only when you are already working in them. Renaming the whole project at once would risk working modules and give customers nothing.
 
@@ -339,6 +342,8 @@ Use the same pattern as Hospital: `authz.factory.<action>` with `alwaysEnforce: 
 | `wages` | See and close wages | Accountant, owner |
 | `manage` | Settings, cancel, reports with cost | Owner |
 
+**Built in Phase 1:** three permissions. `access_factory` is `view`, `manage_factory_store` is `store`, and `manage_factory` is `manage`. Each includes the one before it. The others come with their phases.
+
 Cost, wage and price values are removed **on the server** for people without permission. Hiding a column on screen is not enough.
 
 ### Places to register the module
@@ -365,7 +370,7 @@ Build and sell shoes first. Dye and toys start as a template file, then a visit 
 | Phase | Build | Finished when |
 |---|---|---|
 | **0. Safety** | Section 11 | All items closed |
-| **1. Stock and buying** | Migration 107, shared clean-up, module registration, masters, purchase order, receipt, stock count, low stock, Excel import | A storekeeper enters a real week of purchases, and stock matches a physical count |
+| **1. Stock and buying** (built, waiting for a real factory) | Migrations 107 and 108, shared clean-up, module registration, masters, purchase order, receipt, stock count, low stock, Excel import | A storekeeper enters a real week of purchases, and stock matches a physical count |
 | **2. Production** | Styles, sales orders, work orders, production entry on phone, rejects and rework, board | One real order is followed from cutting to finished goods, and every pair is accounted for |
 | **3. Job work and wages** | Challans, return reminders, wage sheet, link to salary | One real week of wages matches the factory's own notebook |
 | **4. Dispatch and bill** | Packing, dispatch, GST bill, returns, cost per pair, Tally export | A CA checks one month of bills and the export |
@@ -373,10 +378,23 @@ Build and sell shoes first. Dye and toys start as a template file, then a visit 
 
 **Start charging after phase 2.** Phases 1 and 2 already answer the first two daily questions.
 
+### What Phase 1 contains
+
+Materials, stores, suppliers, purchase orders, goods receipts (several lots on one order line, rejects with a reason), material issues, stock counts, low stock, stock ledger, Excel import and export, printing, and each factory's own fields.
+
+**To turn it on:** run migrations 107 and 108, then give the organization the `factory` feature or the `factory` add-on. Both catalog prices are 0 until you set them.
+
+**Good to know**
+
+- One paper is for one store.
+- A supplier bill is not posted to Accounts by itself. That comes with Phase 4.
+- Lots are used oldest first unless the storekeeper chooses one.
+- A closed order must be opened again before more goods can be received on it.
+
 ### Tests for every phase
 
 - Planner tests: input goes in, expected movements come out. No database needed.
-- Database tests: the 21 scenario checks used for this plan, rebuilt as a test file in phase 1.
+- Database tests: `npm run test:factory-db`. It needs Postgres 16 installed, makes a throwaway database, and removes it.
 - One rule that must always hold: total of `fac_movements` equals `fac_stock`, in quantity and value.
 - Every endpoint is tried as a second factory and must return nothing of the first.
 - Before each release: `npm run migration:check`, the server's `type-check` and `test:unit`, and `npm run lint`.
@@ -439,331 +457,6 @@ GST: [footwear rates](https://tapandbill.in/guides/gst-on-footwear/), [footwear 
 · Database: [JSONB in Postgres](https://www.snowflake.com/en/blog/engineering/postgres-jsonb-columns-and-toast/)
 · Shoe ERP: [size and colour](https://softhealer.com/blog/articals-11/the-complete-guide-to-erp-software-for-footwear-manufacturing-13877)
 
-## Appendix: tested SQL
+## SQL
 
-Starting point for `107_factory_core.sql`. Create the file with `npm run migration:new factory_core`. It is safe to run more than once.
-
-<details>
-<summary>Show the SQL</summary>
-
-```sql
--- Four tables. Everything else the module needs already exists.
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-
--- 1. MASTERS: every "list of things" (material, article, place, worker, setting)
-CREATE TABLE IF NOT EXISTS public.fac_masters (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  kind text NOT NULL CHECK (kind ~ '^[a-z][a-z_]{1,30}$'),
-  code text NOT NULL,
-  name text NOT NULL,
-  unit text NULL,
-  reorder_level numeric(14,3) NOT NULL DEFAULT 0 CHECK (reorder_level >= 0),
-  parent_id uuid NULL,
-  party_ledger_id uuid NULL REFERENCES public.acc_ledgers(id),
-  user_id uuid NULL REFERENCES public.users(id) ON DELETE SET NULL,
-  data jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(data) = 'object'),
-  is_active boolean NOT NULL DEFAULT true,
-  version integer NOT NULL DEFAULT 1,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organization_id, kind, code),
-  UNIQUE (organization_id, id),
-  FOREIGN KEY (organization_id, parent_id) REFERENCES public.fac_masters (organization_id, id)
-);
-CREATE INDEX IF NOT EXISTS idx_fac_masters_list ON public.fac_masters (organization_id, kind, name) WHERE is_active;
-CREATE INDEX IF NOT EXISTS idx_fac_masters_name ON public.fac_masters USING gin (name gin_trgm_ops);
-
--- 2. DOCUMENTS: every paper the factory writes (order, work order, GRN, challan...)
-CREATE TABLE IF NOT EXISTS public.fac_documents (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  kind text NOT NULL CHECK (kind ~ '^[a-z][a-z_]{1,30}$'),
-  doc_no text NOT NULL,
-  doc_date date NOT NULL DEFAULT CURRENT_DATE,
-  due_date date NULL,
-  status text NOT NULL DEFAULT 'open' CHECK (status IN ('draft', 'open', 'done', 'cancelled')),
-  progress numeric(5,1) NOT NULL DEFAULT 0,
-  party_ledger_id uuid NULL REFERENCES public.acc_ledgers(id),
-  parent_id uuid NULL,
-  voucher_id uuid NULL REFERENCES public.acc_vouchers(id),
-  total_qty numeric(14,3) NOT NULL DEFAULT 0,
-  total_amount numeric(16,2) NOT NULL DEFAULT 0,
-  lines jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(lines) = 'array'),
-  data jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(data) = 'object'),
-  request_key uuid NOT NULL,
-  version integer NOT NULL DEFAULT 1,
-  created_by uuid NULL REFERENCES public.users(id) ON DELETE SET NULL,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organization_id, kind, doc_no),
-  UNIQUE (organization_id, request_key),
-  UNIQUE (organization_id, id),
-  FOREIGN KEY (organization_id, parent_id) REFERENCES public.fac_documents (organization_id, id)
-);
-CREATE INDEX IF NOT EXISTS idx_fac_documents_list ON public.fac_documents (organization_id, kind, doc_date DESC, id);
-CREATE INDEX IF NOT EXISTS idx_fac_documents_open ON public.fac_documents (organization_id, kind, due_date) WHERE status = 'open';
-CREATE INDEX IF NOT EXISTS idx_fac_documents_party ON public.fac_documents (organization_id, party_ledger_id) WHERE party_ledger_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_fac_documents_parent ON public.fac_documents (parent_id) WHERE parent_id IS NOT NULL;
-
--- 3. MOVEMENTS: append-only. One row = one item, one size, one place, + or -.
-CREATE TABLE IF NOT EXISTS public.fac_movements (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  organization_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  document_id uuid NOT NULL,
-  moved_on date NOT NULL,
-  item_id uuid NOT NULL,
-  size text NOT NULL DEFAULT '',
-  lot text NOT NULL DEFAULT '',
-  place_id uuid NOT NULL,
-  qty numeric(14,3) NOT NULL CHECK (qty <> 0),
-  value numeric(16,2) NOT NULL DEFAULT 0,
-  worker_id uuid NULL,
-  pay_amount numeric(12,2) NOT NULL DEFAULT 0,
-  reason text NULL,
-  reverses_id bigint NULL UNIQUE REFERENCES public.fac_movements(id),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (organization_id, document_id) REFERENCES public.fac_documents (organization_id, id),
-  FOREIGN KEY (organization_id, item_id) REFERENCES public.fac_masters (organization_id, id),
-  FOREIGN KEY (organization_id, place_id) REFERENCES public.fac_masters (organization_id, id),
-  FOREIGN KEY (organization_id, worker_id) REFERENCES public.fac_masters (organization_id, id)
-);
-CREATE INDEX IF NOT EXISTS idx_fac_movements_document ON public.fac_movements (document_id);
-CREATE INDEX IF NOT EXISTS idx_fac_movements_item ON public.fac_movements (organization_id, item_id, moved_on DESC);
-CREATE INDEX IF NOT EXISTS idx_fac_movements_date ON public.fac_movements (organization_id, moved_on DESC);
-CREATE INDEX IF NOT EXISTS idx_fac_movements_worker ON public.fac_movements (organization_id, worker_id, moved_on) WHERE worker_id IS NOT NULL;
-
--- 4. STOCK: the balance now. Written only by the functions below.
-CREATE TABLE IF NOT EXISTS public.fac_stock (
-  organization_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  item_id uuid NOT NULL,
-  size text NOT NULL DEFAULT '',
-  lot text NOT NULL DEFAULT '',
-  place_id uuid NOT NULL,
-  qty numeric(14,3) NOT NULL CHECK (qty >= 0),
-  value numeric(16,2) NOT NULL DEFAULT 0 CHECK (value >= 0),
-  first_in date NOT NULL,
-  expires_on date NULL,
-  PRIMARY KEY (organization_id, item_id, size, lot, place_id),
-  FOREIGN KEY (organization_id, item_id) REFERENCES public.fac_masters (organization_id, id),
-  FOREIGN KEY (organization_id, place_id) REFERENCES public.fac_masters (organization_id, id)
-);
-CREATE INDEX IF NOT EXISTS idx_fac_stock_place ON public.fac_stock (organization_id, place_id) WHERE qty > 0;
-
--- Only the API (service role) may touch these: RLS on, no policy.
-ALTER TABLE public.fac_masters ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.fac_documents ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.fac_movements ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.fac_stock ENABLE ROW LEVEL SECURITY;
-
--- Let Accounts accept entries that come from the factory.
-ALTER TABLE public.acc_vouchers DROP CONSTRAINT IF EXISTS acc_vouchers_source_module_check;
-ALTER TABLE public.acc_vouchers ADD CONSTRAINT acc_vouchers_source_module_check
-  CHECK (source_module IN ('manual', 'crm', 'hrms', 'hospital', 'factory'));
-ALTER TABLE public.acc_integration_events DROP CONSTRAINT IF EXISTS acc_integration_events_source_module_check;
-ALTER TABLE public.acc_integration_events ADD CONSTRAINT acc_integration_events_source_module_check
-  CHECK (source_module IN ('crm', 'hrms', 'hospital', 'factory'));
-
--- Applies one movement to the ledger and to the balance. Returns its value.
-CREATE OR REPLACE FUNCTION public.fn_fac_move(
-  p_org uuid, p_document uuid, p_date date, p_move jsonb, p_value numeric, p_reverses bigint DEFAULT NULL
-) RETURNS numeric LANGUAGE plpgsql AS $$
-DECLARE
-  v_item uuid := (p_move->>'item_id')::uuid;
-  v_place uuid := (p_move->>'place_id')::uuid;
-  v_size text := COALESCE(p_move->>'size', '');
-  v_lot text := COALESCE(p_move->>'lot', '');
-  v_qty numeric := (p_move->>'qty')::numeric;
-  v_have public.fac_stock%ROWTYPE;
-  v_value numeric := COALESCE(p_value, 0);
-BEGIN
-  IF v_qty < 0 THEN
-    SELECT * INTO v_have FROM public.fac_stock
-    WHERE organization_id = p_org AND item_id = v_item AND size = v_size AND lot = v_lot AND place_id = v_place
-    FOR UPDATE;
-    IF NOT FOUND OR v_have.qty < -v_qty THEN
-      RAISE EXCEPTION 'Not enough stock of %: have %, need %',
-        (SELECT name FROM public.fac_masters WHERE id = v_item AND organization_id = p_org),
-        COALESCE(v_have.qty, 0), -v_qty USING ERRCODE = 'P0001';
-    END IF;
-    -- Average cost, or the exact original value when undoing. Emptying a row takes all of it.
-    v_value := CASE
-      WHEN v_have.qty = -v_qty THEN v_have.value
-      WHEN p_value IS NOT NULL THEN LEAST(-p_value, v_have.value)
-      ELSE round(v_have.value * -v_qty / v_have.qty, 2) END;
-    UPDATE public.fac_stock SET qty = qty + v_qty, value = value - v_value
-    WHERE organization_id = p_org AND item_id = v_item AND size = v_size AND lot = v_lot AND place_id = v_place;
-    v_value := -v_value;
-  ELSE
-    INSERT INTO public.fac_stock AS s (organization_id, item_id, size, lot, place_id, qty, value, first_in, expires_on)
-    VALUES (p_org, v_item, v_size, v_lot, v_place, v_qty, v_value, p_date, (p_move->>'expires_on')::date)
-    ON CONFLICT (organization_id, item_id, size, lot, place_id) DO UPDATE
-      SET qty = s.qty + EXCLUDED.qty, value = s.value + EXCLUDED.value,
-          first_in = CASE WHEN s.qty = 0 THEN EXCLUDED.first_in ELSE s.first_in END,
-          expires_on = COALESCE(EXCLUDED.expires_on, s.expires_on);
-  END IF;
-
-  INSERT INTO public.fac_movements (organization_id, document_id, moved_on, item_id, size, lot, place_id,
-    qty, value, worker_id, pay_amount, reason, reverses_id)
-  VALUES (p_org, p_document, p_date, v_item, v_size, v_lot, v_place, v_qty, v_value,
-    (p_move->>'worker_id')::uuid, COALESCE((p_move->>'pay_amount')::numeric, 0), p_move->>'reason', p_reverses);
-  RETURN v_value;
-END $$;
-
--- Adds (or, with -1, takes back) what a child document finished on its parent's lines.
-CREATE OR REPLACE FUNCTION public.fn_fac_progress(p_org uuid, p_parent uuid, p_done jsonb, p_sign int, p_tolerance numeric)
-RETURNS void LANGUAGE plpgsql AS $$
-DECLARE v_lines jsonb; v_status text; v_over text; v_progress numeric;
-BEGIN
-  SELECT lines, status INTO v_lines, v_status FROM public.fac_documents
-  WHERE id = p_parent AND organization_id = p_org FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Linked document not found' USING ERRCODE = 'P0002'; END IF;
-  IF v_status IN ('draft', 'cancelled') THEN RAISE EXCEPTION 'Linked document is %', v_status USING ERRCODE = 'P0001'; END IF;
-
-  SELECT jsonb_agg(l || jsonb_build_object('done', COALESCE((l->>'done')::numeric, 0) + p_sign * COALESCE(d.qty, 0)) ORDER BY n)
-    INTO v_lines
-  FROM jsonb_array_elements(v_lines) WITH ORDINALITY AS t(l, n)
-  LEFT JOIN (SELECT (x->>'line')::int AS line, sum((x->>'qty')::numeric) AS qty
-             FROM jsonb_array_elements(p_done) x GROUP BY 1) d ON d.line = (l->>'line')::int;
-
-  SELECT l->>'line' INTO v_over FROM jsonb_array_elements(v_lines) l
-  WHERE (l->>'done')::numeric > (l->>'qty')::numeric * (1 + p_tolerance / 100) LIMIT 1;
-  IF v_over IS NOT NULL AND p_sign > 0 THEN
-    RAISE EXCEPTION 'Line % would be more than ordered', v_over USING ERRCODE = 'P0001';
-  END IF;
-
-  SELECT round(avg(LEAST((l->>'done')::numeric / (l->>'qty')::numeric, 1)) * 100, 1) INTO v_progress
-  FROM jsonb_array_elements(v_lines) l;
-  UPDATE public.fac_documents SET lines = v_lines, progress = v_progress,
-    status = CASE WHEN v_progress >= 100 THEN 'done' ELSE 'open' END,
-    version = version + 1, updated_at = now() WHERE id = p_parent;
-END $$;
-
--- Saves a document and all its effects, or nothing.
-CREATE OR REPLACE FUNCTION public.fn_fac_post_document(p_org uuid, p_actor uuid, p_doc jsonb, p_moves jsonb DEFAULT '[]')
-RETURNS public.fac_documents LANGUAGE plpgsql AS $$
-DECLARE
-  v_doc public.fac_documents; v_date date := COALESCE((p_doc->>'doc_date')::date, CURRENT_DATE);
-  v_fy text; v_next bigint; v_move jsonb; v_closed date;
-  v_pool jsonb := '{}'; v_left jsonb := '{}'; v_group text; v_value numeric; v_qty numeric;
-BEGIN
-  -- One posting at a time per factory: no deadlocks and no overselling.
-  PERFORM pg_advisory_xact_lock(hashtextextended('fac:' || p_org::text, 0));
-
-  -- A double click or an offline retry returns the first result.
-  SELECT * INTO v_doc FROM public.fac_documents
-  WHERE organization_id = p_org AND request_key = (p_doc->>'request_key')::uuid;
-  IF FOUND THEN RETURN v_doc; END IF;
-
-  SELECT (data->>'wages_closed_until')::date INTO v_closed FROM public.fac_masters
-  WHERE organization_id = p_org AND kind = 'setting' AND code = 'factory';
-  IF v_date <= v_closed AND EXISTS (SELECT 1 FROM jsonb_array_elements(p_moves) m WHERE COALESCE((m->>'pay_amount')::numeric, 0) <> 0) THEN
-    RAISE EXCEPTION 'Wages are closed up to %', v_closed USING ERRCODE = 'P0001';
-  END IF;
-
-  v_fy := to_char(v_date - interval '3 months', 'YYYY') || '-' || to_char(v_date + interval '9 months', 'YY');
-  INSERT INTO public.acc_counters AS c (organization_id, voucher_type, financial_year, last_value)
-  VALUES (p_org, 'fac_' || (p_doc->>'kind'), v_fy, 1)
-  ON CONFLICT (organization_id, voucher_type, financial_year)
-  DO UPDATE SET last_value = c.last_value + 1, updated_at = now() RETURNING last_value INTO v_next;
-
-  INSERT INTO public.fac_documents (organization_id, kind, doc_no, doc_date, due_date, status, party_ledger_id,
-    parent_id, total_qty, total_amount, lines, data, request_key, created_by)
-  VALUES (p_org, p_doc->>'kind', (p_doc->>'prefix') || '-' || v_fy || '-' || lpad(v_next::text, 5, '0'),
-    v_date, (p_doc->>'due_date')::date, COALESCE(p_doc->>'status', 'open'), (p_doc->>'party_ledger_id')::uuid,
-    (p_doc->>'parent_id')::uuid, COALESCE((p_doc->>'total_qty')::numeric, 0), COALESCE((p_doc->>'total_amount')::numeric, 0),
-    COALESCE(p_doc->'lines', '[]'), COALESCE(p_doc->'data', '{}') || jsonb_build_object('finishes', COALESCE(p_doc->'finishes', '[]')),
-    (p_doc->>'request_key')::uuid, p_actor)
-  RETURNING * INTO v_doc;
-
-  -- Outgoing first. Its cost, plus wages and extra charges, collects in the group's pool.
-  FOR v_move IN SELECT m FROM jsonb_array_elements(p_moves) m ORDER BY (m->>'qty')::numeric > 0 LOOP
-    v_group := COALESCE(v_move->>'group', '1');
-    IF (v_move->>'qty')::numeric < 0 THEN
-      v_value := -public.fn_fac_move(p_org, v_doc.id, v_date, v_move, NULL);
-    ELSE v_value := 0; END IF;
-    v_value := v_value + COALESCE((v_move->>'pay_amount')::numeric, 0) + COALESCE((v_move->>'extra_cost')::numeric, 0);
-    v_pool := v_pool || jsonb_build_object(v_group, COALESCE((v_pool->>v_group)::numeric, 0) + v_value);
-    IF (v_move->>'qty')::numeric > 0 AND COALESCE((v_move->>'absorb')::boolean, false) THEN
-      v_left := v_left || jsonb_build_object(v_group, COALESCE((v_left->>v_group)::numeric, 0) + (v_move->>'qty')::numeric);
-    END IF;
-  END LOOP;
-
-  -- Incoming: a bought item has its own price; a made item shares its group's pool.
-  FOR v_move IN SELECT m FROM jsonb_array_elements(p_moves) m WHERE (m->>'qty')::numeric > 0 LOOP
-    v_group := COALESCE(v_move->>'group', '1'); v_qty := (v_move->>'qty')::numeric;
-    IF COALESCE((v_move->>'absorb')::boolean, false) THEN
-      v_value := round((v_pool->>v_group)::numeric * v_qty / (v_left->>v_group)::numeric, 2);
-      v_pool := v_pool || jsonb_build_object(v_group, (v_pool->>v_group)::numeric - v_value);
-      v_left := v_left || jsonb_build_object(v_group, (v_left->>v_group)::numeric - v_qty);
-    ELSE v_value := round(v_qty * COALESCE((v_move->>'unit_cost')::numeric, 0), 2); END IF;
-    PERFORM public.fn_fac_move(p_org, v_doc.id, v_date, v_move, v_value);
-  END LOOP;
-
-  IF v_doc.parent_id IS NOT NULL AND jsonb_array_length(v_doc.data->'finishes') > 0 THEN
-    PERFORM public.fn_fac_progress(p_org, v_doc.parent_id, v_doc.data->'finishes', 1, COALESCE((p_doc->>'tolerance')::numeric, 0));
-  END IF;
-
-  INSERT INTO public.acc_audit_logs (organization_id, entity_type, entity_id, version_no, action, snapshot_data, performed_by, tamper_hash)
-  VALUES (p_org, 'fac_' || v_doc.kind, v_doc.id, 1, 'created', to_jsonb(v_doc) || jsonb_build_object('moves', p_moves), p_actor,
-    encode(digest(v_doc::text || p_moves::text, 'sha256'), 'hex'));
-  RETURN v_doc;
-END $$;
-
--- Cancels by writing the opposite rows. Nothing is ever deleted.
-CREATE OR REPLACE FUNCTION public.fn_fac_cancel_document(p_org uuid, p_actor uuid, p_id uuid, p_reason text)
-RETURNS public.fac_documents LANGUAGE plpgsql AS $$
-DECLARE v_doc public.fac_documents; m public.fac_movements; v_closed date;
-BEGIN
-  PERFORM pg_advisory_xact_lock(hashtextextended('fac:' || p_org::text, 0));
-  SELECT * INTO v_doc FROM public.fac_documents WHERE id = p_id AND organization_id = p_org FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Document not found' USING ERRCODE = 'P0002'; END IF;
-  IF v_doc.status = 'cancelled' THEN RETURN v_doc; END IF;
-  IF EXISTS (SELECT 1 FROM public.fac_documents WHERE parent_id = p_id AND status <> 'cancelled') THEN
-    RAISE EXCEPTION 'Cancel the entries made from this document first' USING ERRCODE = 'P0001';
-  END IF;
-  IF EXISTS (SELECT 1 FROM public.acc_vouchers WHERE organization_id = p_org AND status <> 'cancelled'
-             AND (id = v_doc.voucher_id OR (source_module = 'factory' AND source_entity_id = p_id))) THEN
-    RAISE EXCEPTION 'Cancel its invoice in Accounts first' USING ERRCODE = 'P0001';
-  END IF;
-  SELECT (data->>'wages_closed_until')::date INTO v_closed FROM public.fac_masters
-  WHERE organization_id = p_org AND kind = 'setting' AND code = 'factory';
-  IF v_doc.doc_date <= v_closed AND EXISTS (SELECT 1 FROM public.fac_movements WHERE document_id = p_id AND pay_amount <> 0) THEN
-    RAISE EXCEPTION 'Wages are closed up to %', v_closed USING ERRCODE = 'P0001';
-  END IF;
-
-  FOR m IN SELECT * FROM public.fac_movements WHERE document_id = p_id AND reverses_id IS NULL ORDER BY qty DESC LOOP
-    PERFORM public.fn_fac_move(p_org, p_id, v_doc.doc_date,
-      jsonb_build_object('item_id', m.item_id, 'size', m.size, 'lot', m.lot, 'place_id', m.place_id, 'qty', -m.qty,
-        'worker_id', m.worker_id, 'pay_amount', -m.pay_amount, 'reason', p_reason), -m.value, m.id);
-  END LOOP;
-  IF v_doc.parent_id IS NOT NULL AND jsonb_array_length(COALESCE(v_doc.data->'finishes', '[]')) > 0 THEN
-    PERFORM public.fn_fac_progress(p_org, v_doc.parent_id, v_doc.data->'finishes', -1, 0);
-  END IF;
-  UPDATE public.fac_documents SET status = 'cancelled', version = version + 1, updated_at = now(),
-    data = data || jsonb_build_object('cancel_reason', p_reason) WHERE id = p_id RETURNING * INTO v_doc;
-  INSERT INTO public.acc_audit_logs (organization_id, entity_type, entity_id, version_no, action, snapshot_data, performed_by, tamper_hash)
-  VALUES (p_org, 'fac_' || v_doc.kind, p_id, (SELECT max(version_no) + 1 FROM public.acc_audit_logs WHERE entity_id = p_id),
-    'cancelled', to_jsonb(v_doc), p_actor, encode(digest(v_doc::text, 'sha256'), 'hex'));
-  RETURN v_doc;
-END $$;
-
--- The browser must not call these directly, only the API.
-REVOKE EXECUTE ON FUNCTION
-  public.fn_fac_move(uuid, uuid, date, jsonb, numeric, bigint),
-  public.fn_fac_progress(uuid, uuid, jsonb, int, numeric),
-  public.fn_fac_post_document(uuid, uuid, jsonb, jsonb),
-  public.fn_fac_cancel_document(uuid, uuid, uuid, text)
-FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION
-  public.fn_fac_move(uuid, uuid, date, jsonb, numeric, bigint),
-  public.fn_fac_progress(uuid, uuid, jsonb, int, numeric),
-  public.fn_fac_post_document(uuid, uuid, jsonb, jsonb),
-  public.fn_fac_cancel_document(uuid, uuid, uuid, text)
-TO service_role;
-
-NOTIFY pgrst, 'reload schema';
-```
-
-</details>
+The tables and functions are in `Server/supabase/migrations/107_factory_core.sql` and `108_factory_reads.sql`. The checks are in `Server/supabase/tests/factory_scenarios.sql`.

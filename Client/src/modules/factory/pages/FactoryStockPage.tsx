@@ -35,8 +35,8 @@ export default function FactoryStockPage() {
 
   const columns = useMemo(
     (): RecordColumn<FactoryStockRow>[] => [
-      { key: 'code', header: 'Code' },
       { key: 'name', header: 'Material', cell: (row) => <strong>{row.name}</strong> },
+      { key: 'code', header: 'Code' },
       { key: 'category', header: 'Category', cell: (row) => row.category ?? '—' },
       { key: 'qty', header: 'In stock', align: 'right', cell: (row) => <strong className="tabular-nums">{formatCount(row.qty)} {row.unit}</strong> },
       { key: 'on_order', header: 'On order', align: 'right', cell: (row) => formatCount(row.on_order) },

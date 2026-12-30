@@ -140,7 +140,7 @@ RETURNS jsonb LANGUAGE sql STABLE AS $$
     'open_orders', (SELECT COALESCE(jsonb_agg(o ORDER BY o->>'due_date' NULLS LAST), '[]') FROM (
       SELECT o FROM orders, jsonb_array_elements(r->'data') o ORDER BY o->>'due_date' NULLS LAST LIMIT 8) x),
     'recent', (SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC), '[]') FROM (
-      SELECT d.id, d.kind, d.doc_no, d.doc_date, d.status, jsonb_array_length(d.lines) AS line_count, d.created_at, l.name AS party
+      SELECT d.id, d.kind, d.doc_no, d.doc_date, d.status, d.progress, jsonb_array_length(d.lines) AS line_count, d.created_at, l.name AS party
       FROM public.fac_documents d LEFT JOIN public.acc_ledgers l ON l.id = d.party_ledger_id
       WHERE d.organization_id = p_org ORDER BY d.created_at DESC LIMIT 8) x));
 $$;

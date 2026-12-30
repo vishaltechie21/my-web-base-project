@@ -8,15 +8,13 @@ import { lineAmount, newLine, type DraftLine } from '../documentDraft';
 import MaterialPicker from './MaterialPicker';
 
 const COLUMN: Record<LineColumn, { label: string; width: string }> = {
-  lot: { label: 'Lot', width: '7rem' },
-  qty: { label: 'Quantity', width: '7rem' },
-  rejected: { label: 'Rejected', width: '6rem' },
-  reject_reason: { label: 'Reason', width: '9rem' },
-  rate: { label: 'Rate', width: '7rem' },
-  counted: { label: 'Counted', width: '7rem' },
+  lot: { label: 'Lot', width: '5.5rem' },
+  qty: { label: 'Quantity', width: '5.5rem' },
+  rejected: { label: 'Rejected', width: '5rem' },
+  reject_reason: { label: 'Reason', width: '7.5rem' },
+  rate: { label: 'Rate', width: '5.5rem' },
+  counted: { label: 'Counted', width: '6rem' },
 };
-
-const WIDE = '@min-[46rem]';
 
 export default function DocumentLines({
   kind,
@@ -41,7 +39,7 @@ export default function DocumentLines({
   const hasRate = columns.includes('rate');
   const takesStock = columns.includes('lot') && columns.includes('qty') && !hasRate;
   const labelOf = (column: LineColumn) => (column === 'qty' && hasRejects ? 'Accepted' : COLUMN[column].label);
-  const template = ['minmax(12rem,1fr)', ...columns.map((column) => COLUMN[column].width), ...(hasRate ? ['7rem'] : []), '4rem'].join(' ');
+  const template = ['minmax(10rem,1fr)', ...columns.map((column) => COLUMN[column].width), ...(hasRate ? ['6rem'] : []), '3.75rem'].join(' ');
   const style = { '--line-columns': template } as CSSProperties;
 
   const patch = (key: number, change: (line: DraftLine) => DraftLine) =>
@@ -82,7 +80,7 @@ export default function DocumentLines({
 
   return (
     <div className="@container mt-3 rounded-lg border border-neutral-200" style={style}>
-      <div className={`hidden gap-1.5 rounded-t-lg bg-neutral-50 px-2 py-1.5 text-[11px] font-semibold text-neutral-600 ${WIDE}:grid ${WIDE}:grid-cols-(--line-columns)`}>
+      <div className="hidden gap-1.5 rounded-t-lg bg-neutral-50 px-2 py-1.5 text-[11px] font-semibold text-neutral-600 @min-[52rem]:grid @min-[52rem]:grid-cols-(--line-columns)">
         <span>Material</span>
         {columns.map((column) => <span key={column}>{labelOf(column)}</span>)}
         {hasRate && <span className="text-right">Amount</span>}
@@ -93,9 +91,9 @@ export default function DocumentLines({
           <li
             key={line.key}
             data-line={line.key}
-            className={`grid grid-cols-2 items-start gap-1.5 border-t border-neutral-100 p-2 first:border-t-0 ${WIDE}:grid-cols-(--line-columns)`}
+            className="grid grid-cols-2 items-start gap-1.5 border-t border-neutral-100 p-2 first:border-t-0 @min-[52rem]:grid-cols-(--line-columns)"
           >
-            <div className={`col-span-2 min-w-0 ${WIDE}:col-span-1`}>
+            <div className="col-span-2 min-w-0 @min-[52rem]:col-span-1">
               {fromOrder ? (
                 <p className="truncate pt-1 text-xs font-semibold text-neutral-900">{line.item?.name}</p>
               ) : (
@@ -113,7 +111,7 @@ export default function DocumentLines({
               const value = line.values[column] ?? '';
               return (
                 <div key={column} className="min-w-0">
-                  <span className={`block text-[11px] text-neutral-500 ${WIDE}:hidden`}>{labelOf(column)}</span>
+                  <span className="block text-[11px] text-neutral-500 @min-[52rem]:hidden">{labelOf(column)}</span>
                   {column === 'reject_reason' ? (
                     <Select
                       aria-label={label}
@@ -144,7 +142,7 @@ export default function DocumentLines({
               );
             })}
             {hasRate && (
-              <div className={`self-center text-right text-xs font-semibold tabular-nums ${WIDE}:pt-1`}>{formatMoney(lineAmount(line))}</div>
+              <div className="self-center text-right text-xs font-semibold tabular-nums @min-[52rem]:pt-1">{formatMoney(lineAmount(line))}</div>
             )}
             <div className="flex justify-end gap-0.5 self-center">
               {fromOrder && <Button variant="ghost" size="xs" icon="fa-solid fa-clone" title="Came in more than one lot" aria-label={`Split line ${index + 1} into another lot`} onClick={() => splitLine(line)} />}

@@ -180,7 +180,7 @@ export interface FactoryBoard {
   low_stock: FactoryStockRow[];
   orders: Record<string, number>;
   open_orders: FactoryDocumentRow[];
-  recent: Array<Pick<FactoryDocumentRow, 'id' | 'kind' | 'doc_no' | 'doc_date' | 'status' | 'party' | 'line_count'>>;
+  recent: Array<Pick<FactoryDocumentRow, 'id' | 'kind' | 'doc_no' | 'doc_date' | 'status' | 'progress' | 'party' | 'line_count'>>;
 }
 
 export type FactoryQuery = Record<string, string | number | undefined>;

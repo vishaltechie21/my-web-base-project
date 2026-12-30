@@ -37,7 +37,7 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
   const order = useDocument('purchase_order', orderId);
   const list = useListState();
   const query = { ...list.query, status: list.filter || undefined };
-  const { data, isPending, error, refetch } = useDocuments(kind, query);
+  const { data, isPending, error, refetch } = useDocuments(kind, query, entry.mode === 'search');
   const page = findFactoryPage(DOCUMENT_PATHS[kind]);
   const hasRate = definition.lineColumns.includes('rate') && data?.data.some((row) => row.total_amount !== undefined);
 
@@ -49,8 +49,8 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
   const columns = useMemo((): RecordColumn<FactoryDocumentRow>[] => {
     const placeName = (id: unknown) => places.find((place) => place.id === id)?.name ?? '—';
     return [
-      { key: 'doc_date', header: 'Date', cell: (row) => formatDate(row.doc_date) },
       { key: 'doc_no', header: 'Number', cell: (row) => <strong>{row.doc_no}</strong> },
+      { key: 'doc_date', header: 'Date', cell: (row) => formatDate(row.doc_date) },
       ...(definition.hasParty ? [{ key: 'party', header: 'Supplier', cell: (row: FactoryDocumentRow) => row.party ?? '—' }] : []),
       ...definition.fields
         .filter(({ key }) => key !== 'notes')

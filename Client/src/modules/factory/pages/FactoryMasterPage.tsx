@@ -26,13 +26,13 @@ export default function FactoryMasterPage({ kind }: { kind: MasterKindKey }) {
   const [isImporting, setIsImporting] = useState(false);
   const list = useListState('yes');
   const query = { ...list.query, active: list.filter };
-  const { data, isPending, error, refetch } = useMasters(kind, query);
+  const { data, isPending, error, refetch } = useMasters(kind, query, entry.mode === 'search');
   const fields = useMemo(() => [...definition.fields, ...(settings?.fields[kind] ?? [])], [definition, settings, kind]);
 
   const columns = useMemo(
     (): RecordColumn<FactoryMaster>[] => [
-      { key: 'code', header: 'Code' },
       { key: 'name', header: 'Name', cell: (row) => <strong>{row.name}</strong> },
+      { key: 'code', header: 'Code' },
       ...(definition.hasStock
         ? [
             { key: 'unit', header: 'Unit' },

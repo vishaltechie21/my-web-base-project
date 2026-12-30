@@ -24,7 +24,8 @@ export interface DraftLine {
 let lastKey = 0;
 export const newLine = (line: Partial<Omit<DraftLine, 'key'>> = {}): DraftLine => {
   lastKey += 1;
-  return { key: lastKey, item: null, values: {}, ...line };
+  // The key comes last, so a copied line never shares one with its original.
+  return { item: null, values: {}, ...line, key: lastKey };
 };
 
 const plain = (value: number | undefined) => (value === undefined ? '' : String(value));
