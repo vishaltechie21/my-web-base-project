@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => {
         '@hrms':     resolve(__dirname, 'src/modules/hrms'),
         '@accounts': resolve(__dirname, 'src/modules/accounts'),
         '@hospital': resolve(__dirname, 'src/modules/hospital'),
+        '@factory': resolve(__dirname, 'src/modules/factory'),
         '@admin':    resolve(__dirname, 'src/modules/admin'),
       },
     },

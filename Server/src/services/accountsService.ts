@@ -688,6 +688,7 @@ export class AccountsService {
       crm: { count: 0, total_amount: 0 },
       hrms: { count: 0, total_amount: 0 },
       hospital: { count: 0, total_amount: 0 },
+      factory: { count: 0, total_amount: 0 },
     };
     for (const row of (sourceRows.data ?? []) as Array<{ source_module: AccSourceModule; total_amount: number | string }>) {
       const bucket = bySource[row.source_module] ?? bySource.manual;

@@ -5,6 +5,7 @@ import {
   ACCOUNTS_ROUTE_PATHS,
   ADMIN_ROUTE_PATHS,
   CRM_ROUTE_PATHS,
+  FACTORY_ROUTE_PATHS,
   HOSPITAL_ROUTE_PATHS,
   HRMS_ROUTE_PATHS,
 } from './routePatterns';
@@ -15,6 +16,7 @@ const ALL_PATHS = [
   ...ADMIN_ROUTE_PATHS,
   ...CRM_ROUTE_PATHS,
   ...HOSPITAL_ROUTE_PATHS,
+  ...FACTORY_ROUTE_PATHS,
   ...HRMS_ROUTE_PATHS,
 ];
 
@@ -25,6 +27,7 @@ const withIds = (path: string) => path.replace(/:\w+/g, 'id-1');
 // A route missing from the list sends people to another module instead.
 describe.each([
   ['hospital', './hospital.routes.tsx', HOSPITAL_ROUTE_PATHS],
+  ['factory', './factory.routes.tsx', FACTORY_ROUTE_PATHS],
   ['administration', './admin.routes.tsx', ADMIN_ROUTE_PATHS],
   ['hrms', './hrms.routes.tsx', HRMS_ROUTE_PATHS],
   ['crm', './crm.routes.tsx', CRM_ROUTE_PATHS],

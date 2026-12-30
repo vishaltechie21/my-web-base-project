@@ -87,6 +87,15 @@ export const DEFAULT_SUBSCRIPTION_PLAN_TEMPLATES = [
     max_users: 0,
     display_order: 40,
   },
+  {
+    // Not 'factory', for the same reason.
+    name: 'Factory Only',
+    slug: 'factory-only',
+    description: 'Factory module only: materials, buying, stock and stock counts.',
+    included_modules: ['factory'],
+    max_users: 0,
+    display_order: 50,
+  },
 ] satisfies readonly DefaultSubscriptionPlanDefinition[];
 
 export const DEFAULT_SUBSCRIPTION_ADDON_MODULES = [
@@ -113,5 +122,6 @@ export const DEFAULT_SUBSCRIPTION_ADDON_MODULES = [
   { module_key: 'hrms_payroll', display_name: 'HRMS Payroll', description: 'Payroll configuration and generation.', icon: 'fas fa-calculator', category: 'hrms' },
   // Filed under 'crm' because the table's category check allows only crm, hrms and integration.
   { module_key: 'hospital', display_name: 'Hospital Management', description: 'Patients, appointments, admissions, laboratory, pharmacy and hospital billing.', icon: 'fas fa-house-medical', category: 'crm' },
+  { module_key: 'factory', display_name: 'Factory Management', description: 'Material stock, purchase orders, goods receipts, issues and stock counts for a factory.', icon: 'fas fa-industry', category: 'crm' },
   { module_key: 'integrations', display_name: 'Integrations', description: 'Google Ads, Meta, Facebook, and platform integrations.', icon: 'fas fa-plug', category: 'integration' },
 ] satisfies readonly DefaultSubscriptionAddonDefinition[];

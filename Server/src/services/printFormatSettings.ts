@@ -7,6 +7,7 @@ export const PRINT_DOCUMENT_KEYS = [
   'hospital_lab_report',
   'hospital_list',
   'hospital_report',
+  'factory_document',
   'payslip',
   'form16',
   'accounts_report',

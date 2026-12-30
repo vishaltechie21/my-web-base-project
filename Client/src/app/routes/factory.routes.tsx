@@ -1,0 +1,32 @@
+import { lazy } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import FactorySetupGate from '@factory/components/FactorySetupGate';
+import { FactoryAccessGuard } from './guards/FactoryAccessGuard';
+
+const FactoryBoardPage = lazy(() => import('@factory/pages/FactoryBoardPage'));
+const FactoryDocumentPage = lazy(() => import('@factory/pages/FactoryDocumentPage'));
+const FactoryMasterPage = lazy(() => import('@factory/pages/FactoryMasterPage'));
+const FactoryStockPage = lazy(() => import('@factory/pages/FactoryStockPage'));
+const FactorySettingsPage = lazy(() => import('@factory/pages/FactorySettingsPage'));
+
+// Each kind has its own `key`, so moving between two of them starts afresh.
+export default function FactoryRoutes() {
+  return (
+    <FactoryAccessGuard>
+      <FactorySetupGate>
+        <Routes>
+          <Route path="/factory" element={<Navigate to="/factory/dashboard" replace />} />
+          <Route path="/factory/dashboard" element={<FactoryBoardPage />} />
+          <Route path="/factory/purchase-orders" element={<FactoryDocumentPage key="purchase_order" kind="purchase_order" />} />
+          <Route path="/factory/goods-receipts" element={<FactoryDocumentPage key="goods_receipt" kind="goods_receipt" />} />
+          <Route path="/factory/material-issues" element={<FactoryDocumentPage key="material_issue" kind="material_issue" />} />
+          <Route path="/factory/stock-counts" element={<FactoryDocumentPage key="stock_count" kind="stock_count" />} />
+          <Route path="/factory/stock" element={<FactoryStockPage />} />
+          <Route path="/factory/materials" element={<FactoryMasterPage key="material" kind="material" />} />
+          <Route path="/factory/stores" element={<FactoryMasterPage key="place" kind="place" />} />
+          <Route path="/factory/settings" element={<FactorySettingsPage />} />
+        </Routes>
+      </FactorySetupGate>
+    </FactoryAccessGuard>
+  );
+}

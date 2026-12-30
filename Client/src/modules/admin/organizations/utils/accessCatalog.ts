@@ -112,6 +112,7 @@ export const ACCESS_AREAS: AccessArea[] = [
   { title: 'CRM', icon: 'fas fa-users', modules: CRM_FEATURES.map(buildModule) },
   { title: 'HRMS', icon: 'fas fa-user-tie', modules: HRMS_MODULES.map(buildModule) },
   { title: 'Hospital', icon: 'fas fa-house-medical', modules: [buildModule('hospital')] },
+  { title: 'Factory', icon: 'fas fa-industry', modules: [buildModule('factory')] },
 ]
 
 const MODULES = ACCESS_AREAS.flatMap((area) => area.modules)

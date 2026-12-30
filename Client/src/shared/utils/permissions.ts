@@ -213,6 +213,11 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   collect_hospital_payment: 'Record payments against invoices',
   refund_hospital_payment: 'Issue refunds against invoices',
   export_hospital_billing: 'Export billing and revenue reports',
+
+  // Factory
+  access_factory: 'See factory stock and papers, without rates and values',
+  manage_factory_store: 'Buy, receive, issue and count material, and see its rates',
+  manage_factory: 'Change factory settings and stores, and cancel papers',
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -307,6 +312,9 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
 
 /** Everything the hospital feature unlocks, taken from the feature map. */
 export const HOSPITAL_PERMISSIONS: OrganizationPermission[] = getPermissionsForFeature('hospital')
+
+/** Everything the factory feature unlocks. */
+export const FACTORY_PERMISSIONS: OrganizationPermission[] = getPermissionsForFeature('factory')
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
   'add_managers',
@@ -596,7 +604,7 @@ export function canPerformAction(user: CrmUserProfile | null, action: Organizati
 
 // Get available permissions for Organization
 export function getAvailablePermissions(): OrganizationPermission[] {
-  return [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS, ...CRM_PERMISSIONS, ...HOSPITAL_PERMISSIONS]
+  return [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS, ...CRM_PERMISSIONS, ...HOSPITAL_PERMISSIONS, ...FACTORY_PERMISSIONS]
 }
 
 // Validate permissions array

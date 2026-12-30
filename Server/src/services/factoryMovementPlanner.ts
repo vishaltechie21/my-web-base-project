@@ -1,0 +1,234 @@
+/**
+ * What each paper does to stock.
+ *
+ * Takes what a person typed and works out the document to keep and the stock
+ * movements to make. It reads nothing and saves nothing, so every rule here can
+ * be tested without a database. The database then applies the result in one
+ * transaction (`fn_fac_post_document`), using the stock as it is at that moment.
+ */
+
+import { round2 } from '../utils/serviceHelpers.js';
+import { documentKind, type DocumentKindKey, type FactoryField } from '../config/factoryKinds.js';
+import { amount, asRow, date, fail, fieldValues, isUuid, pastDate, text, uuid, type Row } from './factoryInput.js';
+
+const MAX_LINES = 200;
+
+export interface PlanItem {
+  id: string;
+  name: string;
+  is_active: boolean;
+}
+
+/** The order a receipt is made from. */
+export interface PlanParent {
+  id: string;
+  kind: string;
+  doc_no: string;
+  status: string;
+  party_ledger_id: string | null;
+  lines: Array<{ line: number; item_id: string; qty: number; rate?: number; done?: number }>;
+}
+
+export interface PlanContext {
+  items: Map<string, PlanItem>;
+  placeIds: Set<string>;
+  supplierIds: Set<string>;
+  parent: PlanParent | null;
+  fields: FactoryField[];
+  tolerance: number;
+}
+
+export interface PlannedMove {
+  item_id: string;
+  place_id: string;
+  lot?: string;
+  qty?: number;
+  /** A counted quantity: the database moves the difference. */
+  set_qty?: number;
+  /** Take from the oldest lots first. */
+  any_lot?: boolean;
+  unit_cost?: number;
+  reason?: string;
+}
+
+export interface DocumentLine {
+  line: number;
+  item_id: string;
+  qty: number;
+  rate?: number;
+  lot?: string;
+  rejected?: number;
+  reject_reason?: string;
+  parent_line?: number;
+}
+
+export interface DocumentPlan {
+  document: Row;
+  moves: PlannedMove[];
+}
+
+/** The items a form names, so the service can look them up in one query. */
+export function itemIdsOf(input: Row): string[] {
+  const lines = Array.isArray(input['lines']) ? input['lines'] : [];
+  return [...new Set(lines.map((line) => asRow(line)['item_id']).filter(isUuid))];
+}
+
+interface LineInput {
+  number: number;
+  source: Row;
+  item: PlanItem;
+}
+
+function readLines(input: Row, items: Map<string, PlanItem>): LineInput[] {
+  const lines = Array.isArray(input['lines']) ? input['lines'] : [];
+  if (lines.length === 0) fail('Add at least one item');
+  if (lines.length > MAX_LINES) fail(`Use at most ${MAX_LINES} lines. Make a second one for the rest.`);
+  return lines.map((raw, index) => {
+    const source = asRow(raw);
+    const number = index + 1;
+    const item = items.get(String(source['item_id'])) ?? fail(`Line ${number}: choose the material`);
+    if (!item.is_active) fail(`Line ${number}: ${item.name} is no longer in use`);
+    return { number, source, item };
+  });
+}
+
+function quantity({ number, source, item }: LineInput): number {
+  const qty = amount(source['qty'], `Line ${number}: quantity`);
+  return qty > 0 ? qty : fail(`Line ${number}: enter the quantity of ${item.name}`);
+}
+
+const total = (lines: DocumentLine[]) => round2(lines.reduce((sum, { qty, rate = 0 }) => sum + qty * rate, 0));
+
+type Rule = (lines: LineInput[], placeId: string, context: PlanContext) => { lines: DocumentLine[]; moves: PlannedMove[]; finishes?: Array<{ line: number; qty: number }> };
+
+/** An order is a promise. It moves nothing. */
+const planPurchaseOrder: Rule = (lines) => ({
+  lines: lines.map((line) => ({
+    line: line.number,
+    item_id: line.item.id,
+    qty: quantity(line),
+    rate: amount(line.source['rate'], `Line ${line.number}: rate`, 4),
+  })),
+  moves: [],
+});
+
+/** Accepted goods go into the store. Rejected goods are noted and go back with the driver. */
+const planGoodsReceipt: Rule = (lines, placeId, { parent }) => {
+  const kept: DocumentLine[] = [];
+  const moves: PlannedMove[] = [];
+  const finishes: Array<{ line: number; qty: number }> = [];
+
+  for (const { number, source, item } of lines) {
+    const label = `Line ${number}`;
+    const qty = amount(source['qty'], `${label}: quantity`);
+    const rejected = amount(source['rejected'], `${label}: rejected`);
+    if (qty === 0 && rejected === 0) fail(`${label}: enter how much ${item.name} came`);
+
+    const ordered = parent?.lines.find(({ line }) => line === Number(source['parent_line']));
+    if (parent && ordered?.item_id !== item.id) fail(`${label}: ${item.name} is not on ${parent.doc_no}`);
+
+    const hasRate = source['rate'] !== undefined && source['rate'] !== null && source['rate'] !== '';
+    const rate = hasRate ? amount(source['rate'], `${label}: rate`, 4) : Number(ordered?.rate ?? 0);
+    const lot = text(source['lot'], 40);
+    const reason = text(source['reject_reason'], 60);
+    kept.push({
+      line: number,
+      item_id: item.id,
+      qty,
+      rate,
+      ...(lot ? { lot } : {}),
+      ...(rejected > 0 ? { rejected, ...(reason ? { reject_reason: reason } : {}) } : {}),
+      ...(ordered ? { parent_line: ordered.line } : {}),
+    });
+    if (qty === 0) continue;
+    moves.push({ item_id: item.id, place_id: placeId, lot, qty, unit_cost: rate });
+    if (ordered) finishes.push({ line: ordered.line, qty });
+  }
+  return { lines: kept, moves, finishes };
+};
+
+/** Material leaves the store. With no lot chosen, the oldest goes first. */
+const planMaterialIssue: Rule = (lines, placeId) => {
+  const kept = lines.map((line): DocumentLine => {
+    const lot = text(line.source['lot'], 40);
+    return { line: line.number, item_id: line.item.id, qty: quantity(line), ...(lot ? { lot } : {}) };
+  });
+  return {
+    lines: kept,
+    moves: kept.map(({ item_id, qty, lot }) => ({
+      item_id,
+      place_id: placeId,
+      qty: -qty,
+      ...(lot ? { lot } : { any_lot: true }),
+    })),
+  };
+};
+
+/** The shelf is right and the screen is corrected to it. */
+const planStockCount: Rule = (lines, placeId) => {
+  const seen = new Set<string>();
+  const kept = lines.map(({ number, source, item }): DocumentLine => {
+    if (source['counted'] === undefined || source['counted'] === null || source['counted'] === '') {
+      fail(`Line ${number}: enter how much ${item.name} you counted`);
+    }
+    const lot = text(source['lot'], 40);
+    const key = `${item.id}|${lot}`;
+    if (seen.has(key)) fail(`Line ${number}: ${item.name}${lot ? ` lot ${lot}` : ''} is counted twice`);
+    seen.add(key);
+    return { line: number, item_id: item.id, qty: amount(source['counted'], `Line ${number}: counted`), ...(lot ? { lot } : {}) };
+  });
+  return {
+    lines: kept,
+    moves: kept.map(({ item_id, qty, lot = '' }) => ({ item_id, place_id: placeId, lot, set_qty: qty, reason: 'Stock count' })),
+  };
+};
+
+const RULES: Record<DocumentKindKey, Rule> = {
+  purchase_order: planPurchaseOrder,
+  goods_receipt: planGoodsReceipt,
+  material_issue: planMaterialIssue,
+  stock_count: planStockCount,
+};
+
+export function planDocument(kind: DocumentKindKey, input: Row, context: PlanContext): DocumentPlan {
+  const definition = documentKind(kind);
+  const { parent } = context;
+  if (parent && parent.kind !== definition.parent) fail(`A ${definition.label.toLowerCase()} cannot be made from ${parent.doc_no}`);
+  if (parent?.status === 'cancelled') fail(`${parent.doc_no} is cancelled`);
+  if (parent?.status === 'done') fail(`${parent.doc_no} is closed. Open it again, or enter this without an order.`);
+
+  let partyId: string | null = null;
+  if (definition.hasParty) {
+    // Goods against an order always come from the supplier on that order.
+    partyId = parent?.party_ledger_id ?? uuid(input['party_ledger_id'], 'Choose the supplier');
+    if (!parent && !context.supplierIds.has(partyId)) fail('Choose the supplier');
+  }
+
+  const placeId = definition.hasPlace ? String(asRow(input['data'])['place_id'] ?? '') : '';
+  if (definition.hasPlace && !context.placeIds.has(placeId)) fail('Choose the store');
+
+  const docDate = pastDate(input['doc_date']);
+  const dueDate = definition.dueLabel ? date(input['due_date'], definition.dueLabel) : null;
+  if (dueDate && dueDate < docDate) fail(`"${definition.dueLabel}" is before the date of the order`);
+
+  const planned = RULES[kind](readLines(input, context.items), placeId, context);
+  return {
+    document: {
+      kind,
+      prefix: definition.prefix,
+      request_key: uuid(input['request_key'], 'This form is out of date. Open it again.'),
+      doc_date: docDate,
+      due_date: dueDate,
+      status: definition.isOrder ? 'open' : 'done',
+      party_ledger_id: partyId,
+      parent_id: parent?.id ?? null,
+      total_qty: planned.lines.reduce((sum, { qty }) => sum + qty, 0),
+      total_amount: total(planned.lines),
+      lines: planned.lines,
+      finishes: planned.finishes ?? [],
+      tolerance: context.tolerance,
+      data: { ...fieldValues(context.fields, input['data']), ...(definition.hasPlace ? { place_id: placeId } : {}) },
+    },
+    moves: planned.moves,
+  };
+}

@@ -8,8 +8,16 @@ const hospitalAny = (...actions: string[]) =>
     { alwaysEnforce: true }
   );
 
+/** Stock, rates and wages are never open to every signed-in user either. */
+const factory = (action: string) => authorize('factory', action, { alwaysEnforce: true });
+
 /** Pre-built authorize middleware for Phase 2 route wiring. */
 export const authz = {
+  factory: {
+    view: factory('view'),
+    store: factory('store'),
+    manage: factory('manage'),
+  },
   leads: {
     view: authorize('leads', 'view'),
     create: authorize('leads', 'create'),

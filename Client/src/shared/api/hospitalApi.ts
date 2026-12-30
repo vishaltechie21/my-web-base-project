@@ -1,5 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
-import { fetchWithRetry } from '@core/http/fetchWithRetry';
+import { createApiClient, toQueryString } from './apiClient';
 import type {
   HmsAppointment,
   HmsCounterItem,
@@ -36,76 +35,9 @@ import type {
   HmsStockMovement,
 } from '@hospital/types';
 
-const BASE = `${API_BASE_URL}/api/hospital`;
+export { toQueryString };
 
-interface ApiEnvelope<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  // Pagination rides alongside `data`, not inside it — that is the shape the
-  // hospital controllers send. Optional because only list endpoints set them.
-  total?: number;
-  page?: number;
-  limit?: number;
-  totalPages?: number;
-}
-
-// Exported so sibling hospital API modules (IPD and anything added later)
-// reuse this one query-string builder instead of each writing its own. The
-// union keeps every existing HmsListQuery call site compiling: a TypeScript
-// interface has no implicit index signature, so it is not assignable to
-// Record<string, unknown> on its own.
-export function toQueryString(query?: HmsListQuery | Record<string, unknown>): string {
-  if (!query) return '';
-  const params = new URLSearchParams();
-  Object.entries(query).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== '') {
-      params.append(key, String(value));
-    }
-  });
-  const qs = params.toString();
-  return qs ? `?${qs}` : '';
-}
-
-/**
- * Single place where hospital API calls are made, so auth headers, the
- * { success, data, error } envelope and error surfacing stay consistent.
- *
- * Returns the WHOLE envelope. List endpoints send their pagination as
- * siblings of `data` (see any hospital controller's res.json), so a helper
- * that returned `payload.data` alone silently dropped `total`, `page` and
- * `totalPages` — and because the old one cast the array to
- * HmsPaginatedResult<T>, the compiler never saw the mismatch. Every hospital
- * list screen rendered 0 rows out of a perfectly good response.
- */
-async function requestEnvelope<T>(
-  path: string,
-  init: RequestInit = {},
-): Promise<ApiEnvelope<T>> {
-  const response = await fetchWithRetry(`${BASE}${path}`, {
-    ...init,
-    headers: { ...getAuthHeaders(), ...(init.headers || {}) },
-  });
-
-  let payload: ApiEnvelope<T> | null = null;
-  try {
-    payload = (await response.json()) as ApiEnvelope<T>;
-  } catch {
-    payload = null;
-  }
-
-  if (!response.ok || !payload?.success) {
-    const message =
-      payload?.error || `Request failed (${response.status} ${response.statusText})`;
-    throw new Error(message);
-  }
-
-  return payload;
-}
-
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  return (await requestEnvelope<T>(path, init)).data as T;
-}
+const { requestEnvelope, request } = createApiClient('hospital');
 
 /**
  * A list endpoint, assembled back into the shape the screens expect.

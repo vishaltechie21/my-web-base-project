@@ -111,6 +111,9 @@ export class LegacyPermissionEvaluator {
 
 function legacyPermissionToFeature(legacyPermission: string): string | null {
   const map: Record<string, string> = {
+    access_factory: 'factory',
+    manage_factory_store: 'factory',
+    manage_factory: 'factory',
     access_leads: 'leads',
     assign_lead: 'leads',
     assign_leads_to_organization: 'leads',

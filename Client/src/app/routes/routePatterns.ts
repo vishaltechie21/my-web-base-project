@@ -1,3 +1,16 @@
+export const FACTORY_ROUTE_PATHS: readonly string[] = [
+  "/factory",
+  "/factory/dashboard",
+  "/factory/purchase-orders",
+  "/factory/goods-receipts",
+  "/factory/material-issues",
+  "/factory/stock-counts",
+  "/factory/stock",
+  "/factory/materials",
+  "/factory/stores",
+  "/factory/settings",
+];
+
 export const HOSPITAL_ROUTE_PATHS: readonly string[] = [
   "/hospital",
   "/hospital/dashboard",

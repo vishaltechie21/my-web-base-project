@@ -235,6 +235,11 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'hospital.billing.refund': 'refund_hospital_payment',
   'hospital.billing.export': 'export_hospital_billing',
 
+  // Factory. Each level includes the one before it.
+  'factory.view': ['access_factory', 'manage_factory_store', 'manage_factory'],
+  'factory.store': ['manage_factory_store', 'manage_factory'],
+  'factory.manage': 'manage_factory',
+
   // Accounts & Ledger (Unified CRM / HRMS / Hospital)
   'accounts.module': 'module_access_accounts',
   'accounts.dashboard.view': 'access_accounts_dashboard',

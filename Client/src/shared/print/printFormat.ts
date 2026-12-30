@@ -14,6 +14,7 @@ export type PrintDocumentKey =
   | 'hospital_lab_report'
   | 'hospital_list'
   | 'hospital_report'
+  | 'factory_document'
   | 'payslip'
   | 'form16'
   | 'accounts_report'
@@ -217,6 +218,19 @@ export const PRINT_DOCUMENTS: PrintDocument[] = [
     defaults: { orientation: 'landscape', showPrintedOn: true },
     sections: [],
     sampleColumns: ['Date', 'Bills', 'Billed', 'Collected'],
+  },
+  {
+    key: 'factory_document',
+    label: 'Factory Papers',
+    group: 'Factory',
+    icon: 'fa-solid fa-industry',
+    description: 'Purchase orders, goods receipts, material issues and stock counts.',
+    defaults: { showSignature: true },
+    sections: [
+      { id: 'rates', label: 'Rates and amounts' },
+      { id: 'notes', label: 'Notes and other details' },
+    ],
+    sampleColumns: ['Material', 'Quantity', 'Rate', 'Amount'],
   },
   {
     key: 'payslip',

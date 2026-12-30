@@ -5,6 +5,7 @@ import SidebarNav from './SidebarNav'
 import HRMSSidebarNav from './HRMSSidebarNav'
 import AccountsSidebarNav from './AccountsSidebarNav'
 import HospitalSidebarNav from './HospitalSidebarNav'
+import FactorySidebarNav from './FactorySidebarNav'
 import NotificationCentre from '@shared/components/NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
 import Avatar from '@shared/components/Avatar'
@@ -20,8 +21,9 @@ import CallOverlay from '@crm/calls/components/CallOverlay'
 import Swal from 'sweetalert2'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
+import { findFactoryPage, resolveFactoryHome } from '@shared/utils/factoryNav'
 import { HOSPITAL_NAV, resolveHospitalHome } from '@shared/utils/hospitalNav'
-import { canAccessCrmModule, canAccessHospitalModule, canAccessHrmsModule, isLimitedToHospital, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
+import { canAccessCrmModule, canAccessFactoryModule, canAccessHospitalModule, canAccessHrmsModule, isLimitedToHospital, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
 import VLogoLoader from '@shared/components/VLogoLoader'
@@ -65,6 +67,7 @@ export default function AppLayout() {
   const showCrmModule = canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)
   const showHrmsModule = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
   const showHospitalModule = canAccessHospitalModule(profile ?? null, hasPermission, hasFeature)
+  const showFactoryModule = canAccessFactoryModule(profile ?? null, hasPermission, hasFeature)
   // A login for the hospital alone has no other module to switch to.
   const hospitalOnly = isLimitedToHospital(profile ?? null, hasPermission, hasFeature, can)
   const showAccountsModule = !hospitalOnly
@@ -72,7 +75,8 @@ export default function AppLayout() {
     Number(showCrmModule) +
     Number(showHrmsModule) +
     Number(showAccountsModule) +
-    Number(showHospitalModule)
+    Number(showHospitalModule) +
+    Number(showFactoryModule)
   const showModuleToggle =
     !hospitalOnly &&
     (visibleModuleCount > 1 || (profile?.role === 'administrator' && availableOrgsCount > 1))
@@ -114,6 +118,8 @@ export default function AppLayout() {
     if (path === '/whatsapp') return 'WhatsApp'
     const hospitalPage = HOSPITAL_NAV.flatMap(({ items }) => items).find(({ to }) => to === path)
     if (hospitalPage) return hospitalPage.label
+    const factoryPage = findFactoryPage(path)
+    if (factoryPage) return factoryPage.label
     if (path === '/dashboard') return 'Dashboard'
     if (path.includes('/inventory/dashboard')) return 'Inventory Dashboard'
     if (path === '/hrms' || path === '/hrms/') return 'HRMS Dashboard'
@@ -541,6 +547,14 @@ export default function AppLayout() {
           </aside>
         )}
 
+        {activeModule === 'factory' && (
+          <aside
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[45] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+          >
+            <FactorySidebarNav isMobile={false} />
+          </aside>
+        )}
+
         
         {sidebarOpen && (
           <div className="fixed inset-0 z-[100] lg:hidden">
@@ -597,6 +611,8 @@ export default function AppLayout() {
                   <AccountsSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 ) : activeModule === 'hospital' ? (
                   <HospitalSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
+                ) : activeModule === 'factory' ? (
+                  <FactorySidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 ) : (
                   <SidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 )}
@@ -654,9 +670,11 @@ export default function AppLayout() {
                           ? 'fa-solid fa-wallet'
                           : activeModule === 'hospital'
                             ? 'fa-solid fa-house-medical'
-                            : isHRMSModule
-                              ? 'fas fa-user-tie'
-                              : 'fas fa-briefcase'
+                            : activeModule === 'factory'
+                              ? 'fa-solid fa-industry'
+                              : isHRMSModule
+                                ? 'fas fa-user-tie'
+                                : 'fas fa-briefcase'
                       } text-[11px] text-primary`}
                       aria-hidden
                     />
@@ -665,9 +683,11 @@ export default function AppLayout() {
                         ? 'Accounts'
                         : activeModule === 'hospital'
                           ? 'Hospital'
-                          : isHRMSModule
-                            ? 'HRMS'
-                            : 'CRM'}
+                          : activeModule === 'factory'
+                            ? 'Factory'
+                            : isHRMSModule
+                              ? 'HRMS'
+                              : 'CRM'}
                     </span>
                     <i
                       className={`fa-solid fa-chevron-down text-[9px] text-neutral-400 transition-transform duration-150 ${
@@ -784,6 +804,30 @@ export default function AppLayout() {
                             <span>Hospital</span>
                           </span>
                           {activeModule === 'hospital' && <i className="fa-solid fa-check text-[10px]" aria-hidden />}
+                        </button>
+                      )}
+
+                      {showFactoryModule && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          title="Switch to Factory"
+                          onClick={async () => {
+                            setModuleMenuOpen(false)
+                            const ok = await attemptNavigation(resolveFactoryHome(hasPermission) ?? '/factory')
+                            if (ok) setActiveModule('factory')
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                            activeModule === 'factory'
+                              ? 'bg-primary/10 text-primary font-semibold'
+                              : 'text-neutral-700 hover:bg-neutral-100'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <i className="fa-solid fa-industry w-4 text-center text-[11px]" aria-hidden />
+                            <span>Factory</span>
+                          </span>
+                          {activeModule === 'factory' && <i className="fa-solid fa-check text-[10px]" aria-hidden />}
                         </button>
                       )}
 
@@ -930,6 +974,7 @@ export default function AppLayout() {
               hrms: showHrmsModule,
               accounts: showAccountsModule,
               hospital: showHospitalModule,
+              factory: showFactoryModule,
             }}
             onSelect={async (path, mod) => {
               const ok = await attemptNavigation(path)

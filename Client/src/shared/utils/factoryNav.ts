@@ -1,0 +1,77 @@
+import type { OrganizationPermission } from '@shared/types/user'
+
+/**
+ * Every factory screen: its name, where it is, and who may open it. The
+ * sidebar, quick search, tab titles, route guard and landing page read this.
+ */
+export interface FactoryNavItem {
+  to: string
+  label: string
+  icon: string
+  /** Any one of these opens the screen. */
+  permissions: OrganizationPermission[]
+  shortcut?: string
+  end?: boolean
+  keywords?: string
+}
+
+export interface FactoryNavSection {
+  id: string
+  title: string
+  shortLabel: string
+  icon: string
+  items: FactoryNavItem[]
+}
+
+type PermissionCheck = (permission: OrganizationPermission) => boolean
+
+const VIEW: OrganizationPermission[] = ['access_factory', 'manage_factory_store', 'manage_factory']
+const MANAGE: OrganizationPermission[] = ['manage_factory']
+
+export const FACTORY_NAV: FactoryNavSection[] = [
+  {
+    id: 'stock',
+    title: 'STOCK & BUYING',
+    shortLabel: 'Stock',
+    icon: 'fa-solid fa-boxes-stacked',
+    items: [
+      { to: '/factory/dashboard', label: 'Factory Dashboard', shortcut: 'F2', icon: 'fa-solid fa-gauge-high', end: true, permissions: VIEW, keywords: 'home overview' },
+      { to: '/factory/stock', label: 'Stock', shortcut: 'F3', icon: 'fa-solid fa-boxes-stacked', end: true, permissions: VIEW, keywords: 'inventory balance low ledger' },
+      { to: '/factory/purchase-orders', label: 'Purchase Orders', shortcut: 'F4', icon: 'fa-solid fa-cart-shopping', end: true, permissions: VIEW, keywords: 'po buy supplier vendor' },
+      { to: '/factory/goods-receipts', label: 'Goods Receipts', shortcut: 'F5', icon: 'fa-solid fa-truck-ramp-box', end: true, permissions: VIEW, keywords: 'grn receive inward' },
+      { to: '/factory/material-issues', label: 'Material Issues', shortcut: 'F6', icon: 'fa-solid fa-dolly', end: true, permissions: VIEW, keywords: 'outward department consume' },
+      { to: '/factory/stock-counts', label: 'Stock Counts', icon: 'fa-solid fa-clipboard-check', end: true, permissions: VIEW, keywords: 'physical verification adjust' },
+    ],
+  },
+  {
+    id: 'setup',
+    title: 'LISTS & SETTINGS',
+    shortLabel: 'Setup',
+    icon: 'fa-solid fa-sliders',
+    items: [
+      { to: '/factory/materials', label: 'Materials', icon: 'fa-solid fa-layer-group', end: true, permissions: VIEW, keywords: 'items leather sole import excel' },
+      { to: '/factory/stores', label: 'Stores', icon: 'fa-solid fa-warehouse', end: true, permissions: VIEW, keywords: 'godown location place' },
+      { to: '/factory/settings', label: 'Factory Settings', icon: 'fa-solid fa-gear', end: true, permissions: MANAGE, keywords: 'units categories fields' },
+    ],
+  },
+]
+
+const ALL_ITEMS = FACTORY_NAV.flatMap((section) => section.items)
+
+export const findFactoryPage = (pathname: string) => ALL_ITEMS.find(({ to }) => to === pathname)
+
+export function visibleFactoryNav(hasPermission: PermissionCheck): FactoryNavSection[] {
+  return FACTORY_NAV.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => item.permissions.some(hasPermission)),
+  })).filter((section) => section.items.length > 0)
+}
+
+export function canOpenFactoryPath(pathname: string, hasPermission: PermissionCheck): boolean {
+  return findFactoryPage(pathname)?.permissions.some(hasPermission) ?? false
+}
+
+/** The first factory screen this person can use, or null if there is none. */
+export function resolveFactoryHome(hasPermission: PermissionCheck): string | null {
+  return ALL_ITEMS.find((item) => item.permissions.some(hasPermission))?.to ?? null
+}

@@ -46,6 +46,9 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     if (pathname.startsWith('/hospital')) {
       return 'hospital'
     }
+    if (pathname.startsWith('/factory')) {
+      return 'factory'
+    }
     return 'crm'
   }, [])
 

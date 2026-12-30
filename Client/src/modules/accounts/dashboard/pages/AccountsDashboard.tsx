@@ -19,6 +19,7 @@ const SOURCE_BADGE: Record<AccSourceModule, { label: string; cls: string }> = {
   crm: { label: 'CRM', cls: 'bg-sky-50 text-sky-700' },
   hrms: { label: 'HRMS', cls: 'bg-violet-50 text-violet-700' },
   hospital: { label: 'Hospital', cls: 'bg-emerald-50 text-emerald-700' },
+  factory: { label: 'Factory', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
 };
 
 export const AccountsDashboard: React.FC = () => {
