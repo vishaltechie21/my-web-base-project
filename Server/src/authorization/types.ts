@@ -19,6 +19,8 @@ export interface AuthContext {
   legacyRole: string;
   permissions: string[];
   features: string[];
+  /** Switched off for the whole organization by the administrator. */
+  blockedPermissions?: string[] | null;
   isApproved: boolean | null;
 }
 

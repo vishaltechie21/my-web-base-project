@@ -6,6 +6,7 @@ import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
 import { FEATURE_PERMISSION_BYPASS } from '@shared/utils/routeAccessConfig'
 import { evaluateModuleAction } from '@shared/utils/moduleActionMap'
+import { ownerOpensModule } from '@shared/utils/permissions'
 import { passesFeatureRouteGate, isPersonalHrmsSelfServiceFeature } from '@shared/utils/featureAccess'
 import { hasPersonalHrmsEntitlement, resolveDashboardRoute } from '@shared/utils/resolveHomeRoute'
 import type { CRMFeature, OrganizationPermission } from '@shared/types/user'
@@ -86,6 +87,11 @@ export function AuthorizedRoute({
     return fallback ?? <Navigate to="/login" replace />
   }
 
+  // An administrator manages every organization, so no page is closed to them.
+  if (profile.role === 'administrator') {
+    return <>{children}</>
+  }
+
   const hasPersonalHrms = hasPersonalHrmsEntitlement(profile, hasFeature)
   const isPersonalSelfService =
     hasPersonalHrms && (!feature || isPersonalHrmsSelfServiceFeature(feature))
@@ -101,16 +107,16 @@ export function AuthorizedRoute({
     Boolean(module && action) &&
     evaluateModuleAction(module!, action!, hasPermission)
 
+  const ownerOpens = feature !== undefined && profile.role === 'organization' && ownerOpensModule(feature, hasFeature)
+
   if (feature && !passesFeatureRouteGate(feature, hasFeature, hasPermission, bypassKeys)) {
-    if (profile.role === 'administrator') {
-      // Bypass feature check for administrator
-    } else if (feature === 'units' && profile.role === 'organization') {
+    if (feature === 'units' && ownerOpens) {
       // Bypass units feature check for org role
-    } else if (feature === 'integrations' && profile.role === 'organization') {
+    } else if (feature === 'integrations' && ownerOpens) {
       // Bypass integrations feature check for org role
     } else if (feature === 'support_tickets' && (profile.role === 'organization' || hasPermission('module_access_support_tickets') || hasPermission('access_support_tickets') || hasPermission('create_support_ticket') || hasPermission('resolve_support_ticket'))) {
       // Bypass support_tickets feature gate for organization role and any user with support ticket permissions
-    } else if (feature === 'hrms_payroll' && (profile.role === 'organization' || profile.role === 'hr' || hasPermission('manage_payroll_management') || hasPermission('view_payroll') || hasPermission('configure_payroll') || hasPermission('generate_payroll') || hasPermission('approve_payroll_admin') || hasPermission('approve_payroll_org'))) {
+    } else if (feature === 'hrms_payroll' && (ownerOpens || profile.role === 'hr' || hasPermission('manage_payroll_management') || hasPermission('view_payroll') || hasPermission('configure_payroll') || hasPermission('generate_payroll') || hasPermission('approve_payroll_admin') || hasPermission('approve_payroll_org'))) {
       // Bypass hrms_payroll feature check for organization, hr, or users with payroll permissions
     } else {
       return fallback ?? <Navigate to={dashboardRoute} replace />

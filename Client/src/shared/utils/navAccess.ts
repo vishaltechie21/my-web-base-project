@@ -1,4 +1,5 @@
 import type { CrmUserProfile } from '@shared/types/user';
+import { isSwitchedOff, ownerOpensModule } from './permissions';
 import { hasTeamAdminPermission } from './teamAccess';
 import {
   canUserViewInventoryDashboard,
@@ -36,6 +37,7 @@ export function getSidebarAccess(
 ) {
   const role = profile?.role;
   const isSystemAdmin = role === 'administrator';
+  const ownerOpens = (feature: CRMFeature) => role === 'organization' && ownerOpensModule(feature, hasFeature);
 
   const canAccessLeads = !isSystemAdmin && canUserViewLeads(profile, hasPermission, hasFeature);
   const showOpenTasks = !isSystemAdmin && canUserViewOpenTasks(profile, hasPermission, hasFeature);
@@ -94,16 +96,18 @@ export function getSidebarAccess(
 
   const canAccessWhatsapp =
     !isSystemAdmin &&
-    (role === 'organization' || (hasFeature('integrations') && can('integrations', 'whatsapp')));
+    ((ownerOpens('integrations') && !isSwitchedOff('access_whatsapp')) ||
+      (hasFeature('integrations') && can('integrations', 'whatsapp')));
   const canAccessGoogleAds =
     !isSystemAdmin &&
-    (role === 'organization' || (hasFeature('integrations') && can('integrations', 'google_ads')));
+    ((ownerOpens('integrations') && !isSwitchedOff('access_google_ads')) ||
+      (hasFeature('integrations') && can('integrations', 'google_ads')));
 
   const showOrgSection = isSystemAdmin;
 
   const hasInventoryManagementFeature =
     !isSystemAdmin &&
-    (role === 'organization' ||
+    (ownerOpens('units') ||
     canAccessFeatureModule('units', hasFeature, hasPermission) ||
     hasPermission('module_access_inventory') ||
     hasPermission('access_units_table_view') ||

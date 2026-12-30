@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useProfile } from './useProfile'
-import { supabase } from '@core/supabase/client'
+import { SessionContextApi } from '@core/auth/sessionContextService'
 import type { CrmUserProfile } from '@shared/types/user'
 
 /**
@@ -28,31 +28,18 @@ export function useHRMSOrganization() {
           let loadedOrg: CrmUserProfile | null = null
 
           if (savedOrgId) {
-            const { data: orgData, error } = await supabase
-              .from('users')
-              .select('*')
-              .eq('id', savedOrgId)
-              .eq('role', 'organization')
-              .maybeSingle()
-            
-            if (!error && orgData) {
-              loadedOrg = orgData as unknown as CrmUserProfile
-            } else {
+            loadedOrg = await SessionContextApi.getOrganizationProfile(savedOrgId).catch(() => null)
+            if (!loadedOrg) {
               localStorage.removeItem('hrms_selected_organization_id')
             }
           }
 
           // If no organization is loaded from saved session, try to auto-select the first one
           if (!loadedOrg) {
-            const { data: orgs, error } = await supabase
-              .from('users')
-              .select('*')
-              .eq('role', 'organization')
-              .order('created_at', { ascending: true })
-
-            if (!error && orgs && orgs.length > 0) {
-              loadedOrg = orgs[0] as unknown as CrmUserProfile
-              localStorage.setItem('hrms_selected_organization_id', loadedOrg.id)
+            const [first] = await SessionContextApi.listOrganizationsSummary()
+            if (first) {
+              loadedOrg = await SessionContextApi.getOrganizationProfile(first.id)
+              localStorage.setItem('hrms_selected_organization_id', first.id)
             }
           }
 
@@ -62,18 +49,7 @@ export function useHRMSOrganization() {
           setSelectedOrg(profile)
         } else if (profile.organization_id) {
           // Other roles use their organization_id
-          const { data: orgData, error } = await supabase
-            .from('users')
-            .select('*')
-            .eq('id', profile.organization_id)
-            .eq('role', 'organization')
-            .single()
-          
-          if (!error && orgData) {
-            setSelectedOrg(orgData as unknown as CrmUserProfile)
-          } else {
-            setSelectedOrg(null)
-          }
+          setSelectedOrg(await SessionContextApi.getOrganizationProfile(profile.organization_id))
         } else {
           setSelectedOrg(null)
         }

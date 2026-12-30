@@ -31,6 +31,7 @@ export class AuthV2Controller {
           account_class: ctx.accountClass,
           designation_id: ctx.designationId,
           legacy_permissions: legacyPermissions,
+          blocked_permissions: ctx.blockedPermissions ?? null,
           features: ctx.features,
         },
       });

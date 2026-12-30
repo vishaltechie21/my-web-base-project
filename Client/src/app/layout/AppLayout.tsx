@@ -109,7 +109,6 @@ export default function AppLayout() {
 
   const pageHint = useMemo(() => {
     const path = location.pathname
-    if (path.startsWith('/organizations/') && path.endsWith('/team')) return 'My Organization'
     const adminPage = adminPageInfo(path)
     if (adminPage) return adminPage.title
     if (path === '/whatsapp') return 'WhatsApp'

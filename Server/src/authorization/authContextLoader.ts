@@ -4,6 +4,7 @@ import type { AuthContext, OrgAuthMode } from './types.js';
 import { inferAccountClassFromLegacyRole } from './accountClass.js';
 import { mapLegacyRoleToSystemRole } from './systemRoleMap.js';
 import { parseAuthMode } from './authMode.js';
+import { readBlockedPermissions } from './blockedPermissions.js';
 import { UserProvisioningService } from './UserProvisioningService.js';
 import { resolveMemberEntitlements } from './roleEntitlementDefaults.js';
 
@@ -21,12 +22,16 @@ interface UserAuthRow {
 }
 
 const ORG_ENTITLEMENTS_TTL_MS = 5 * 60 * 1000;
-const AUTH_MODE_TTL_MS = 5 * 60 * 1000;
+const ORG_SETTINGS_TTL_MS = 5 * 60 * 1000;
 
 const orgEntitlementsCache = new TtlCache<{ permissions: string[]; features: string[] }>(
   ORG_ENTITLEMENTS_TTL_MS
 );
-const authModeCache = new TtlCache<{ mode: OrgAuthMode; failed: boolean }>(AUTH_MODE_TTL_MS);
+const orgSettingsCache = new TtlCache<{
+  mode: OrgAuthMode;
+  blockedPermissions: string[] | null;
+  failed: boolean;
+}>(ORG_SETTINGS_TTL_MS);
 
 function getOrgEntitlements(
   organizationId: string
@@ -158,6 +163,10 @@ async function readAuthContext(
   }
 
   const { permissions, features } = resolveEffectiveEntitlements(row, orgEntitlements);
+  const blockedPermissions =
+    orgIdForMerge && legacyRole !== 'administrator'
+      ? (await getOrgSettings(String(orgIdForMerge))).blockedPermissions
+      : null;
 
   const authContext: AuthContext = {
     userId: row.id,
@@ -168,20 +177,17 @@ async function readAuthContext(
     designationId: row.designation_id ?? null,
     managerId: row.manager_id ?? null,
     legacyRole,
-    permissions,
+    permissions: permissions.filter((permission) => !blockedPermissions?.includes(permission)),
     features,
+    blockedPermissions,
     isApproved: row.is_approved,
   };
 
   return authContext;
 }
 
-export async function getOrganizationAuthMode(organizationId: string | null): Promise<OrgAuthMode> {
-  if (!organizationId) {
-    return 'legacy_only';
-  }
-
-  const { mode } = await authModeCache.get(
+function getOrgSettings(organizationId: string) {
+  return orgSettingsCache.get(
     organizationId,
     async () => {
       const { data, error } = await supabase
@@ -196,17 +202,29 @@ export async function getOrganizationAuthMode(organizationId: string | null): Pr
           settings && typeof settings === 'object'
             ? parseAuthMode((settings as Record<string, unknown>).auth_mode)
             : 'legacy_only',
+        blockedPermissions: readBlockedPermissions(settings),
         failed: Boolean(error),
       };
     },
     // One failed query must not downgrade the organization for five minutes.
     (result) => !result.failed
   );
-  return mode;
+}
+
+export async function getOrganizationAuthMode(organizationId: string | null): Promise<OrgAuthMode> {
+  if (!organizationId) {
+    return 'legacy_only';
+  }
+  return (await getOrgSettings(organizationId)).mode;
+}
+
+/** What the administrator switched off for the organization. */
+export async function getOrganizationBlockedPermissions(organizationId: string | null): Promise<string[]> {
+  return (organizationId && (await getOrgSettings(organizationId)).blockedPermissions) || [];
 }
 
 export function clearAuthorizationCaches(): void {
   userAuthContextCache.clear();
   orgEntitlementsCache.clear();
-  authModeCache.clear();
+  orgSettingsCache.clear();
 }

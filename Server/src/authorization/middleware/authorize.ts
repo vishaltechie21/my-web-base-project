@@ -1,9 +1,13 @@
 import type { Response, NextFunction } from 'express';
 import type { CustomRequest } from '../../middleware/auth.js';
-import { loadAuthContext, getOrganizationAuthMode } from '../authContextLoader.js';
+import {
+  loadAuthContext,
+  getOrganizationAuthMode,
+  getOrganizationBlockedPermissions,
+} from '../authContextLoader.js';
 import { AuthorizationService } from '../AuthorizationService.js';
 import { shouldEnforceNewAuthorization } from '../authMode.js';
-import { hasModuleActionMapping } from '../moduleActionMap.js';
+import { getLegacyPermissionsForModuleAction, hasModuleActionMapping } from '../moduleActionMap.js';
 
 export interface AuthorizeOptions {
   /**
@@ -11,6 +15,26 @@ export interface AuthorizeOptions {
    * `authorize` otherwise lets every signed-in user through.
    */
   alwaysEnforce?: boolean;
+}
+
+const SWITCHED_OFF_MESSAGE = 'This is switched off for your organization. Ask the administrator.';
+
+/**
+ * True when an administrator switched off every way into these actions for the
+ * organization. That counts in the legacy auth modes too, which check nothing else.
+ */
+async function isSwitchedOff(
+  req: CustomRequest,
+  organizationId: string | null,
+  actions: Array<{ module: string; action: string }>
+): Promise<boolean> {
+  if (req.userRole === 'administrator') return false;
+  const blocked = await getOrganizationBlockedPermissions(organizationId);
+  if (blocked.length === 0) return false;
+  return actions.every(({ module, action }) => {
+    const permissions = getLegacyPermissionsForModuleAction(module, action);
+    return permissions.length > 0 && permissions.every((permission) => blocked.includes(permission));
+  });
 }
 
 export function authorize(module: string, action: string, options: AuthorizeOptions = {}) {
@@ -26,6 +50,10 @@ export function authorize(module: string, action: string, options: AuthorizeOpti
         const mode = await getOrganizationAuthMode(orgId ?? null);
 
         if (!shouldEnforceNewAuthorization(mode)) {
+          if (await isSwitchedOff(req, orgId ?? null, [{ module, action }])) {
+            res.status(403).json({ success: false, error: SWITCHED_OFF_MESSAGE });
+            return;
+          }
           next();
           return;
         }
@@ -77,6 +105,10 @@ export function authorizeAny(
         const mode = await getOrganizationAuthMode(orgId ?? null);
 
         if (!shouldEnforceNewAuthorization(mode)) {
+          if (await isSwitchedOff(req, orgId ?? null, modules)) {
+            res.status(403).json({ success: false, error: SWITCHED_OFF_MESSAGE });
+            return;
+          }
           next();
           return;
         }

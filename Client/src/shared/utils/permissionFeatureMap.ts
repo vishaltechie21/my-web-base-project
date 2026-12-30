@@ -130,6 +130,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   edit_unit_resell: 'units',
   edit_timeline_resell: 'units',
   can_export_units: 'units',
+  access_units_table_view: 'units',
   access_units_grid_view: 'units',
   view_own_held_units: 'units',
   view_own_strong_held_units: 'units',

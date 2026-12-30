@@ -1524,8 +1524,8 @@ export class UserController {
       const {
         documents,
         password,
-        permissions,
-        features,
+        permissions: sentPermissions,
+        features: sentFeatures,
         designation,
         reporting_manager_id,
         hr_manager_id,
@@ -1572,6 +1572,10 @@ export class UserController {
       }
       // The edit form posts every field back, so only an actual change of role
       // or organization counts as an assignment.
+      // An owner must not give its own organization more than the administrator did.
+      const mayChangeAccess = callerRole === 'administrator' || existingUser.role !== 'organization';
+      const permissions = mayChangeAccess ? sentPermissions : undefined;
+      const features = mayChangeAccess ? sentFeatures : undefined;
       const roleChanged =
         role !== undefined && normalizeRole(role) !== normalizeRole(existingUser.role);
       const organizationChanged =
@@ -2476,6 +2480,10 @@ export class UserController {
       }
 
       const { userId: queryUserId } = req.query;
+      if (!targetOrgId && !queryUserId) {
+        res.status(400).json({ success: false, error: 'Choose a user first' });
+        return;
+      }
 
       // Update all users of the specified role within the organization, 
       // or a specific user if userId is provided
@@ -2487,6 +2495,10 @@ export class UserController {
         query = query.eq('id', queryUserId);
       } else {
         query = query.eq('role', role).eq('organization_id', targetOrgId);
+      }
+      if (userRole !== 'administrator') {
+        // Only its own team, and never the owner: that is up to the administrator.
+        query = query.eq('organization_id', targetOrgId).neq('role', 'organization');
       }
 
       const { data, error } = await query.select('id, name, email, role, permissions');

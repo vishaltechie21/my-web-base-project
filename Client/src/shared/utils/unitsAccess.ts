@@ -1,4 +1,5 @@
 import type { CrmUserProfile, CRMFeature, OrganizationPermission } from '@shared/types/user';
+import { isSwitchedOff, ownerOpensModule } from './permissions';
 import { getRoleBasedRoute } from './roleBasedRoutes';
 
 type PermissionCheck = (permission: OrganizationPermission) => boolean;
@@ -28,8 +29,11 @@ export function canUserViewInventoryDashboard(
 ): boolean {
   if (!profile) return false;
   if (!hasFeature('units')) return false;
-  if (profile.role === 'administrator' || profile.role === 'organization') {
+  if (profile.role === 'administrator') {
     return true;
+  }
+  if (profile.role === 'organization') {
+    return !isSwitchedOff('access_inventory_dashboard');
   }
   return hasPermission('access_inventory_dashboard');
 }
@@ -63,7 +67,7 @@ export function canUserViewInventoryProjects(
     return false;
   }
   if (profile.role === 'organization') {
-    return true;
+    return ownerOpensModule('units', hasFeature);
   }
   return hasUnitsModuleAccess(hasPermission, hasFeature, can);
 }
@@ -82,7 +86,7 @@ export function canUserViewOverdueUnits(
     return hasFeature('units');
   }
   if (profile.role === 'organization') {
-    return true;
+    return ownerOpensModule('units', hasFeature);
   }
   return can('units', 'view') || hasPermission('module_access_inventory');
 }
@@ -92,7 +96,7 @@ export function canUserViewOverduePriceUnits(
   hasPermission: PermissionCheck
 ): boolean {
   if (profile?.role === 'organization') {
-    return true;
+    return !isSwitchedOff('can_see_overdue_price');
   }
   return hasPermission('can_see_overdue_price');
 }

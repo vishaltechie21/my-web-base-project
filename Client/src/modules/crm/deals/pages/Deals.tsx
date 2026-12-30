@@ -1359,7 +1359,7 @@ export default function Deals() {
                   )}
                 </div>
                 <div className="flex items-center space-x-2 sm:ml-4">
-                  {(profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('export_deals')) && (
+                  {hasPermission('export_deals') && (
                     <button
                       onClick={() => handleExportFilteredResults('csv')}
                       className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"

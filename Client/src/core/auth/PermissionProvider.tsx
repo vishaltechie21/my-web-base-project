@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import type { OrganizationPermission } from '@shared/types/user'
 import {
+  administratorHasPermission,
   hasPermissionSync,
   getUserPermissions,
   getEffectivePermissionsSync,
@@ -85,6 +86,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
   }, [user, useServerBundle, loadPermissions])
 
   const checkPermission = useCallback((permission: OrganizationPermission): boolean => {
+    if (user?.role === 'administrator') return administratorHasPermission(permission)
     if (useServerBundle && bundle) {
       if (bundle.legacy_permissions.includes(permission)) {
         return true

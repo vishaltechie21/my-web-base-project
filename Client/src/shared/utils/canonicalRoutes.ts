@@ -97,6 +97,19 @@ const ROLE_PATH_TO_CANONICAL: Record<string, string> = {
   '/organization/integrations/whatsapp/demo-chat': '/integrations/whatsapp/demo-chat',
 };
 
+/** Pages an administrator has under /superadmin. Everything else has one address for every role. */
+const ADMINISTRATOR_PAGES = [
+  '/dashboard',
+  '/users',
+  '/channel-partners',
+  '/independent-team',
+  '/analytics',
+  '/leads',
+  '/inventory/dashboard',
+  '/inventory/overdue-units',
+  '/inventory/overdue-price-units',
+];
+
 function stripQuery(path: string): { pathname: string; search: string } {
   const q = path.indexOf('?');
   if (q === -1) {
@@ -118,6 +131,7 @@ function shouldPreserveRolePrefixedPath(
   if (role === 'administrator') {
     return (
       pathname.startsWith('/superadmin') ||
+      pathname.startsWith('/organization/analytics/') ||
       pathname === '/organizations' ||
       pathname.startsWith('/organizations/')
     );
@@ -127,7 +141,9 @@ function shouldPreserveRolePrefixedPath(
       pathname === '/organization/dashboard' ||
       pathname.startsWith('/organization/integrations') ||
       pathname === '/organization/calls/live' ||
-      pathname === '/organization/analytics' ||
+      pathname.startsWith('/organization/analytics') ||
+      pathname === '/organization/channel-partners' ||
+      pathname === '/organization/independent-team' ||
       pathname === '/organization/team/create'
     );
   }
@@ -192,15 +208,11 @@ export function getCanonicalRoute(
   const { pathname, search } = stripQuery(path);
 
   if (role === 'administrator') {
-    if (pathname === '/dashboard') return `/superadmin/dashboard${search}`;
-    if (pathname === '/organizations') return `/superadmin/organizations${search}`;
-    if (pathname === '/organizations/create') return `/superadmin/organizations/create${search}`;
-    if (pathname === '/organizations/tokens') return `/superadmin/organizations/tokens${search}`;
-    if (pathname === '/inventory/dashboard') return `/superadmin/inventory/dashboard${search}`;
-    if (pathname.startsWith('/inventory')) {
-      return `/superadmin${pathname}${search}`;
-    }
-    if (pathname === '/leads' || pathname.startsWith('/leads/')) {
+    if (
+      ADMINISTRATOR_PAGES.includes(pathname) ||
+      pathname === '/organizations' ||
+      pathname.startsWith('/organizations/')
+    ) {
       return `/superadmin${pathname}${search}`;
     }
   }
@@ -208,6 +220,9 @@ export function getCanonicalRoute(
   if (role === 'organization') {
     if (pathname === '/dashboard') return `/organization/dashboard${search}`;
     if (pathname === '/my-organization') return `/organization/team${search}`;
+    if (pathname === '/channel-partners' || pathname === '/independent-team') {
+      return `/organization${pathname}${search}`;
+    }
     if (pathname.startsWith('/integrations/')) {
       return `/organization${pathname}${search}`;
     }

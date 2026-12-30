@@ -1,11 +1,13 @@
 import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '@shared/types/user';
 import { canAccessFeatureModule, canViewFeatureModule } from './featureAccess';
+import { isSwitchedOff } from './permissions';
 import { hasTeamVisibility } from './teamVisibility';
 
 function isOrgOrAdmin(profile: CrmUserProfile): boolean {
   return profile.role === 'organization' || profile.role === 'administrator';
 }
 
+/** `viewPermissions` starts with the page's own permission: switched off, nobody in the organization opens it. */
 function memberCanViewModule(
   profile: CrmUserProfile,
   feature: CRMFeature,
@@ -13,11 +15,17 @@ function memberCanViewModule(
   hasFeature: (feature: CRMFeature) => boolean,
   viewPermissions: OrganizationPermission[]
 ): boolean {
-  if (isOrgOrAdmin(profile)) {
-    return hasFeature(feature);
-  }
   if (!hasFeature(feature)) {
     return false;
+  }
+  if (profile.role === 'administrator') {
+    return true;
+  }
+  if (isSwitchedOff(viewPermissions[0])) {
+    return false;
+  }
+  if (profile.role === 'organization') {
+    return true;
   }
   if (viewPermissions.some((p) => hasPermission(p))) {
     return true;
@@ -59,8 +67,8 @@ export function canUserViewLeadProfile(
   if (!canUserViewLeads(profile, hasPermission, hasFeature)) {
     return false;
   }
-  if (isOrgOrAdmin(profile)) {
-    return true;
+  if (profile.role === 'organization') {
+    return !isSwitchedOff('access_lead_profile');
   }
   return hasPermission('access_lead_profile');
 }
@@ -125,7 +133,7 @@ export function canUserExportLeads(
     return false;
   }
   if (profile.role === 'organization') {
-    return true;
+    return !isSwitchedOff('export_leads');
   }
   return hasPermission('export_leads');
 }
@@ -163,8 +171,11 @@ export function canUserViewTaskPerformance(
   if (!profile) return false;
   if (!hasFeature('tasks')) return false;
 
-  if (isOrgOrAdmin(profile)) {
+  if (profile.role === 'administrator') {
     return true;
+  }
+  if (profile.role === 'organization') {
+    return !isSwitchedOff('access_task_performance');
   }
 
   const hasTeam =
@@ -192,7 +203,7 @@ export function canUserCreateTask(
     return false;
   }
   if (profile.role === 'organization') {
-    return true;
+    return !isSwitchedOff('create_task');
   }
   return hasPermission('create_task');
 }
@@ -236,7 +247,8 @@ export function canUserViewLiveCalls(
 ): boolean {
   if (!profile) return false;
   if (!hasFeature('calling')) return false;
-  if (isOrgOrAdmin(profile)) return true;
+  if (profile.role === 'administrator') return true;
+  if (profile.role === 'organization') return !isSwitchedOff('access_live_calls');
   return hasPermission('access_live_calls');
 }
 
@@ -316,7 +328,7 @@ export function canUserViewWonDeals(
     return false;
   }
   if (profile.role === 'organization') {
-    return true;
+    return !isSwitchedOff('access_won_deals');
   }
   return hasPermission('access_won_deals');
 }
@@ -331,7 +343,7 @@ export function canUserViewLostDeals(
     return false;
   }
   if (profile.role === 'organization') {
-    return true;
+    return !isSwitchedOff('access_lost_deals');
   }
   return hasPermission('access_lost_deals');
 }
@@ -346,7 +358,7 @@ export function canUserViewReopenRequests(
     return false;
   }
   if (profile.role === 'organization') {
-    return true;
+    return !isSwitchedOff('access_reopen_requests');
   }
   return hasPermission('access_reopen_requests');
 }

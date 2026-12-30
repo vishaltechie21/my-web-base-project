@@ -1,9 +1,16 @@
-import { useState, useEffect } from 'react';
-import { supabase } from '@core/supabase/client';
-import { useProfile } from '@shared/hooks/useProfile';
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
 import Swal from 'sweetalert2';
 import { API_BASE_URL } from '@core/http/api';
-import { Button, DataTable, PageHeader, type DataTableColumn } from '@shared/components/ui';
+import { Alert, Button, DataTable, PageHeader, type DataTableColumn } from '@shared/components/ui';
+import { errorMessage } from '@shared/utils/errorMessage';
+import {
+  ORGANIZATIONS_KEY,
+  OrganizationAdminApi,
+  useManagedOrganizations,
+  type ManagedOrganization,
+} from '../api/organizationAdminApi';
 
 const webhookUrl = (token: string) => `${API_BASE_URL}/webhook/google-ads/${token}`;
 
@@ -14,108 +21,42 @@ const STEPS = [
   'Send one test entry and check that the lead appears in its CRM.',
 ];
 
-interface OrganizationToken {
-  id: string;
-  name: string;
-  email: string;
-  organization_token: string | null;
-  created_at: string;
-}
-
 export default function OrganizationTokens() {
-
-  const { data: profile } = useProfile();
-  const [organizations, setOrganizations] = useState<OrganizationToken[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { data: organizations = [], isLoading, error, refetch } = useManagedOrganizations();
   const [generating, setGenerating] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (profile?.role === 'administrator') {
-      fetchOrganizations();
-    }
-  }, [profile]);
-
-  const fetchOrganizations = async () => {
+  const copy = async (text: string, message: string) => {
     try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('users')
-        .select('id, name, email, organization_token, created_at')
-        .eq('role', 'organization')
-        .order('name');
-
-      if (error) throw error;
-      setOrganizations(data || []);
-    } catch (error) {
-      console.error('Error fetching organizations:', error);
-      Swal.fire('Error', 'Failed to fetch organizations', 'error');
-    } finally {
-      setLoading(false);
+      await navigator.clipboard.writeText(text);
+      toast.success(message);
+    } catch {
+      toast.error('The browser did not allow copying. Select the text and copy it.');
     }
   };
 
-  const generateToken = async (organizationId: string, organizationName: string) => {
+  const generateToken = async (organization: ManagedOrganization) => {
+    setGenerating(organization.id);
     try {
-      setGenerating(organizationId);
-
-      // Generate a unique token
-      const tokenPrefix = organizationName.toLowerCase().replace(/[^a-z]/g, '').substring(0, 3);
-      const randomSuffix = Math.random().toString(36).substring(2, 10);
-      const newToken = `${tokenPrefix}_${randomSuffix}`;
-
-      // Check if token already exists
-      const { data: existingToken } = await supabase
-        .from('users')
-        .select('id')
-        .eq('organization_token', newToken)
-        .single();
-
-      if (existingToken) {
-        // If token exists, generate a new one
-        return generateToken(organizationId, organizationName);
-      }
-
-      // Update the organization with new token
-      const { error } = await supabase
-        .from('users')
-        .update({ organization_token: newToken })
-        .eq('id', organizationId);
-
-      if (error) throw error;
-
-      // Refresh the list
-      await fetchOrganizations();
-
-      Swal.fire({
-        title: 'Token Generated!',
-        html: `
-          <div class="text-left">
-            <p><strong>Organization:</strong> ${organizationName}</p>
-            <p><strong>Token:</strong> <code class="bg-neutral-100 px-2 py-1 rounded">${newToken}</code></p>
-            <p><strong>Integration URL:</strong></p>
-            <code class="bg-primary-100 px-2 py-1 rounded block mt-2">${webhookUrl(newToken)}</code>
-          </div>
-        `,
+      const { token } = await OrganizationAdminApi.createToken(organization.id);
+      await queryClient.invalidateQueries({ queryKey: ORGANIZATIONS_KEY });
+      const result = await Swal.fire({
+        title: 'Token created',
+        text: webhookUrl(token),
         icon: 'success',
-        confirmButtonText: 'Copy URL',
+        confirmButtonText: 'Copy address',
         showCancelButton: true,
-        cancelButtonText: 'Close'
-      }).then((result) => {
-        if (result.isConfirmed) {
-          navigator.clipboard.writeText(webhookUrl(newToken));
-          Swal.fire('Copied!', 'Integration URL copied to clipboard', 'success');
-        }
+        cancelButtonText: 'Close',
       });
-
+      if (result.isConfirmed) await copy(webhookUrl(token), 'Address copied');
     } catch (error) {
-      console.error('Error generating token:', error);
-      Swal.fire('Error', 'Failed to generate token', 'error');
+      toast.error(errorMessage(error, 'The token was not created'));
     } finally {
       setGenerating(null);
     }
   };
 
-  const copyIntegrationDetails = (organization: OrganizationToken) => {
+  const copyIntegrationDetails = (organization: ManagedOrganization) => {
     const integrationUrl = webhookUrl(organization.organization_token ?? '');
 
     const details = `
@@ -140,11 +81,10 @@ Example form:
 </form>
     `;
 
-    navigator.clipboard.writeText(details);
-    Swal.fire('Copied!', 'Integration details copied to clipboard', 'success');
+    void copy(details, 'Integration details copied');
   };
 
-  const columns: DataTableColumn<OrganizationToken>[] = [
+  const columns: DataTableColumn<ManagedOrganization>[] = [
     {
       key: 'name',
       header: 'Organization',
@@ -182,10 +122,23 @@ Example form:
         icon="fas fa-key"
       />
 
+      {error && (
+        <Alert
+          className="mb-3"
+          action={
+            <Button size="xs" variant="secondary" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          }
+        >
+          {errorMessage(error)}
+        </Alert>
+      )}
+
       <DataTable
         data={organizations}
         columns={columns}
-        loading={loading}
+        loading={isLoading}
         searchKeys={['name', 'email', 'organization_token']}
         searchPlaceholder="Search organization or token"
         emptyTitle="No organizations yet"
@@ -195,7 +148,7 @@ Example form:
               Copy
             </Button>
           ) : (
-            <Button size="xs" icon="fas fa-plus" loading={generating === org.id} onClick={() => void generateToken(org.id, org.name)}>
+            <Button size="xs" icon="fas fa-plus" loading={generating === org.id} onClick={() => void generateToken(org)}>
               Generate
             </Button>
           )

@@ -771,7 +771,7 @@ export default function CompletedCalls() {
                   )}
                 </div>
                 <div className="flex items-center space-x-2 sm:ml-4">
-                  {(user?.role === 'administrator' || user?.role === 'organization' || hasPermission('export_calls')) && (
+                  {hasPermission('export_calls') && (
                     <button
                       onClick={() => handleExportFilteredResults('csv')}
                       className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"

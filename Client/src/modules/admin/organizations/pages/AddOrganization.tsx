@@ -42,6 +42,7 @@ import PermissionChecklist from '../components/PermissionChecklist'
 import PersonFields from '../components/PersonFields'
 import TeamPlanner from '../components/TeamPlanner'
 import { useEmailAvailability } from '../hooks/useEmailAvailability'
+import { ORGANIZATIONS_KEY } from '../api/organizationAdminApi'
 import { permissionTabs } from '../utils/permissionGroups'
 import { EMPTY_PERSON, personError, type PersonValues } from '../utils/person'
 import { agentCount, teamError, type PlannedManager } from '../utils/teamPlan'
@@ -149,6 +150,8 @@ export default function AddOrganization() {
     cancelText: 'Cancel',
     icon: 'warning',
     onConfirm: () => false,
+    // Without this there is no Discard button, and no way off the page.
+    onDeny: () => undefined,
     beforeUnload: true,
   })
 
@@ -258,12 +261,13 @@ export default function AddOrganization() {
             if (!added.success || !added.manager) throw new Error(added.error || 'Failed to create the manager')
           } catch (error) {
             problems.push(`${manager.name.trim()} not added: ${errorMessage(error)}`)
-            if (nextPath === listPath) nextPath = `/organizations/${organizationId}`
+            if (nextPath === listPath) nextPath = `${listPath}/${organizationId}`
           }
         }
       }
 
       void queryClient.invalidateQueries({ queryKey: ['organizations-summary'] })
+      void queryClient.invalidateQueries({ queryKey: ORGANIZATIONS_KEY })
       toast.success(`${name} created`)
       problems.forEach((problem) => toast.warn(problem, { autoClose: false }))
       setDonePath(nextPath)

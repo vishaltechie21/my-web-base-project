@@ -1,35 +1,33 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { supabase } from '@core/supabase/client'
 import Swal from 'sweetalert2'
-import { AI_AGENT_TYPE, getAgentType, mapToCrmUserProfile, type CrmUserProfile } from '@shared/types/user'
+import { AI_AGENT_TYPE, getAgentType, type CrmUserProfile } from '@shared/types/user'
 import type { Database } from '@shared/types/db'
-import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '@shared/utils/notifications'
+import { sendUserCreationNotification } from '@shared/utils/notifications'
 import { useProfile } from '@shared/hooks/useProfile'
-import { hasPermission } from '@shared/utils/permissions'
 type Lead = Database['public']['Tables']['leads']['Row']
 
 import { UserService } from '@shared/api/userService'
-import { usePermissions } from '@core/auth/permissions-context'
+import { fetchLeadsTotalCount } from '@shared/api/leadsServerApi'
 import { validatePasswordLength } from '@shared/utils/inputSanitizers'
 import Loader from '@shared/components/Loader'
 import { Alert, Button, DataTable, Menu, MenuItem, PageHeader, StatusBadge, type DataTableColumn } from '@shared/components/ui'
 
-import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
 import { formatDate } from '@shared/utils/dateFormat'
 import AddAgentModal from '@admin/organizations/components/AddAgentModal'
 import AddManagerModal from '@admin/organizations/components/AddManagerModal'
 import EditAgentModal from '@admin/organizations/components/EditAgentModal'
 import EditManagerModal from '@admin/organizations/components/EditManagerModal'
-import LeadAssignmentModal from '@admin/organizations/components/LeadAssignmentModal'
 import ReassignAgentLeadsModal from '@admin/organizations/components/ReassignAgentLeadsModal'
 import ReassignManagerAgentsModal from '@admin/organizations/components/ReassignManagerAgentsModal'
+import { agentsOf, agentsTakingLeads, assignLeads, leadsOfAgent, listTeam } from '../api/organizationTeamApi'
+
+const LIST_PATH = '/superadmin/organizations'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { data: profile } = useProfile()
-  const { hasPermission: hasPermissionSync } = usePermissions()
 
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
@@ -43,12 +41,9 @@ export default function OrganizationDetails() {
   const [showAddAgentModal, setShowAddAgentModal] = useState(false)
   const [showEditManagerModal, setShowEditManagerModal] = useState(false)
   const [showEditAgentModal, setShowEditAgentModal] = useState(false)
-  const [showLeadAssignmentModal, setShowLeadAssignmentModal] = useState(false)
-  const [selectedAgent, setSelectedAgent] = useState<CrmUserProfile | null>(null)
   const [selectedManagerForAgent, setSelectedManagerForAgent] = useState<CrmUserProfile | null>(null)
   const [selectedManagerForEdit, setSelectedManagerForEdit] = useState<CrmUserProfile | null>(null)
   const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
-  const [leads, setLeads] = useState<Lead[]>([])
   const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
   const [showReassignManagerModal, setShowReassignManagerModal] = useState(false)
   const [managerToDelete, setManagerToDelete] = useState<CrmUserProfile | null>(null)
@@ -73,42 +68,13 @@ export default function OrganizationDetails() {
       setLoading(true)
       setError(null)
 
-      // Fetch organization details
-      const { data: orgData, error: orgError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', id)
-        .eq('role', 'organization')
-        .single()
+      const [owner, team] = await Promise.all([UserService.getUserById(id), listTeam(id)])
+      if (owner.role !== 'organization') throw new Error('Organization not found')
 
-      if (orgError) throw orgError
-      if (!orgData) throw new Error('Organization not found')
-
-      setOrganization(mapToCrmUserProfile(orgData))
-
-      // Fetch managers
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: managerData, error: managerError } = await (supabase as any)
-        .from('users')
-        .select('*')
-        .eq('organization_id', id)
-        .eq('role', 'manager')
-
-      if (managerError) throw managerError
-      setManagers((managerData || []).map(mapToCrmUserProfile).filter((m: CrmUserProfile | null): m is CrmUserProfile => m !== null))
-
-      // Fetch all agents for this organization using organization_id instead of parent_id
-      // This ensures we get ALL agents in the organization, regardless of manager assignment
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: agentData, error: agentError } = await (supabase as any)
-        .from('users')
-        .select('*')
-        .eq('organization_id', id)
-        .eq('role', 'agent')
-
-      if (agentError) throw agentError
-      setAllOrganizationAgents((agentData || []).map(mapToCrmUserProfile).filter((a: CrmUserProfile | null): a is CrmUserProfile => a !== null))
-
+      setOrganization(owner)
+      setManagers(team.filter((user) => user.role === 'manager'))
+      // Every agent of the organization, whoever they report to
+      setAllOrganizationAgents(team.filter((user) => user.role === 'agent'))
     } catch (err) {
       console.error('Error fetching organization details:', err)
       setError(err instanceof Error ? err.message : 'Failed to fetch organization details')
@@ -124,7 +90,7 @@ export default function OrganizationDetails() {
   }, [fetchOrganizationDetails, id])
 
   const handleBack = () => {
-    navigate(getRoleBasedRoute('/organizations', profile?.role))
+    navigate(LIST_PATH)
   }
 
   const handleViewAgents = async (manager: CrmUserProfile) => {
@@ -132,19 +98,9 @@ export default function OrganizationDetails() {
     setShowAgents(true)
 
     try {
-      // Fetch agents for this specific manager
-      const { data: agentData, error: agentError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('parent_id', manager.id)
-        .eq('role', 'agent')
-
-      if (agentError) throw agentError
-      const mappedAgents = (agentData || []).map(mapToCrmUserProfile).filter((a: CrmUserProfile | null): a is CrmUserProfile => a !== null)
-      setAgents(mappedAgents)
-
-      // Fetch lead counts for each agent
-      await fetchAgentLeadCounts(mappedAgents)
+      const managerAgents = agentsOf(await listTeam(manager.organization_id ?? id ?? ''), manager.id)
+      setAgents(managerAgents)
+      await fetchAgentLeadCounts(managerAgents)
     } catch (err) {
       console.error('Error fetching agents:', err)
       setError(err instanceof Error ? err.message : 'Failed to fetch agents')
@@ -154,29 +110,8 @@ export default function OrganizationDetails() {
   // Fetch lead counts for agents
   const fetchAgentLeadCounts = async (agentList: CrmUserProfile[]) => {
     try {
-      const agentIds = agentList.map(agent => agent.id)
-      if (agentIds.length === 0) return
-
-      // Fetch leads count for each agent in a single batched query
-      const counts: Record<string, number> = {}
-      agentIds.forEach(id => { counts[id] = 0; });
-
-      const { data: leadRows, error } = await supabase
-        .from('leads')
-        .select('assigned_to')
-        .in('assigned_to', agentIds);
-
-      if (error) {
-        console.error('Error fetching batched leads count for agents:', error);
-      } else if (leadRows) {
-        leadRows.forEach((row) => {
-          if (row.assigned_to) {
-            counts[row.assigned_to] = (counts[row.assigned_to] || 0) + 1;
-          }
-        });
-      }
-
-      setAgentLeadCounts(counts)
+      const counts = await Promise.all(agentList.map(agent => fetchLeadsTotalCount(agent.id)))
+      setAgentLeadCounts(Object.fromEntries(agentList.map((agent, index) => [agent.id, counts[index]])))
     } catch (err) {
       console.error('Error fetching lead counts:', err)
     }
@@ -230,20 +165,6 @@ export default function OrganizationDetails() {
           confirmButtonText: 'OK'
         })
         return
-      }
-
-      // Check if user has permission to add managers
-      if (profile && profile.role !== 'administrator') {
-        const hasAddManagerPermission = await hasPermission(organization, 'add_managers')
-        if (!hasAddManagerPermission) {
-          await Swal.fire({
-            title: 'Permission Denied',
-            text: 'You do not have permission to add managers to this organization.',
-            icon: 'error',
-            confirmButtonText: 'OK'
-          })
-          return
-        }
       }
 
       // Use backend API - password hashing happens on backend
@@ -328,133 +249,11 @@ export default function OrganizationDetails() {
     }
   }
 
-  // Handle Lead Assignment
-  const handleAssignLead = async (agent: CrmUserProfile) => {
-    setSelectedAgent(agent)
-    setShowLeadAssignmentModal(true)
-
-    try {
-      if (!organization?.id) {
-        throw new Error('Organization context is missing')
-      }
-
-      // Fetch available leads scoped to this organization
-      const { data: leadsData, error: leadsError } = await supabase
-        .from('leads')
-        .select('*')
-        .is('assigned_to', null) // Only unassigned leads
-        .eq('organization_id', organization.id)
-        .limit(20)
-
-      if (leadsError) throw leadsError
-      setLeads(leadsData || [])
-    } catch (err) {
-      console.error('Error fetching leads:', err)
-      setError(err instanceof Error ? err.message : 'Failed to fetch leads')
-    }
-  }
-
-  const handleAssignLeadToAgent = async (leadId: string) => {
-    if (!selectedAgent) return
-
-    try {
-
-      // STEP 1: Get the lead details and check for duplicate assignment
-      const { data: leadData, error: leadError } = await supabase
-        .from('leads')
-        .select('*')
-        .eq('id', leadId)
-        .single()
-
-      if (leadError) throw leadError
-
-      // Check for duplicate assignment
-      if (leadData.assigned_to === selectedAgent.id) {
-        // Close modal first
-        setShowLeadAssignmentModal(false)
-        setSelectedAgent(null)
-
-        // Then show the warning
-        await Swal.fire({
-          title: 'Already Assigned',
-          text: `This lead is already assigned to ${selectedAgent.name}`,
-          icon: 'info',
-          confirmButtonText: 'OK'
-        })
-
-        return
-      }
-
-      const { error } = await supabase
-        .from('leads')
-        .update({ assigned_to: selectedAgent.id })
-        .eq('id', leadId)
-
-      if (error) throw error
-
-      // Send notification for lead assignment
-      if (leadData && profile) {
-        const leadName = leadData.full_name || `${leadData.first_name || ''} ${leadData.last_name || ''}`.trim() || 'Unknown Lead'
-
-        await sendLeadAssignmentNotifications({
-          leadId: leadId,
-          leadName: leadName,
-          assignedToUserId: selectedAgent.id,
-          assignedToUserName: selectedAgent.name,
-          assignedToUserRole: selectedAgent.role,
-          assignedByUserId: profile.id,
-          assignedByUserName: profile.name,
-          organizationId: organization?.id
-        })
-      }
-
-      // Update the lead count for this agent
-      setAgentLeadCounts(prev => ({
-        ...prev,
-        [selectedAgent.id]: (prev[selectedAgent.id] || 0) + 1
-      }))
-
-      await Swal.fire({
-        title: 'Success!',
-        text: 'Lead has been assigned successfully.',
-        icon: 'success',
-        confirmButtonText: 'OK'
-      })
-
-      setShowLeadAssignmentModal(false)
-      setSelectedAgent(null)
-      setLeads([])
-    } catch (err) {
-      console.error('Error assigning lead:', err)
-      await Swal.fire({
-        title: 'Error!',
-        text: err instanceof Error ? err.message : 'Failed to assign lead',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    }
-  }
-
-  // Create Agent - Using Backend API (secure password hashing on backend)
   // Create Agent - Using Backend API (secure password hashing on backend)
   const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone?: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | number | null; callerdesk_extension?: string | null; agent_type?: 'human' | 'ai' }) => {
     if (!selectedManagerForAgent || !organization) return
 
     try {
-      // Check if user has permission to add agents
-      if (profile && profile.role !== 'administrator') {
-        const hasAddAgentPermission = await hasPermission(organization, 'add_agents')
-        if (!hasAddAgentPermission) {
-          await Swal.fire({
-            title: 'Permission Denied',
-            text: 'You do not have permission to add agents to this organization.',
-            icon: 'error',
-            confirmButtonText: 'OK'
-          })
-          return
-        }
-      }
-
       // Use backend API - password hashing happens on backend
       const result = await UserService.createAgent({
         name: agentData.name,
@@ -510,23 +309,12 @@ export default function OrganizationDetails() {
   // Delete Manager
   const handleDeleteManager = async (manager: CrmUserProfile) => {
     try {
-      // Check if this manager has agents
-      const { data: agentsData, error: agentsError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('parent_id', manager.id)
-        .eq('role', 'agent')
-
-      if (agentsError) {
-        throw new Error(`Failed to check for agents: ${agentsError.message}`)
-      }
-
-      const hasAgents = agentsData && agentsData.length > 0
+      const managerAgents = agentsOf(allOrganizationAgents, manager.id)
 
       // If manager has agents, show reassignment modal
-      if (hasAgents) {
+      if (managerAgents.length > 0) {
         setManagerToDelete(manager)
-        setAgentsToReassign((agentsData || []).map(mapToCrmUserProfile).filter((a: CrmUserProfile | null): a is CrmUserProfile => a !== null))
+        setAgentsToReassign(managerAgents)
         setShowReassignManagerModal(true)
         return
       }
@@ -612,31 +400,7 @@ export default function OrganizationDetails() {
         }
       })
 
-      // Get organization_id from the new manager
-      const { data: newManagerData, error: managerError } = await supabase
-        .from('users')
-        .select('organization_id')
-        .eq('id', selectedManagerForReassign)
-        .single()
-
-      if (managerError || !newManagerData) {
-        throw new Error('Failed to fetch new manager details')
-      }
-
-      // Update all agents' parent_id and reporting_manager_id to the new manager
-      const agentIds = agentsToReassign.map(agent => agent.id)
-      const { error: updateError } = await supabase
-        .from('users')
-        .update({
-          parent_id: selectedManagerForReassign,
-          reporting_manager_id: selectedManagerForReassign
-        })
-        .in('id', agentIds)
-
-      if (updateError) {
-        console.error('Error reassigning agents:', updateError)
-        throw new Error(`Failed to reassign agents: ${updateError.message}`)
-      }
+      await UserService.transferUsers(agentsToReassign.map(agent => agent.id), selectedManagerForReassign)
 
       // Now delete the old manager
       await executeDeleteManager(managerToDelete)
@@ -660,30 +424,9 @@ export default function OrganizationDetails() {
   // Delete Agent
   const handleDeleteAgent = async (agent: CrmUserProfile) => {
     try {
-      // Prevent managers from deleting their own agents
-      if (profile?.role === 'manager' && agent.parent_id === profile.id) {
-        await Swal.fire({
-          title: 'Permission Denied',
-          text: 'Managers cannot delete their own agents. Please contact an administrator or organization user.',
-          icon: 'error',
-          confirmButtonText: 'OK'
-        })
-        return
-      }
-
       // Ensure the manager retains at least one agent
       if (agent.parent_id) {
-        const { count: managerAgentCount, error: managerAgentError } = await supabase
-          .from('users')
-          .select('id', { count: 'exact', head: true })
-          .eq('parent_id', agent.parent_id)
-          .eq('role', 'agent')
-
-        if (managerAgentError) {
-          throw new Error(`Failed to verify manager's agents: ${managerAgentError.message}`)
-        }
-
-        if ((managerAgentCount ?? 0) <= 1) {
+        if (agentsOf(allOrganizationAgents, agent.parent_id).length <= 1) {
           const createAgentPrompt = await Swal.fire({
             title: 'Create New Agent',
             text: 'Each manager must have at least one agent. Please create a new agent before deleting the existing one.',
@@ -714,21 +457,12 @@ export default function OrganizationDetails() {
       }
 
       // Check if this agent has leads
-      const { data: leadsData, error: leadsError } = await supabase
-        .from('leads')
-        .select('*')
-        .eq('assigned_to', agent.id)
-
-      if (leadsError) {
-        throw new Error(`Failed to check for leads: ${leadsError.message}`)
-      }
-
-      const hasLeads = leadsData && leadsData.length > 0
+      const agentLeads = await leadsOfAgent<Lead>(agent.id)
 
       // If agent has leads, show reassignment modal
-      if (hasLeads) {
+      if (agentLeads.length > 0) {
         setAgentToDelete(agent)
-        setAgentLeadsToReassign(leadsData)
+        setAgentLeadsToReassign(agentLeads)
         setShowReassignAgentLeadsModal(true)
         return
       }
@@ -803,40 +537,14 @@ export default function OrganizationDetails() {
     }
   }
 
-  // Load agents for selected manager
+  // The agents the leads can go to, without the one being deleted
   useEffect(() => {
-    const loadManagerAgents = async () => {
-      if (!selectedManagerForLeadReassign) {
-        setAvailableAgentsForReassign([])
-        return
-      }
-
-      try {
-        const { data: agentsData, error } = await supabase
-          .from('users')
-          .select('*')
-          .eq('parent_id', selectedManagerForLeadReassign)
-          .contains('permissions', ['assign_lead'])
-          .eq('status', 'active')
-
-        if (error) throw error
-        // Filter out the agent being deleted to prevent reassigning leads to the same agent
-        const filteredAgents = (agentsData || []).filter(
-          agent => agent.id !== agentToDelete?.id
-        )
-        setAvailableAgentsForReassign(
-          (filteredAgents || [])
-            .map(mapToCrmUserProfile)
-            .filter((a): a is CrmUserProfile => a !== null)
-        )
-      } catch (err) {
-        console.error('Error loading manager agents:', err)
-        setAvailableAgentsForReassign([])
-      }
-    }
-
-    loadManagerAgents()
-  }, [selectedManagerForLeadReassign, agentToDelete])
+    setAvailableAgentsForReassign(
+      agentsTakingLeads(allOrganizationAgents, selectedManagerForLeadReassign).filter(
+        (agent) => agent.id !== agentToDelete?.id
+      )
+    )
+  }, [selectedManagerForLeadReassign, agentToDelete, allOrganizationAgents])
 
   // Reassign agent leads to other agents
   const handleReassignAgentLeads = async () => {
@@ -909,22 +617,7 @@ export default function OrganizationDetails() {
         }
       }
 
-      // Update all leads
-      const leadIds = Object.keys(assignmentMap)
-      for (let i = 0; i < leadIds.length; i++) {
-        const leadId = leadIds[i]
-        const agentId = assignmentMap[leadId]
-
-        const { error: updateError } = await supabase
-          .from('leads')
-          .update({ assigned_to: agentId })
-          .eq('id', leadId)
-
-        if (updateError) {
-          console.error(`Error reassigning lead ${leadId}:`, updateError)
-          throw new Error(`Failed to reassign leads: ${updateError.message}`)
-        }
-      }
+      await assignLeads(assignmentMap)
 
       // Now delete the agent
       await executeDeleteAgent(agentToDelete)
@@ -959,17 +652,12 @@ export default function OrganizationDetails() {
     if (!selectedManagerForEdit) return
 
     try {
-      const { error } = await supabase
-        .from('users')
-        .update({
-          name: managerData.name,
-          email: managerData.email,
-          status: managerData.status,
-          ...(managerData.phone === undefined ? {} : { phone: managerData.phone })
-        })
-        .eq('id', selectedManagerForEdit.id)
-
-      if (error) throw error
+      await UserService.updateEmployeeProfile(selectedManagerForEdit.id, {
+        name: managerData.name,
+        email: managerData.email,
+        status: managerData.status,
+        ...(managerData.phone === undefined ? {} : { phone: managerData.phone })
+      })
 
       await Swal.fire({
         title: 'Success!',
@@ -1004,7 +692,7 @@ export default function OrganizationDetails() {
     if (!selectedAgentForEdit) return
 
     try {
-      const updateData: Record<string, unknown> = {
+      const updateData: Partial<CrmUserProfile> = {
         name: agentData.name,
         email: agentData.email,
         status: agentData.status,
@@ -1027,17 +715,12 @@ export default function OrganizationDetails() {
         updateData.preferences = agentData.preferences;
       }
 
-      if (agentData.reporting_manager_id) {
+      // Sent only when it changes, as the server then rebuilds the whole reporting line
+      if (agentData.reporting_manager_id && agentData.reporting_manager_id !== selectedAgentForEdit.reporting_manager_id) {
         updateData.reporting_manager_id = agentData.reporting_manager_id;
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { error } = await (supabase as any)
-        .from('users')
-        .update(updateData)
-        .eq('id', selectedAgentForEdit.id)
-
-      if (error) throw error
+      await UserService.updateEmployeeProfile(selectedAgentForEdit.id, updateData)
 
       await Swal.fire({
         title: 'Success!',
@@ -1077,10 +760,6 @@ export default function OrganizationDetails() {
     )
   }
 
-  const isAdministrator = profile?.role === 'administrator'
-  const canAddManager = isAdministrator || hasPermissionSync('add_managers')
-  const canAddAgent = isAdministrator || hasPermissionSync('add_agents')
-
   const personColumn: DataTableColumn<CrmUserProfile> = {
     key: 'name',
     header: 'Name',
@@ -1117,14 +796,20 @@ export default function OrganizationDetails() {
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
       <PageHeader
         title={organization.name}
-        subtitle={`${organization.email} | ${managers.length} managers, ${allOrganizationAgents.length} agents | Added ${formatDate(organization.created_at)}`}
+        subtitle={`${organization.email} | Managers: ${managers.length}, agents: ${allOrganizationAgents.length} | Added ${formatDate(organization.created_at)}`}
         icon="fas fa-building"
         className="!mb-0"
         onBack={handleBack}
         actions={
           <>
             <StatusBadge status={organization.status === 'active' ? 'active' : 'inactive'} label={organization.status === 'active' ? 'Active' : 'Suspended'} />
-            <Button size="sm" icon="fas fa-plus" disabled={!canAddManager} onClick={() => setShowAddManagerModal(true)}>
+            <Button size="sm" variant="secondary" icon="fas fa-shield-halved" to={`${LIST_PATH}/${organization.id}/access`}>
+              Access
+            </Button>
+            <Button size="sm" variant="secondary" icon="fas fa-users" to={`${LIST_PATH}/${organization.id}/team`}>
+              Team
+            </Button>
+            <Button size="sm" icon="fas fa-plus" onClick={() => setShowAddManagerModal(true)}>
               Add Manager
             </Button>
           </>
@@ -1150,7 +835,6 @@ export default function OrganizationDetails() {
                   <MenuItem
                     icon="fas fa-plus"
                     label="Add agent"
-                    disabled={!canAddAgent}
                     onClick={() => {
                       close()
                       setSelectedManagerForAgent(manager)
@@ -1187,9 +871,6 @@ export default function OrganizationDetails() {
               <Menu icon="fas fa-ellipsis-vertical" size="xs" variant="ghost" ariaLabel={`More actions for ${agent.name}`}>
                 {(close) => (
                   <>
-                    {!isAdministrator && (
-                      <MenuItem icon="fas fa-tasks" label="Assign lead" onClick={() => { close(); void handleAssignLead(agent) }} />
-                    )}
                     <MenuItem icon="fas fa-trash" label="Delete" destructive onClick={() => { close(); handleDeleteAgent(agent) }} />
                   </>
                 )}
@@ -1206,7 +887,6 @@ export default function OrganizationDetails() {
         />
       )}
 
-      
       {showAddAgentModal && selectedManagerForAgent && (
         <AddAgentModal
           manager={selectedManagerForAgent}
@@ -1229,7 +909,6 @@ export default function OrganizationDetails() {
         />
       )}
 
-      
       {showEditAgentModal && selectedAgentForEdit && (
         <EditAgentModal
           agent={selectedAgentForEdit}
@@ -1242,21 +921,6 @@ export default function OrganizationDetails() {
         />
       )}
 
-      
-      {showLeadAssignmentModal && selectedAgent && (
-        <LeadAssignmentModal
-          user={selectedAgent}
-          leads={leads}
-          onClose={() => {
-            setShowLeadAssignmentModal(false)
-            setSelectedAgent(null)
-            setLeads([])
-          }}
-          onAssignLead={handleAssignLeadToAgent}
-        />
-      )}
-
-      
       {showReassignManagerModal && managerToDelete && (
         <ReassignManagerAgentsModal
           manager={managerToDelete}
@@ -1274,7 +938,6 @@ export default function OrganizationDetails() {
         />
       )}
 
-      
       {showReassignAgentLeadsModal && agentToDelete && (
         <ReassignAgentLeadsModal
           agent={agentToDelete}

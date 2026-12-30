@@ -13,6 +13,7 @@ const PAGES: Array<[path: string, title: string, icon: string]> = [
   ['/organizations', 'Organizations', 'fas fa-building'],
   ['/organizations/create', 'Add Organization', 'fas fa-building-circle-check'],
   ['/organizations/tokens', 'Organization Tokens', 'fas fa-key'],
+  ['/organizations/access', 'Organization Access', 'fas fa-shield-halved'],
   ['/users', 'Users', 'fas fa-users'],
   ['/channel-partners', 'Channel Partners', 'fas fa-handshake'],
   ['/independent-team', 'Independent Agents', 'fas fa-people-group'],
@@ -42,7 +43,12 @@ export function adminPageInfo(pathname: string): PageInfo | undefined {
   const path = pathname.replace(/\/+$/, '')
   const known = BY_PATH.get(path) ?? BY_PATH.get(path.replace(/^\/superadmin(?=\/)/, ''))
   if (known) return known
-  if (/^\/organizations\/[^/]+$/.test(path)) return { title: 'Organization Details', icon: 'fas fa-building' }
+  const organizationPage = path.match(/^(?:\/superadmin)?\/organizations\/[^/]+(\/access|\/team)?$/)
+  if (organizationPage) {
+    if (organizationPage[1] === '/access') return { title: 'Organization Access', icon: 'fas fa-shield-halved' }
+    if (organizationPage[1] === '/team') return { title: 'Organization Team', icon: 'fas fa-users' }
+    return { title: 'Organization Details', icon: 'fas fa-building' }
+  }
   if (/^\/feedback\/[^/]+$/.test(path)) return { title: 'Feedback Details', icon: 'fas fa-comment-dots' }
   return undefined
 }

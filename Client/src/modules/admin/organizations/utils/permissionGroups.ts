@@ -18,13 +18,6 @@ export interface PermissionGroup {
 /** Granted with "Select all" but not listed: they come with the owner role. */
 const UNLISTED: OrganizationPermission[] = ['add_managers', 'add_agents']
 
-const CRM_GROUPS: PermissionGroup[] = [
-  { title: 'Leads', icon: 'fas fa-user-tag', permissions: ['access_leads', 'access_leads_readonly', 'access_lead_profile', 'export_leads'] },
-  { title: 'Tasks', icon: 'fas fa-list-check', permissions: ['access_open_tasks', 'access_closed_tasks', 'access_task_performance', 'export_tasks'] },
-  { title: 'Calls', icon: 'fas fa-phone', permissions: ['access_call_history', 'access_caller_desk', 'access_live_calls', 'export_calls'] },
-  { title: 'Deals', icon: 'fas fa-handshake', permissions: ['export_deals'] },
-]
-
 const HRMS_GROUPS: Array<PermissionGroup & { feature: CRMFeature }> = [
   {
     feature: 'hrms_employees',
@@ -81,15 +74,10 @@ export interface PermissionTabContent {
 }
 
 /**
- * The permission tabs an organization with these modules can use.
- * A new organization is only asked about its team; `withCrmPages` adds the page
- * permissions that can be changed on an existing one.
+ * The permission tabs a new organization with these modules is asked about.
+ * Everything else is changed on its Access page.
  */
-export function permissionTabs(
-  features: CRMFeature[],
-  hospitalOnly: boolean,
-  { withCrmPages = false }: { withCrmPages?: boolean } = {}
-): PermissionTabContent[] {
+export function permissionTabs(features: CRMFeature[], hospitalOnly: boolean): PermissionTabContent[] {
   const tabs: PermissionTabContent[] = []
   if (!hospitalOnly) {
     const team: PermissionGroup = {
@@ -98,17 +86,13 @@ export function permissionTabs(
       permissions: CORE_PERMISSIONS.filter((item) => !UNLISTED.includes(item)),
     }
     // A permission of a module the plan leaves out could never be kept.
-    const groups = [team, ...(withCrmPages ? CRM_GROUPS : [])].filter((group) =>
-      group.permissions.every((item) => isPermissionAvailableForFeatures(item, features))
-    )
-    if (groups.length > 0) {
-      const team = groups.some((group) => group.title === 'Team') ? UNLISTED : []
+    if (team.permissions.every((item) => isPermissionAvailableForFeatures(item, features))) {
       tabs.push({
         key: 'crm',
         label: 'CRM',
         icon: 'fas fa-users',
-        all: [...team, ...groups.flatMap((group) => group.permissions)],
-        groups,
+        all: [...UNLISTED, ...team.permissions],
+        groups: [team],
       })
     }
     const hrms = HRMS_GROUPS.filter((group) => features.includes(group.feature))

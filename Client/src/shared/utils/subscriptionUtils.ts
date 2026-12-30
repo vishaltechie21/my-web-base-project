@@ -60,6 +60,7 @@ export function progressPercent(start: string, end: string): number {
 
 export function moduleLabel(moduleKey: CRMFeature | string): string {
   return moduleKey
+    .replace(/_btn$/, '')
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (letter) => letter.toUpperCase())
     .replace(/\bHrms\b/g, 'HRMS')

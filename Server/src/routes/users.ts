@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { UserController } from '../controllers/userController.js';
+import { OrganizationAdminController } from '../controllers/organizationAdminController.js';
 import { authenticateJWT, authorizeRole } from '../middleware/auth.js';
 import { authz } from '../authorization/routeAuthorizers.js';
 
@@ -9,11 +10,13 @@ router.get('/check-email', UserController.checkEmailAvailability);
 
 router.use(authenticateJWT);
 
-router.post(
-  '/organizations',
-  authorizeRole(['administrator'], { alwaysEnforce: true }),
-  UserController.createOrganization
-);
+const administratorOnly = authorizeRole(['administrator'], { alwaysEnforce: true });
+
+router.get('/organizations', administratorOnly, OrganizationAdminController.list);
+router.post('/organizations', administratorOnly, UserController.createOrganization);
+router.put('/organizations/:id', administratorOnly, OrganizationAdminController.updateDetails);
+router.put('/organizations/:id/access', administratorOnly, OrganizationAdminController.updateAccess);
+router.post('/organizations/:id/token', administratorOnly, OrganizationAdminController.createToken);
 router.post(
   '/managers',
   authorizeRole(['administrator', 'organization', 'manager', 'hr', 'other']),
