@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
-import { supabase } from '@core/supabase/client'
+import { Navigate, useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { useProfile } from '@shared/hooks/useProfile'
 import Swal from 'sweetalert2'
-import { mapToCrmUserProfile, type CrmUserProfile } from '@shared/types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '@shared/utils/notifications'
 import { UserService } from '@shared/api/userService'
 import { fetchLeadsTotalCount } from '@shared/api/leadsServerApi'
@@ -23,6 +22,7 @@ import PageBanner from '@shared/components/ui/PageBanner'
 import LeadAssignmentModal from '@admin/organizations/components/LeadAssignmentModal'
 import ReassignManagerAgentsModal from '@admin/organizations/components/ReassignManagerAgentsModal'
 import ReassignAgentLeadsModal from '@admin/organizations/components/ReassignAgentLeadsModal'
+import { agentsOf, agentsTakingLeads, assignLeads, leadsOfAgent, listTeam, unassignedLeads } from '../api/organizationTeamApi'
 import './MyOrganization.css'
 import StatCard from '@shared/components/StatCards'
 
@@ -76,14 +76,6 @@ function getOrgTeamShowingLabel(
 
   return `Showing ${rangeStart}-${rangeEnd} of ${pageTotal} members`
 }
-
-const toCrmUserProfiles = (
-  users: unknown[] | null | undefined
-): CrmUserProfile[] =>
-  (users || [])
-    .map((user) => mapToCrmUserProfile(user))
-    .filter((user): user is CrmUserProfile => user !== null)
-
 
 export default function MyOrganization() {
   const navigate = useNavigate()
@@ -404,11 +396,7 @@ export default function MyOrganization() {
 
       setOrganization(orgProfile)
 
-      // Fetch org members via API (service role) — direct Supabase reads fail under RLS
-      const userData = await UserService.listUsers({ organization_id: effectiveOrgId })
-      const mappedUsers = toCrmUserProfiles(userData)
-
-
+      const mappedUsers = await listTeam(effectiveOrgId)
 
       // Only show active members in the role buckets
       const activeUsers = mappedUsers.filter((u) => u.status !== 'pending')
@@ -479,15 +467,7 @@ export default function MyOrganization() {
 
 
     try {
-      // Fetch agents for this specific manager
-      const { data: agentData, error: agentError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('parent_id', manager.id)
-        .eq('role', 'agent')
-
-      if (agentError) throw agentError
-      const mappedAgents = toCrmUserProfiles(agentData)
+      const mappedAgents = agentsOf(await listTeam(manager.organization_id ?? effectiveOrgId ?? ''), manager.id)
       setAgents(mappedAgents)
 
       // Fetch lead counts for each agent
@@ -545,46 +525,11 @@ export default function MyOrganization() {
         }
       })
 
-      // Verify the new manager exists and belongs to the same organization
-      const { data: newManagerData, error: managerError } = await supabase
-        .from('users')
-        .select('id, organization_id')
-        .eq('id', newManagerId)
-        .single()
-
-      if (managerError || !newManagerData) {
-        throw new Error('Failed to fetch new manager details')
-      }
-
-      // Verify agents belong to the current manager
-      const { data: agentsData, error: agentsError } = await supabase
-        .from('users')
-        .select('id, parent_id')
-        .in('id', selectedAgentIds)
-        .eq('parent_id', sourceManagerId)
-
-      if (agentsError) {
-        throw new Error(`Failed to verify agents: ${agentsError.message}`)
-      }
-
-      if (!agentsData || agentsData.length !== selectedAgentIds.length) {
+      const ownAgents = agentsOf(allOrganizationAgents, sourceManagerId).map((agent) => agent.id)
+      if (selectedAgentIds.some((agentId) => !ownAgents.includes(agentId))) {
         throw new Error('Some agents were not found or do not belong to this manager')
       }
-
-      // Update all agents' parent_id and reporting_manager_id to the new manager
-      const { error: updateError } = await supabase
-        .from('users')
-        .update({
-          parent_id: newManagerId,
-          reporting_manager_id: newManagerId,
-          updated_at: new Date().toISOString()
-        })
-        .in('id', selectedAgentIds)
-
-      if (updateError) {
-        console.error('Error transferring agents:', updateError)
-        throw new Error(`Failed to transfer agents: ${updateError.message}`)
-      }
+      await UserService.transferUsers(selectedAgentIds, newManagerId)
 
       // Close modal and refresh data
       setShowTransferAgentsModal(false)
@@ -747,21 +692,7 @@ export default function MyOrganization() {
         throw new Error('Organization context is missing')
       }
 
-      console.log('Fetching leads for organization:', organization.id)
-
-      // Fetch available leads scoped to this organization
-      const { data: leadsData, error: leadsError } = await supabase
-        .from('leads')
-        .select('*')
-        .is('assigned_to', null) // Only unassigned leads
-        .eq('organization_id', organization.id)
-        .limit(20)
-
-      console.log('Unassigned leads:', leadsData)
-      console.log('Leads error:', leadsError)
-
-      if (leadsError) throw leadsError
-      setLeads(leadsData || [])
+      setLeads(await unassignedLeads<Lead>(organization.id, 20))
     } catch (err) {
       console.error('Error fetching leads:', err)
       setError(err instanceof Error ? err.message : 'Failed to fetch leads')
@@ -775,29 +706,7 @@ export default function MyOrganization() {
       // Find the lead in the current list for immediate UI update
       const leadToAssign = leads.find(lead => lead.id === leadId)
 
-      // Optimize: Update the database immediately without fetching first
-      const { data: updatedLead, error } = await supabase
-        .from('leads')
-        .update({ assigned_to: selectedAgent.id })
-        .eq('id', leadId)
-        .select('id, assigned_to, full_name, first_name, last_name')
-        .single()
-
-      if (error) {
-        // Check if it's a duplicate assignment error
-        if (error.code === '23505' || error.message.includes('duplicate')) {
-          setShowLeadAssignmentModal(false)
-          setSelectedAgent(null)
-          await Swal.fire({
-            title: 'Already Assigned',
-            text: `This lead is already assigned to ${selectedAgent.name}`,
-            icon: 'info',
-            confirmButtonText: 'OK'
-          })
-          return
-        }
-        throw error
-      }
+      await assignLeads({ [leadId]: selectedAgent.id })
 
       // Immediately update UI for better UX (optimistic update)
       // Remove the assigned lead from the list
@@ -824,12 +733,10 @@ export default function MyOrganization() {
       })
 
       // Send notifications asynchronously (non-blocking) after UI update
-      if (updatedLead && profile) {
+      if (profile) {
         const leadName: string = (leadToAssign?.full_name ||
           leadToAssign?.first_name ||
           leadToAssign?.last_name ||
-          updatedLead.full_name ||
-          `${updatedLead.first_name || ''} ${updatedLead.last_name || ''}`.trim() ||
           'Unknown Lead') as string
 
         // Fire and forget - don't await to avoid blocking
@@ -974,23 +881,12 @@ export default function MyOrganization() {
   // Delete Manager
   const handleDeleteManager = async (manager: CrmUserProfile) => {
     try {
-      // Check if this manager has agents
-      const { data: agentsData, error: agentsError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('parent_id', manager.id)
-        .eq('role', 'agent')
-
-      if (agentsError) {
-        throw new Error(`Failed to check for agents: ${agentsError.message}`)
-      }
-
-      const hasAgents = agentsData && agentsData.length > 0
+      const managerAgents = agentsOf(allOrganizationAgents, manager.id)
 
       // If manager has agents, show reassignment modal
-      if (hasAgents) {
+      if (managerAgents.length > 0) {
         setManagerToDelete(manager)
-        setAgentsToReassign(toCrmUserProfiles(agentsData))
+        setAgentsToReassign(managerAgents)
         setShowReassignManagerModal(true)
         return
       }
@@ -1076,31 +972,7 @@ export default function MyOrganization() {
         }
       })
 
-      // Get organization_id from the new manager
-      const { data: newManagerData, error: managerError } = await supabase
-        .from('users')
-        .select('organization_id')
-        .eq('id', selectedManagerForReassign)
-        .single()
-
-      if (managerError || !newManagerData) {
-        throw new Error('Failed to fetch new manager details')
-      }
-
-      // Update all agents' parent_id and reporting_manager_id to the new manager
-      const agentIds = agentsToReassign.map(agent => agent.id)
-      const { error: updateError } = await supabase
-        .from('users')
-        .update({
-          parent_id: selectedManagerForReassign,
-          reporting_manager_id: selectedManagerForReassign
-        })
-        .in('id', agentIds)
-
-      if (updateError) {
-        console.error('Error reassigning agents:', updateError)
-        throw new Error(`Failed to reassign agents: ${updateError.message}`)
-      }
+      await UserService.transferUsers(agentsToReassign.map(agent => agent.id), selectedManagerForReassign)
 
       // Now delete the old manager
       await executeDeleteManager(managerToDelete)
@@ -1137,17 +1009,7 @@ export default function MyOrganization() {
 
       // Ensure the manager retains at least one agent
       if (agent.parent_id) {
-        const { count: managerAgentCount, error: managerAgentError } = await supabase
-          .from('users')
-          .select('id', { count: 'exact', head: true })
-          .eq('parent_id', agent.parent_id)
-          .eq('role', 'agent')
-
-        if (managerAgentError) {
-          throw new Error(`Failed to verify manager's agents: ${managerAgentError.message}`)
-        }
-
-        if ((managerAgentCount ?? 0) <= 1) {
+        if (agentsOf(allOrganizationAgents, agent.parent_id).length <= 1) {
           const createAgentPrompt = await Swal.fire({
             title: 'Create New Agent',
             text: 'Each manager must have at least one agent. Please create a new agent before deleting the existing one.',
@@ -1170,21 +1032,12 @@ export default function MyOrganization() {
       }
 
       // Check if this agent has leads
-      const { data: leadsData, error: leadsError } = await supabase
-        .from('leads')
-        .select('*')
-        .eq('assigned_to', agent.id)
-
-      if (leadsError) {
-        throw new Error(`Failed to check for leads: ${leadsError.message}`)
-      }
-
-      const hasLeads = leadsData && leadsData.length > 0
+      const agentLeads = await leadsOfAgent<Lead>(agent.id)
 
       // If agent has leads, show reassignment modal
-      if (hasLeads) {
+      if (agentLeads.length > 0) {
         setAgentToDelete(agent)
-        setAgentLeadsToReassign(leadsData)
+        setAgentLeadsToReassign(agentLeads)
         setShowReassignAgentLeadsModal(true)
         return
       }
@@ -1263,36 +1116,14 @@ export default function MyOrganization() {
     }
   }
 
-  // Load agents for selected manager
+  // The agents the leads can go to, without the one being deleted
   useEffect(() => {
-    const loadManagerAgents = async () => {
-      if (!selectedManagerForLeadReassign) {
-        setAvailableAgentsForReassign([])
-        return
-      }
-
-      try {
-        const { data: agentsData, error } = await supabase
-          .from('users')
-          .select('*')
-          .eq('parent_id', selectedManagerForLeadReassign)
-          .contains('permissions', ['assign_lead'])
-          .eq('status', 'active')
-
-        if (error) throw error
-        // Filter out the agent being deleted to prevent reassigning leads to the same agent
-        const filteredAgents = toCrmUserProfiles(agentsData).filter(
-          (agent) => agent.id !== agentToDelete?.id
-        )
-        setAvailableAgentsForReassign(filteredAgents)
-      } catch (err) {
-        console.error('Error loading manager agents:', err)
-        setAvailableAgentsForReassign([])
-      }
-    }
-
-    loadManagerAgents()
-  }, [selectedManagerForLeadReassign, agentToDelete])
+    setAvailableAgentsForReassign(
+      agentsTakingLeads(allOrganizationAgents, selectedManagerForLeadReassign).filter(
+        (agent) => agent.id !== agentToDelete?.id
+      )
+    )
+  }, [selectedManagerForLeadReassign, agentToDelete, allOrganizationAgents])
 
   // Reassign agent leads to other agents
   const handleReassignAgentLeads = async () => {
@@ -1365,22 +1196,7 @@ export default function MyOrganization() {
         }
       }
 
-      // Update all leads
-      const leadIds = Object.keys(assignmentMap)
-      for (let i = 0; i < leadIds.length; i++) {
-        const leadId = leadIds[i]
-        const agentId = assignmentMap[leadId]
-
-        const { error: updateError } = await supabase
-          .from('leads')
-          .update({ assigned_to: agentId })
-          .eq('id', leadId)
-
-        if (updateError) {
-          console.error(`Error reassigning lead ${leadId}:`, updateError)
-          throw new Error(`Failed to reassign leads: ${updateError.message}`)
-        }
-      }
+      await assignLeads(assignmentMap)
 
       // Now delete the agent
       await executeDeleteAgent(agentToDelete)
@@ -1411,20 +1227,16 @@ export default function MyOrganization() {
     setShowEditManagerModal(true)
   }
 
-  const handleUpdateManager = async (managerData: { name: string; email: string; status: CrmUserProfile['status'] }) => {
+  const handleUpdateManager = async (managerData: { name: string; email: string; status: CrmUserProfile['status']; phone?: string }) => {
     if (!selectedManagerForEdit) return
 
     try {
-      const { error } = await supabase
-        .from('users')
-        .update({
-          name: managerData.name,
-          email: managerData.email,
-          status: managerData.status
-        })
-        .eq('id', selectedManagerForEdit.id)
-
-      if (error) throw error
+      await UserService.updateEmployeeProfile(selectedManagerForEdit.id, {
+        name: managerData.name,
+        email: managerData.email,
+        status: managerData.status,
+        ...(managerData.phone === undefined ? {} : { phone: managerData.phone })
+      })
 
       await Swal.fire({
         title: 'Success!',
@@ -1468,17 +1280,7 @@ export default function MyOrganization() {
     if (!selectedAgentForEdit) return
 
     try {
-      const updateData: Partial<{
-        name: string
-        email: string
-        status: CrmUserProfile['status']
-        phone?: string
-        is_available_for_calls?: boolean
-        preferences?: Record<string, unknown>
-        callerdesk_member_id?: number | null
-        callerdesk_extension?: string | null
-        reporting_manager_id?: string
-      }> = {
+      const updateData: Partial<CrmUserProfile> = {
         name: agentData.name,
         email: agentData.email,
         status: agentData.status,
@@ -1501,16 +1303,12 @@ export default function MyOrganization() {
         updateData.preferences = agentData.preferences;
       }
 
-      if (agentData.reporting_manager_id) {
+      // Sent only when it changes, as the server then rebuilds the whole reporting line
+      if (agentData.reporting_manager_id && agentData.reporting_manager_id !== selectedAgentForEdit.reporting_manager_id) {
         updateData.reporting_manager_id = agentData.reporting_manager_id;
       }
 
-      const { error } = await supabase
-        .from('users')
-        .update(updateData as never)
-        .eq('id', selectedAgentForEdit.id)
-
-      if (error) throw error
+      await UserService.updateEmployeeProfile(selectedAgentForEdit.id, updateData)
 
       await Swal.fire({
         title: 'Success!',
@@ -1628,6 +1426,11 @@ export default function MyOrganization() {
     () => pageAgentsFromUserRows(paginatedFlatMembers.filter((member) => member.role === 'agent')),
     [paginatedFlatMembers]
   )
+
+  // An administrator has no organization of their own; they open a team from the list.
+  if (profile?.role === 'administrator' && !effectiveOrgId) {
+    return <Navigate to="/superadmin/organizations" replace />
+  }
 
   if (loading) {
     return (

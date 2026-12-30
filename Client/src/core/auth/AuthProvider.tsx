@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AuthContext } from './auth-context'
 import type { AuthContextValue } from './auth-context'
 import { API_BASE_URL, fetchWithTimeout } from '@core/http/api'
+import { invalidateAuthorizationBundleCache } from './authorizationService'
 import { getClientIp } from './clientIp'
 import { useVisibleInterval } from '@shared/hooks/useVisibleInterval'
 import { clearActiveTabSession, getStoredSession, isStoredTokenExpired, persistSession, type SessionStorageType } from './sessionPersistence'
@@ -317,6 +318,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             session_id: data.sessionId
           }
 
+          // What the last user of this tab was allowed to do says nothing about this one.
+          invalidateAuthorizationBundleCache()
           setSession(newSession)
           storageTypeRef.current = persistSession(newSession, rememberMe, { isolateTab })
 

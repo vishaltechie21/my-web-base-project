@@ -1317,7 +1317,7 @@ export default function PlotDetailsModal({
                   // Always show if it's the current status to avoid confusion
                   if (formData.status === 'resell') return true
                   // Show if administrator, organization, or has edit_unit_resell permission
-                  const hasResellPerm = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('edit_unit_resell')
+                  const hasResellPerm = hasPermission('edit_unit_resell')
                   if (!hasResellPerm) return false
                   // AND only if the unit was previously Sold or Registered
                   const wasSoldOrRegistered = plot?.status === 'sold' || plot?.status === 'registry'

@@ -1,4 +1,5 @@
 import type { CrmUserProfile, OrganizationPermission } from '@shared/types/user';
+import { isSwitchedOff } from './permissions';
 
 export function canViewTeamSessions(
   profile: CrmUserProfile | null | undefined,
@@ -7,8 +8,11 @@ export function canViewTeamSessions(
   if (!profile) {
     return false;
   }
-  if (profile.role === 'organization' || profile.role === 'administrator') {
+  if (profile.role === 'administrator') {
     return true;
+  }
+  if (profile.role === 'organization') {
+    return !isSwitchedOff('access_team_sessions');
   }
   if (hasPermission('access_team_sessions')) {
     return true;
@@ -24,8 +28,11 @@ export function canRevokeTeamSessions(
   if (!profile) {
     return false;
   }
-  if (profile.role === 'organization' || profile.role === 'administrator') {
+  if (profile.role === 'administrator') {
     return true;
+  }
+  if (profile.role === 'organization') {
+    return !isSwitchedOff('revoke_team_sessions');
   }
   return hasPermission('revoke_team_sessions');
 }
@@ -41,8 +48,11 @@ export function canViewPerformanceReports(
   if (!profile) {
     return false;
   }
-  if (profile.role === 'organization' || profile.role === 'administrator') {
+  if (profile.role === 'administrator') {
     return true;
+  }
+  if (profile.role === 'organization') {
+    return !isSwitchedOff('access_performance_reports');
   }
   if (hasPermission('access_performance_reports')) {
     return true;

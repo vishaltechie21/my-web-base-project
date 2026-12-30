@@ -106,7 +106,7 @@ export class LeadsPageService {
 
     let q = supabase
       .from('users')
-      .select('id, name, email, role, organization_id, phone')
+      .select('id, name, email, role, organization_id, phone, permissions')
       .eq('status', 'active')
       .contains('permissions', ['assign_lead'])
       .order('name')
@@ -149,13 +149,15 @@ export class LeadsPageService {
       phone?: string | null
       permissions?: string[] | null
     }[]
-    return users.filter(u => {
-      if (u.role === 'organization') {
-        const perms = Array.isArray(u.permissions) ? u.permissions : []
-        return perms.includes('assign_leads_to_organization')
-      }
-      return true
-    })
+    return users
+      .filter(u => {
+        if (u.role === 'organization') {
+          const perms = Array.isArray(u.permissions) ? u.permissions : []
+          return perms.includes('assign_leads_to_organization')
+        }
+        return true
+      })
+      .map(({ permissions: _permissions, ...user }) => user)
   }
 
   static async getUserForAssignmentLookup(

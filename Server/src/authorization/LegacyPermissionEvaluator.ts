@@ -27,6 +27,17 @@ function checkFeatureMatching(features: string[], feature: string): boolean {
 }
 
 /**
+ * These hide units instead of giving access, so an administrator never has them.
+ * Mirrors ADMINISTRATOR_EXCLUDED in Client/src/shared/utils/permissions.ts.
+ */
+const ADMINISTRATOR_EXCLUDED = new Set([
+  'view_only_added_units',
+  'view_own_held_units',
+  'view_own_strong_held_units',
+  'view_own_booked_units',
+]);
+
+/**
  * Server-side mirror of Client/src/utils/permissions.ts effective permission checks.
  * Used for parity validation and legacy_only enforcement paths.
  */
@@ -40,6 +51,10 @@ export class LegacyPermissionEvaluator {
     }
 
     if (role === 'administrator') {
+      return !ADMINISTRATOR_EXCLUDED.has(legacyPermission);
+    }
+
+    if (ctx.blockedPermissions?.includes(legacyPermission)) {
       return false;
     }
 
@@ -70,7 +85,7 @@ export class LegacyPermissionEvaluator {
     const role = ctx.legacyRole;
 
     if (role === 'organization') {
-      if (legacyPermission === 'view_only_added_units') {
+      if (legacyPermission === 'view_only_added_units' || ctx.blockedPermissions?.includes(legacyPermission)) {
         return false;
       }
       if (
@@ -82,17 +97,8 @@ export class LegacyPermissionEvaluator {
       }
       if (ctx.features && ctx.features.length > 0) {
         const feature = legacyPermissionToFeature(legacyPermission);
-        if (feature && feature !== 'units') {
-          return checkFeatureMatching(ctx.features, feature);
-        }
-      }
-      return true;
-    }
-
-    if (role === 'administrator') {
-      if (ctx.features && ctx.features.length > 0) {
-        const feature = legacyPermissionToFeature(legacyPermission);
-        if (feature) {
+        // Owners had units without being given them, until an administrator set their access.
+        if (feature && (feature !== 'units' || ctx.blockedPermissions)) {
           return checkFeatureMatching(ctx.features, feature);
         }
       }

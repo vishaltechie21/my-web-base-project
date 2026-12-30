@@ -89,6 +89,7 @@ const MyAssets = lazy(() => import('@hrms/self-service/pages/MyAssets'));
 const MyTeam = lazy(() => import('@hrms/self-service/pages/MyTeam'));
 const MyApprovals = lazy(() => import('@hrms/self-service/pages/MyApprovals'));
 const EssModuleGuard = lazy(() => import('@hrms/self-service/guards/EssModuleGuard'));
+const AssetsGuard = lazy(() => import('@hrms/assets/guards/AssetsGuard'));
 const AssetsHubPage = lazy(() => import('@hrms/assets/pages/AssetsHubPage'));
 const AssetDetailPage = lazy(() => import('@hrms/assets/pages/AssetDetailPage'));
 
@@ -925,15 +926,15 @@ export default function HrmsRoutes() {
           </HrmsModuleGuard>
         }
       />
-      <Route path="/hrms/assets" element={<HrmsModuleGuard><AssetsHubPage /></HrmsModuleGuard>} />
-      <Route path="/hrms/assets/list" element={<HrmsModuleGuard><AssetsHubPage /></HrmsModuleGuard>} />
-      <Route path="/hrms/assets/assignments" element={<HrmsModuleGuard><AssetsHubPage /></HrmsModuleGuard>} />
-      <Route path="/hrms/assets/requests" element={<HrmsModuleGuard><AssetsHubPage /></HrmsModuleGuard>} />
-      <Route path="/hrms/assets/maintenance" element={<HrmsModuleGuard><AssetsHubPage /></HrmsModuleGuard>} />
-      <Route path="/hrms/assets/audits" element={<HrmsModuleGuard><AssetsHubPage /></HrmsModuleGuard>} />
-      <Route path="/hrms/assets/reports" element={<HrmsModuleGuard><AssetsHubPage /></HrmsModuleGuard>} />
-      <Route path="/hrms/assets/setup" element={<HrmsModuleGuard><AssetsHubPage /></HrmsModuleGuard>} />
-      <Route path="/hrms/assets/:id" element={<HrmsModuleGuard><AssetDetailPage /></HrmsModuleGuard>} />
+      <Route path="/hrms/assets" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
+      <Route path="/hrms/assets/list" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
+      <Route path="/hrms/assets/assignments" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
+      <Route path="/hrms/assets/requests" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
+      <Route path="/hrms/assets/maintenance" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
+      <Route path="/hrms/assets/audits" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
+      <Route path="/hrms/assets/reports" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
+      <Route path="/hrms/assets/setup" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
+      <Route path="/hrms/assets/:id" element={<HrmsModuleGuard><AssetsGuard><AssetDetailPage /></AssetsGuard></HrmsModuleGuard>} />
       </Routes>
     </Suspense>
   );

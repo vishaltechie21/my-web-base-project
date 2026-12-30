@@ -11,13 +11,13 @@ import HierarchyVisibilityGrantsPanel from "@admin/organizations/components/Hier
 import Swal from "sweetalert2";
 import { usePermissions } from "@core/auth/permissions-context";
 import { useAuthorizationAccess, useAuthorization } from "@core/auth/authorization-context";
-import { readStoredSessionRaw } from "@core/http/api";
+import { API_BASE_URL, readStoredSessionRaw } from "@core/http/api";
 import { PageHeader } from '@shared/components/ui/PageHeader'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
+const API_BASE = API_BASE_URL;
 
+// Organizations get theirs on the Organization Access page.
 const ROLE_OPTIONS: { value: CrmRole; label: string }[] = [
-  { value: "organization", label: "Organization" },
   { value: "manager", label: "Manager" },
   { value: "agent", label: "Agent" },
   { value: "hr", label: "HR" },

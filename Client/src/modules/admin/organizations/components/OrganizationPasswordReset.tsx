@@ -2,15 +2,17 @@ import { useState } from 'react'
 import { Button } from '@shared/components/ui'
 import PasswordInput from '@shared/components/PasswordInput'
 import Swal from 'sweetalert2'
-import { supabase } from '@core/supabase/client'
+import { UserService } from '@shared/api/userService'
 import { useProfile } from '@shared/hooks/useProfile'
-import { hashPassword, generateTempPassword } from '@shared/utils/hash'
+import { generateTempPassword } from '@shared/utils/hash'
 import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '@shared/utils/inputSanitizers'
 import { createEmployeeTimelineEvent } from '@shared/utils/employeeTimelineUtils'
 import type { CrmUserProfile } from '@shared/types/user'
+import { OrganizationAdminApi } from '../api/organizationAdminApi'
 
 type Props = {
-  organization: CrmUserProfile
+  /** An organization, or a manager or agent in one. */
+  organization: Pick<CrmUserProfile, 'id' | 'name' | 'role'>
   className?: string
 }
 
@@ -36,13 +38,12 @@ export default function OrganizationPasswordReset({ organization, className }: P
 
     setLoading(true)
     try {
-      const hashed = await hashPassword(password)
-      const { error: updateError } = await supabase
-        .from('users')
-        .update({ password_hash: hashed, updated_at: new Date().toISOString() })
-        .eq('id', organization.id)
-
-      if (updateError) throw updateError
+      // Hashed on the server
+      if (organization.role === 'organization') {
+        await OrganizationAdminApi.updateDetails(organization.id, { password })
+      } else {
+        await UserService.updateEmployeeProfile(organization.id, { password })
+      }
 
       if (currentUser) {
         await createEmployeeTimelineEvent(currentUser, {

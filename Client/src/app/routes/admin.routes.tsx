@@ -1,5 +1,5 @@
-import { lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, type ReactNode } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthorizedRoute } from './guards/AuthorizedRoute';
 import { RoleOnlyRoute } from './guards/RoleOnlyRoute';
 import TeamPageRouter from '@app/layout/TeamPageRouter';
@@ -8,6 +8,7 @@ const PermissionsPage = lazy(() => import('@admin/permissions/pages/PermissionsP
 const AddOrganization = lazy(() => import('@admin/organizations/pages/AddOrganization'));
 const Organizations = lazy(() => import('@admin/organizations/pages/Organizations'));
 const OrganizationDetails = lazy(() => import('@admin/organizations/pages/OrganizationDetails'));
+const OrganizationAccess = lazy(() => import('@admin/organizations/pages/OrganizationAccess'));
 const OrganizationTokens = lazy(() => import('@admin/organizations/pages/OrganizationTokens'));
 const MyOrganization = lazy(() => import('@admin/organizations/pages/MyOrganization'));
 const CreateUser = lazy(() => import('@admin/organizations/pages/CreateUser'));
@@ -36,6 +37,15 @@ const CommunicationsTest = lazy(() => import('@admin/tools/pages/CommunicationsT
 const ActiveSessions = lazy(() => import('@admin/sessions/pages/ActiveSessions'));
 const ActivityLogs = lazy(() => import('@admin/sessions/pages/ActivityLogs'));
 const ReportsPage = lazy(() => import('@admin/sessions/pages/Reports'));
+
+/** Pages for running the platform. Everyone else is sent to their own dashboard. */
+const adminOnly = (page: ReactNode) => <RoleOnlyRoute roles={['administrator']}>{page}</RoleOnlyRoute>;
+
+/** The organization pages live under /superadmin; this keeps the short addresses working. */
+function OrganizationsRedirect() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={`/superadmin${pathname}${search}`} replace />;
+}
 
 export default function AdminRoutes() {
   return (
@@ -92,29 +102,10 @@ export default function AdminRoutes() {
           </AuthorizedRoute>
         }
       />
-      <Route
-        path="/organizations"
-        element={<Organizations />}
-      />
-      <Route
-        path="/organizations/create"
-        element={
-          <RoleOnlyRoute roles={["administrator"]}>
-            <AddOrganization />
-          </RoleOnlyRoute>
-        }
-      />
+      <Route path="/organizations/*" element={<OrganizationsRedirect />} />
       <Route
         path="/organizations/updateAdmin"
-        element={<Navigate to="/organizations/create" replace />}
-      />
-      <Route
-        path="/organizations/:id"
-        element={<OrganizationDetails />}
-      />
-      <Route
-        path="/organizations/tokens"
-        element={<OrganizationTokens />}
+        element={<Navigate to="/superadmin/organizations/create" replace />}
       />
       <Route
         path="/my-organization"
@@ -133,31 +124,6 @@ export default function AdminRoutes() {
             feature="team_management"
           >
             <MyOrganization />
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="/organizations/:id/team"
-        element={
-          <AuthorizedRoute
-            feature="team_management"
-          >
-            <MyOrganization />
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="/organization/team/create"
-        element={
-          <AuthorizedRoute
-            feature="team_management"
-            permissionBypass={[
-              "add_agents",
-              "add_managers",
-              "create_employees",
-            ]}
-          >
-            <CreateUser />
           </AuthorizedRoute>
         }
       />
@@ -309,63 +275,20 @@ export default function AdminRoutes() {
           </AuthorizedRoute>
         }
       />
-      <Route
-        path="/superadmin/organizations"
-        element={
-          <AuthorizedRoute
-          >
-            <Organizations />
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="/superadmin/organizations/create"
-        element={
-          <RoleOnlyRoute roles={["administrator"]}>
-            <AddOrganization />
-          </RoleOnlyRoute>
-        }
-      />
+      <Route path="/superadmin/organizations" element={adminOnly(<Organizations />)} />
+      <Route path="/superadmin/organizations/create" element={adminOnly(<AddOrganization />)} />
       <Route
         path="/superadmin/organizations/alsdmlaiwwo4gdfogoenereo"
         element={<Navigate to="/superadmin/organizations/create" replace />}
       />
-      <Route
-        path="/superadmin/organizations/tokens"
-        element={
-          <AuthorizedRoute
-          >
-            <OrganizationTokens />
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="/superadmin/users"
-        element={
-          <AuthorizedRoute
-          >
-            <UsersList />
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="/superadmin/channel-partners"
-        element={
-          <AuthorizedRoute
-          >
-            <ManageChannelPartners />
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="/superadmin/independent-team"
-        element={
-          <AuthorizedRoute
-          >
-            <ManageIndependentTeam />
-          </AuthorizedRoute>
-        }
-      />
+      <Route path="/superadmin/organizations/tokens" element={adminOnly(<OrganizationTokens />)} />
+      <Route path="/superadmin/organizations/access" element={adminOnly(<OrganizationAccess />)} />
+      <Route path="/superadmin/organizations/:id" element={adminOnly(<OrganizationDetails />)} />
+      <Route path="/superadmin/organizations/:id/access" element={adminOnly(<OrganizationAccess />)} />
+      <Route path="/superadmin/organizations/:id/team" element={adminOnly(<MyOrganization />)} />
+      <Route path="/superadmin/users" element={adminOnly(<UsersList />)} />
+      <Route path="/superadmin/channel-partners" element={adminOnly(<ManageChannelPartners />)} />
+      <Route path="/superadmin/independent-team" element={adminOnly(<ManageIndependentTeam />)} />
       <Route
         path="/organization/channel-partners"
         element={
@@ -384,16 +307,7 @@ export default function AdminRoutes() {
           </AuthorizedRoute>
         }
       />
-      <Route
-        path="/superadmin/analytics"
-        element={
-          <AuthorizedRoute
-            feature="analytics"
-          >
-            <OrganizationAnalyticsCRM />
-          </AuthorizedRoute>
-        }
-      />
+      <Route path="/superadmin/analytics" element={adminOnly(<OrganizationAnalyticsCRM />)} />
       <Route path="/active-sessions" element={
         <AuthorizedRoute
           permissions="access_team_sessions"

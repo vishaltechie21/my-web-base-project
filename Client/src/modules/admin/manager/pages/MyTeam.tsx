@@ -10,7 +10,7 @@ import {
   hasTeamAddPermission,
   hasTeamTransferPermission,
 } from '@shared/utils/teamAccess'
-import { formatRoleLabel } from '@shared/utils/permissions'
+import { formatRoleLabel, isSwitchedOff } from '@shared/utils/permissions'
 import TransferAgentsModal from '@shared/components/TransferAgentsModal'
 import { supabase } from '@core/supabase/client'
 import TaskWidget from '@shared/components/TaskWidget'
@@ -94,10 +94,10 @@ export default function MyTeam() {
   const [isAddUserDropdownOpen, setIsAddUserDropdownOpen] = useState(false)
   const addUserDropdownRef = useRef<HTMLDivElement>(null)
 
-  const canAddManager = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('add_managers')
-  const canAddAgent = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('add_agents')
-  const canAddHr = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('create_employees')
-  const canAddOther = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('create_employees')
+  const canAddManager = (profile?.role === 'organization' && !isSwitchedOff('add_managers')) || hasPermission('add_managers')
+  const canAddAgent = (profile?.role === 'organization' && !isSwitchedOff('add_agents')) || hasPermission('add_agents')
+  const canAddHr = (profile?.role === 'organization' && !isSwitchedOff('create_employees')) || hasPermission('create_employees')
+  const canAddOther = (profile?.role === 'organization' && !isSwitchedOff('create_employees')) || hasPermission('create_employees')
   const canAddAny = canAddManager || canAddAgent || canAddHr || canAddOther
 
   useEffect(() => {

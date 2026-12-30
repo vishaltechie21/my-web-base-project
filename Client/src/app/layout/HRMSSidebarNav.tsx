@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, type MouseEvent, useMemo } from "react";
 import { useProfile } from "@shared/hooks/useProfile";
 import { useHRMSOrganization } from "@shared/hooks/useHRMSOrganization";
 import { LeaveService } from "@hrms/leaves/api/leaveService";
+import { canOpenAssets } from "@hrms/assets/utils/assetAccess";
 import { hasPermissionSync } from "@shared/utils/permissions";
 import { hasFeatureSync } from "@shared/utils/features";
 import { usePermissions } from "@core/auth/permissions-context";
@@ -285,7 +286,7 @@ export default function HRMSSidebarNav({
   const isManager = profile?.role === "manager";
   const isAgent = profile?.role === "agent";
   const isOther = profile?.role === "other";
-  const { permissions: contextPermissions } = usePermissions();
+  const { permissions: contextPermissions, hasPermission } = usePermissions();
 
   const hasPersonalHrms = hasFeatureSync(profile, "personal_hrms");
   const hasFullHrms = hasFeatureSync(profile, "hrms") || isHr || isAdministrator || isOrganization;
@@ -307,18 +308,7 @@ export default function HRMSSidebarNav({
     isHr ||
     hasPermissionSync(profile, "view_employees", contextPermissions) ||
     hasPermissionSync(profile, "create_employees", contextPermissions);
-  const canViewAssets =
-    isAdministrator ||
-    isOrganization ||
-    isHr ||
-    hasPermissionSync(profile, "view_hrms_assets", contextPermissions) ||
-    hasPermissionSync(profile, "manage_hrms_assets", contextPermissions) ||
-    hasPermissionSync(profile, "assign_hrms_assets", contextPermissions) ||
-    hasPermissionSync(profile, "approve_hrms_asset_requests", contextPermissions) ||
-    hasPermissionSync(profile, "manage_hrms_asset_maintenance", contextPermissions) ||
-    hasPermissionSync(profile, "manage_hrms_asset_audits", contextPermissions) ||
-    hasPermissionSync(profile, "view_hrms_asset_reports", contextPermissions) ||
-    hasPermissionSync(profile, "configure_hrms_assets", contextPermissions);
+  const canViewAssets = canOpenAssets(profile, hasPermission);
   const canManageAttendance =
     isAdministrator ||
     isOrganization ||

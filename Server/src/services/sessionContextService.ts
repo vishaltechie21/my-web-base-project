@@ -55,7 +55,10 @@ export class SessionContextService {
     if (error) {
       throw new Error(error.message || 'Failed to load organization');
     }
-    return data as Record<string, unknown> | null;
+    if (!data) return null;
+    // Everyone in the organization reads this, so the owner's credentials stay here.
+    const { password_hash, temp_password, ...profile } = data as Record<string, unknown>;
+    return profile;
   }
 
   static async countOrganizations(viewerUserId: string): Promise<number> {

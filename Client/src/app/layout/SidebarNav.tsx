@@ -18,10 +18,20 @@ type DisabledAttemptHandler = (to?: string) => void
 
 /** Administrator pages listed under Organizations. */
 const ORGANIZATION_LINKS = [
+  { to: '/superadmin/organizations/access', icon: 'fa-shield-halved', label: 'Organization Access' },
   { to: '/superadmin/organizations/create', icon: 'fa-building-circle-check', label: 'Add Organization' },
   { to: '/superadmin/organizations/tokens', icon: 'fa-key', label: 'Organization Tokens' },
   { to: '/superadmin/users', icon: 'fa-users', label: 'Users' },
 ]
+
+/** Partners and agents outside an organization. The mobile menu lists them on their own. */
+const INDEPENDENT_LINKS = [
+  { to: '/superadmin/channel-partners', icon: 'fa-handshake', label: 'Channel Partners' },
+  { to: '/superadmin/independent-team', icon: 'fa-user-friends', label: 'Independent Agents' },
+]
+
+const isOrganizationPage = (path: string) =>
+  path.includes('/organizations') || [...ORGANIZATION_LINKS, ...INDEPENDENT_LINKS].some((link) => link.to === path)
 
 function NavItem({
   to,
@@ -245,9 +255,9 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   const { data: profile } = useProfile()
 
   /** What an administrator manages besides the list itself. */
-  const organizationLinks = (afterPick?: () => void) =>
+  const organizationLinks = (afterPick?: () => void, links = ORGANIZATION_LINKS) =>
     profile?.role === 'administrator' &&
-    ORGANIZATION_LINKS.map((link) => (
+    links.map((link) => (
       <NavItem
         key={link.to}
         to={link.to}
@@ -523,7 +533,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   const [activeCategory, setActiveCategory] = useState<string>(() => {
     const path = location.pathname;
     if (path.includes('/dashboard')) return 'dashboard';
-    if (path.includes('/organizations')) return 'org';
+    if (isOrganizationPage(path)) return 'org';
     if (path.includes('/subscriptions')) return 'subscriptions';
     if (path.includes('/leads')) return 'leads';
     if (path.includes('/deals')) return 'deals';
@@ -561,7 +571,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     if (path.includes('/dashboard')) setActiveCategory('dashboard');
     // Before Tasks, which claims every address with /performance in it.
     else if (path.includes('/tools') || path.startsWith('/settings/') || path.includes('/activity-logs') || path.includes('/active-sessions') || path.includes('/performance-reports') || path.includes('/support-tickets')) setActiveCategory('tools');
-    else if (path.includes('/organizations') || path === '/superadmin/users') setActiveCategory('org');
+    else if (isOrganizationPage(path)) setActiveCategory('org');
     else if (path.includes('/subscriptions')) setActiveCategory('subscriptions');
     else if (path.includes('/leads')) setActiveCategory('leads');
     else if (path.includes('/deals')) setActiveCategory('deals');
@@ -625,6 +635,20 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     { id: 'team', label: 'Team & Rules', icon: 'fas fa-users-cog' },
     { id: 'tools', label: 'Tools & Support', icon: 'fas fa-tools' },
   ];
+
+  // A rail icon with nothing behind it is left out. The conditions are those of the panels below.
+  const sectionHasPages: Record<string, boolean> = {
+    leads: canAccessLeads,
+    deals: canAccessDealsMenu,
+    calls: canAccessCalling || hasLiveMessagesFeature,
+    tasks: canAccessTasks,
+    integrations: hasIntegrationsFeature || canAccessWhatsapp || canAccessGoogleAds,
+    inventory: hasInventoryManagementFeature,
+    team:
+      profile?.role === 'organization' ||
+      canAccessTeamManagement ||
+      (hasAssignmentRulesFeature && can('leads', 'assignment_rules.manage')),
+  }
 
   // Render Mobile single-column drawer accordion layout
   if (isMobile) {
@@ -1242,7 +1266,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
               />
               <div
                 className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                  !collapsed && orgOpen ? 'max-h-48 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+                  !collapsed && orgOpen ? 'max-h-64 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
                 }`}
               >
                 <div className="space-y-1 pl-10">
@@ -1524,7 +1548,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
 
         {/* Category Icons list */}
         <nav className="flex-1 py-6 overflow-visible flex flex-col items-center space-y-3">
-          {CATEGORY_DEFINITIONS.map((category) => {
+          {CATEGORY_DEFINITIONS.filter(({ id }) => sectionHasPages[id] !== false).map((category) => {
             const isActive = activeCategory === category.id;
             return (
               <div key={category.id} className="relative group">
@@ -1634,7 +1658,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
           {activeCategory === 'org' && showOrgSection && (
             <div className="space-y-1">
               <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} end icon={<i className="fas fa-building text-xs" />} label={profile?.role === 'administrator' ? 'Organizations' : 'My Organizations'} onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              {organizationLinks()}
+              {organizationLinks(undefined, [...ORGANIZATION_LINKS, ...INDEPENDENT_LINKS])}
             </div>
           )}
 

@@ -449,6 +449,43 @@ export function getEffectivePermissionsSync(user: CrmUserProfile): OrganizationP
   return validatePermissions(resolved.permissions.map(String))
 }
 
+/**
+ * These hide units instead of giving access, so an administrator never has them.
+ * Mirrors ADMINISTRATOR_EXCLUDED in Server/src/authorization/LegacyPermissionEvaluator.ts.
+ */
+const ADMINISTRATOR_EXCLUDED: OrganizationPermission[] = [
+  'view_only_added_units',
+  'view_own_held_units',
+  'view_own_strong_held_units',
+  'view_own_booked_units',
+]
+
+/** An administrator runs the platform: everything is allowed, for every organization. */
+export function administratorHasPermission(permission: OrganizationPermission): boolean {
+  return !ADMINISTRATOR_EXCLUDED.includes(permission)
+}
+
+/** Switched off by the administrator for the signed-in user's whole organization. */
+let blockedPermissions: readonly string[] | null = null
+
+/** Called with every answer about access from the server. Null: no administrator set the access yet. */
+export function setBlockedPermissions(permissions: readonly string[] | null): void {
+  blockedPermissions = permissions
+}
+
+/** An owner may do everything in the modules it has, except what this is true for. */
+export function isSwitchedOff(permission: OrganizationPermission): boolean {
+  return blockedPermissions?.includes(permission) ?? false
+}
+
+/**
+ * Until an administrator sets the access of an organization, its owner also
+ * opens a few modules that were never given: units, integrations and payroll.
+ */
+export function ownerOpensModule(feature: CRMFeature, hasFeature: (feature: CRMFeature) => boolean): boolean {
+  return blockedPermissions === null || hasFeature(feature)
+}
+
 export async function hasPermission(
   user: CrmUserProfile | null,
   permission: OrganizationPermission
@@ -458,6 +495,10 @@ export async function hasPermission(
   }
 
   if (user.role === 'administrator') {
+    return administratorHasPermission(permission)
+  }
+
+  if (isSwitchedOff(permission)) {
     return false
   }
 
@@ -478,6 +519,14 @@ export function hasPermissionSync(
     return false
   }
 
+  if (user.role === 'administrator') {
+    return administratorHasPermission(permission)
+  }
+
+  if (isSwitchedOff(permission)) {
+    return false
+  }
+
   if (user.role === 'organization') {
     if (permission === 'view_only_added_units') {
       return false
@@ -492,17 +541,7 @@ export function hasPermissionSync(
     }
     if (user.features && user.features.length > 0) {
       const requiredFeature = getRequiredFeatureForPermission(permission)
-      if (requiredFeature && requiredFeature !== 'units') {
-        return checkFeatureMatching(user.features as CRMFeature[], requiredFeature)
-      }
-    }
-    return true
-  }
-
-  if (user.role === 'administrator') {
-    if (user.features && user.features.length > 0) {
-      const requiredFeature = getRequiredFeatureForPermission(permission)
-      if (requiredFeature) {
+      if (requiredFeature && (requiredFeature !== 'units' || blockedPermissions)) {
         return checkFeatureMatching(user.features as CRMFeature[], requiredFeature)
       }
     }
@@ -519,7 +558,11 @@ export async function getUserPermissions(user: CrmUserProfile | null): Promise<O
     return []
   }
 
-  if (user.role === 'administrator' || user.role === 'organization') {
+  if (user.role === 'administrator') {
+    return getAvailablePermissions().filter(administratorHasPermission)
+  }
+
+  if (user.role === 'organization') {
     return getAvailablePermissions()
   }
 

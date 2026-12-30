@@ -1,7 +1,7 @@
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 import type { CRMFeature, OrganizationPermission } from '@shared/types/user';
 import { validateFeatures } from '@shared/utils/features';
-import { validatePermissions } from '@shared/utils/permissions';
+import { setBlockedPermissions, validatePermissions } from '@shared/utils/permissions';
 
 export type OrgAuthMode = 'legacy_only' | 'shadow' | 'dual' | 'new_only';
 
@@ -12,6 +12,8 @@ export interface AuthorizationBundle {
   designation_id: string | null;
   legacy_permissions: OrganizationPermission[];
   features: CRMFeature[];
+  /** Turned off for the whole organization by the administrator. Null: access was never set. */
+  blocked_permissions?: string[] | null;
 }
 
 interface AuthorizationApiResponse {
@@ -23,6 +25,7 @@ interface AuthorizationApiResponse {
     designation_id: string | null;
     legacy_permissions: string[];
     features: string[];
+    blocked_permissions?: string[] | null;
   };
   error?: string;
 }
@@ -44,6 +47,7 @@ function getInitialBundle(): { data: AuthorizationBundle | null; timestamp: numb
 
 let inFlightBundlePromise: Promise<AuthorizationBundle | null> | null = null;
 let cachedBundle: { data: AuthorizationBundle | null; timestamp: number } | null = getInitialBundle();
+setBlockedPermissions(cachedBundle?.data?.blocked_permissions ?? null);
 const BUNDLE_TTL_MS = 60000;
 
 export function getInitialBundleData(): AuthorizationBundle | null {
@@ -53,6 +57,7 @@ export function getInitialBundleData(): AuthorizationBundle | null {
 export function invalidateAuthorizationBundleCache(): void {
   cachedBundle = null;
   inFlightBundlePromise = null;
+  setBlockedPermissions(null);
   try {
     sessionStorage.removeItem('cached_auth_bundle');
   } catch {
@@ -97,8 +102,10 @@ export async function fetchAuthorizationBundle(forceFresh = false): Promise<Auth
         designation_id: json.data.designation_id,
         legacy_permissions: permissions,
         features,
+        blocked_permissions: json.data.blocked_permissions ?? null,
       };
 
+      setBlockedPermissions(result.blocked_permissions ?? null);
       cachedBundle = {
         data: result,
         timestamp: Date.now(),

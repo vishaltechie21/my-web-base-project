@@ -56,6 +56,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   }, [loadFeatures])
 
   const checkFeature = useCallback((feature: CRMFeature): boolean => {
+    if (user?.role === 'administrator') return true
     if (user?.features && Array.isArray(user.features) && user.features.length > 0) {
       const fromProfile = checkFeatureMatching(
         validateFeatures(user.features as string[]),

@@ -1,9 +1,6 @@
 import type { CrmUserProfile, CRMFeature } from '@shared/types/user'
 import { SessionContextApi } from '@core/auth/sessionContextService'
 
-// Features we explicitly hide from administrators (superadmins)
-const ADMIN_BLOCKED_FEATURES: CRMFeature[] = ['calling']
-
 // Feature descriptions for UI
 export const FEATURE_DESCRIPTIONS: Partial<Record<CRMFeature, string>> = {
   leads: 'Manage and track all leads in your organization',
@@ -208,16 +205,8 @@ export function clearAllFeatureCaches() {
 export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeature): Promise<boolean> {
   if (!user) return false
 
-  // Administrator checks features from their profile if set, otherwise gets all features (except blocked ones)
-  if (user.role === 'administrator') {
-    // If administrator has specific features set in DB, use those
-    if (user.features && user.features.length > 0) {
-      const validatedFeatures = validateFeatures(user.features as string[])
-      return checkFeatureMatching(validatedFeatures, feature)
-    }
-    // Legacy behavior: if no features set, give all features except blocked ones
-    return !ADMIN_BLOCKED_FEATURES.includes(feature)
-  }
+  // An administrator runs the platform, so every module is open to them
+  if (user.role === 'administrator') return true
 
   if (user.role === 'hr') {
     return feature === 'hrms' || HRMS_FEATURES.includes(feature)
@@ -249,16 +238,8 @@ export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeatur
 export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature, orgFeatures?: CRMFeature[]): boolean {
   if (!user) return false
 
-  // Administrator checks features from their profile if set, otherwise gets all features (except blocked ones)
-  if (user.role === 'administrator') {
-    // If administrator has specific features set in DB, use those
-    if (user.features && user.features.length > 0) {
-      const validatedFeatures = validateFeatures(user.features as string[])
-      return checkFeatureMatching(validatedFeatures, feature)
-    }
-    // Legacy behavior: if no features set, give all features except blocked ones
-    return !ADMIN_BLOCKED_FEATURES.includes(feature)
-  }
+  // An administrator runs the platform, so every module is open to them
+  if (user.role === 'administrator') return true
 
   if (user.role === 'hr') {
     return feature === 'hrms' || HRMS_FEATURES.includes(feature)
@@ -310,15 +291,7 @@ export async function getUserFeatures(user: CrmUserProfile | null): Promise<CRMF
     return resolved
   }
 
-  // Administrator: check features from their profile if set, otherwise use all features (except blocked ones)
-  if (user.role === 'administrator') {
-    // If administrator has specific features set in DB, use those
-    if (user.features && user.features.length > 0) {
-      return resolveFeatures(validateFeatures(user.features as string[]))
-    }
-    // Legacy behavior: if no features set, give all features except blocked ones
-    return resolveFeatures(getAvailableFeatures().filter(feature => !ADMIN_BLOCKED_FEATURES.includes(feature)))
-  }
+  if (user.role === 'administrator') return getAvailableFeatures()
 
   if (user.role === 'hr') {
     return ['hrms', ...HRMS_FEATURES]
