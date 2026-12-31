@@ -463,7 +463,7 @@ The first four were each tested from set-up to GST bill, with the stages above. 
 
 Materials, stores, suppliers, purchase orders, goods receipts (several lots on one order line, rejects with a reason), material issues, stock counts, low stock, stock ledger, Excel import and export, printing, and each factory's own fields.
 
-**To turn it on:** run migrations 107 and 108, then give the organization the `factory` feature or the `factory` add-on. Both catalog prices are 0 until you set them.
+**To turn it on:** run `Server/supabase/check_migrations.sql` to see which files are missing. The factory needs 090, 095 and 099. Then run migrations 107 and 108, then give the organization the `factory` feature or the `factory` add-on. Both catalog prices are 0 until you set them.
 
 **Good to know**
 

@@ -3,7 +3,7 @@ import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 export interface EssTodayAttendance {
   id: string
   date: string
-  check_in_time: string
+  check_in_time: string | null
   check_out_time: string | null
   total_work_hours: number | null
   status: string

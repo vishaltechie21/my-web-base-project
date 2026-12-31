@@ -6,6 +6,7 @@ import { AttendanceService } from '@hrms/attendance/api/attendanceService'
 import { LeaveService } from '@hrms/leaves/api/leaveService'
 import { useWorkCalendar } from '@hrms/attendance/hooks/useWorkCalendar'
 import MonthlyAttendanceSpreadsheet from '@hrms/attendance/pages/MonthlyAttendanceSpreadsheet'
+import { punchState } from '@hrms/self-service/utils/punchState'
 import { EssService } from '../api/essService'
 import { StatCardRow } from '@shared/components/StatCards'
 import PageHeader from '@shared/components/ui/PageHeader'
@@ -107,14 +108,7 @@ export default function MyAttendance() {
 
   const todayStr = new Date().toISOString().slice(0, 10)
   const todayRecord = attendanceRecords.find((r) => String(r.date).slice(0, 10) === todayStr)
-  const isClockedIn = Boolean(todayRecord && !todayRecord.check_out_time)
-  const isCompleted = Boolean(todayRecord && todayRecord.check_out_time)
-  const clockInLabel = todayRecord?.check_in_time
-    ? new Date(todayRecord.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : null
-  const clockOutLabel = todayRecord?.check_out_time
-    ? new Date(todayRecord.check_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : null
+  const { isClockedIn, isCompleted, isMarkedAbsent, clockInLabel, clockOutLabel } = punchState(todayRecord)
 
   const submitPunch = async (coords?: { latitude: number; longitude: number; accuracy: number } | null, reason?: string) => {
     setPunching(true)
@@ -207,6 +201,8 @@ export default function MyAttendance() {
               <StatusBadge label="CLOCKED IN" tone="teal" />
             ) : isCompleted ? (
               <StatusBadge label="COMPLETED" tone="neutral" />
+            ) : isMarkedAbsent ? (
+              <StatusBadge label="ABSENT" tone="rose" />
             ) : (
               <StatusBadge label="NOT PUNCHED" tone="amber" />
             )}

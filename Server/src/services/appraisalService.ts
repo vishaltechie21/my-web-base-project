@@ -1,4 +1,8 @@
 import { supabase } from '../config/database.js';
+import { countWorkingDays } from '../utils/holidayCalendar.js';
+
+/** How much of a working day a saved status stands for. Every other status is a full day. */
+const DAY_WORKED: Record<string, number> = { absent: 0, half_day: 0.5, on_leave: 0, weekly_off: 0, holiday: 0 };
 
 export interface AppraisalMetrics {
   user_id: string;
@@ -31,7 +35,7 @@ export class AppraisalService {
     // 1. Fetch user basics
     const { data: user, error: userError } = await supabase
       .from('users')
-      .select('id, name, email, department, designation, salary, date_of_joining')
+      .select('id, name, email, department, designation, salary, date_of_joining, organization_id, working_day_plan_id')
       .eq('id', employeeId)
       .single();
 
@@ -86,28 +90,23 @@ export class AppraisalService {
         .lte('date', endDate);
 
       if (!attError && attendance) {
-        const holidayDates = new Set();
-        try {
-          const { data: holidays } = await supabase
-            .from('holidays')
-            .select('date')
-            .gte('date', startDate)
-            .lte('date', endDate);
-          if (holidays) (holidays || []).forEach(h => holidayDates.add(h.date));
-        } catch (_e) {
-          // Ignore holiday check failure
-        }
+        const today = new Date().toISOString().slice(0, 10);
+        const [{ data: holidays, error: holidayError }, { data: plan, error: planError }] = await Promise.all([
+          supabase.from('holidays').select('name, date, is_recurring').eq('organization_id', user.organization_id || user.id),
+          user.working_day_plan_id
+            ? supabase.from('working_day_plans').select('working_days').eq('id', user.working_day_plan_id).maybeSingle()
+            : { data: null, error: null },
+        ]);
+        if (holidayError || planError) throw holidayError || planError;
 
-        const start = new Date(startDate);
-        const end = new Date(endDate);
-        let workingDays = 0;
-        for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-            const day = d.getDay();
-            const dateStr = d.toISOString().split('T')[0];
-            if (day !== 0 && day !== 6 && !holidayDates.has(dateStr)) workingDays++;
-        }
-
-        attendancePercentage = workingDays > 0 ? (attendance.length / workingDays) * 100 : 0;
+        const workingDays = countWorkingDays(holidays || [], {
+          start: startDate.slice(0, 10),
+          end: endDate.slice(0, 10) < today ? endDate.slice(0, 10) : today,
+          workingDays: plan?.working_days,
+          joined: user.date_of_joining,
+        });
+        const daysWorked = attendance.reduce((sum, a) => sum + (DAY_WORKED[String(a.status)] ?? 1), 0);
+        attendancePercentage = workingDays > 0 ? Math.min(100, (daysWorked / workingDays) * 100) : 0;
         lateLogins = attendance.filter(a => (a as { remarks?: string }).remarks === 'Late came' || a.status === 'Late came').length;
       }
     } catch (_e) {

@@ -3,6 +3,19 @@
 --
 -- Only fn_fac_post_document and fn_fac_cancel_document may change stock.
 
+-- The factory posts to Accounts, so Accounts must be complete first.
+DO $$ BEGIN
+  IF to_regclass('public.acc_vouchers') IS NULL THEN
+    RAISE EXCEPTION 'Run 095_accounts_module_core_schema.sql and 099_accounts_cross_module_links.sql first, then this file again.';
+  ELSIF to_regclass('public.acc_integration_events') IS NULL OR to_regclass('public.acc_counters') IS NULL
+    OR NOT EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'acc_vouchers' AND column_name = 'source_module') THEN
+    RAISE EXCEPTION 'Run 099_accounts_cross_module_links.sql first, then this file again.';
+  ELSIF to_regclass('public.subscription_catalog') IS NULL THEN
+    RAISE EXCEPTION 'Run 090_subscription_v2_schema.sql first, then this file again.';
+  END IF;
+END $$;
+
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 

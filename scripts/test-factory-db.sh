@@ -24,7 +24,10 @@ run "$BIN/pg_ctl -D $DIR/data -o '-p $PORT -k $DIR -c listen_addresses=${LISTEN:
 SQL=(psql -h "$DIR" -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -At)
 
 "${SQL[@]}" -f "$ROOT/Server/supabase/tests/factory_base.sql"
-for file in 090 095 096 099 107 108 109 110 111 112 113 107 108 109 110 111 112 113; do "${SQL[@]}" -f "$MIGRATIONS"/${file}_*.sql 2>&1 | { grep -v NOTICE || true; }; done
+for file in 090 095 096; do "${SQL[@]}" -f "$MIGRATIONS"/${file}_*.sql 2>&1 | { grep -v NOTICE || true; }; done
+{ "${SQL[@]}" -f "$MIGRATIONS"/107_factory_core.sql 2>&1 || true; } | grep 'Run 099_accounts_cross_module_links.sql first' >/dev/null \
+  && echo "ok  107 says which file is missing" || { echo "FAIL 107 without 099"; exit 1; }
+for file in 099 107 108 109 110 111 112 113 107 108 109 110 111 112 113; do "${SQL[@]}" -f "$MIGRATIONS"/${file}_*.sql 2>&1 | { grep -v NOTICE || true; }; done
 "${SQL[@]}" -f "$ROOT/Server/supabase/tests/factory_scenarios.sql" -f "$ROOT/Server/supabase/tests/factory_production.sql" \
   -f "$ROOT/Server/supabase/tests/factory_job_work.sql" -f "$ROOT/Server/supabase/tests/factory_wages.sql" \
   -f "$ROOT/Server/supabase/tests/factory_dispatch.sql" 2>&1 | sed 's/^psql:.*NOTICE:  //' | grep -E '^(ok|FAIL)|ERROR'

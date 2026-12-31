@@ -35,3 +35,24 @@ export function holidaysBetween(companyHolidays: StoredHoliday[], start: string,
   for (const h of companyHolidays) if (!h.is_recurring) add(h.date.slice(0, 10), h.name, h.id);
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
+
+export interface WorkPeriod {
+  start: string;
+  end: string;
+  /** Weekdays of the person's plan, 0 = Sunday. Without a plan: Monday to Saturday. */
+  workingDays?: number[] | null;
+  joined?: string | null;
+}
+
+/** How many days somebody had to work: their own weekly offs, the holidays and the days before joining are out. */
+export function countWorkingDays(companyHolidays: StoredHoliday[], { start, end, workingDays, joined }: WorkPeriod): number {
+  const plan = workingDays?.length ? workingDays : [1, 2, 3, 4, 5, 6];
+  const first = joined && joined.slice(0, 10) > start ? joined.slice(0, 10) : start;
+  if (first > end) return 0;
+  const holidays = new Set(holidaysBetween(companyHolidays, first, end).map((h) => h.date));
+  let count = 0;
+  for (const day = new Date(`${first}T00:00:00Z`); day.toISOString().slice(0, 10) <= end; day.setUTCDate(day.getUTCDate() + 1)) {
+    if (plan.includes(day.getUTCDay()) && !holidays.has(day.toISOString().slice(0, 10))) count++;
+  }
+  return count;
+}

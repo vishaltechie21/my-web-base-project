@@ -637,33 +637,48 @@ export class EssController {
         .maybeSingle()
 
       const effectiveAction =
-        action === 'out' || (!action && existing && !existing.check_out_time) ? 'out' : 'in'
+        action === 'out' || (!action && existing?.check_in_time && !existing.check_out_time) ? 'out' : 'in'
 
       let record: Record<string, unknown> | null = null
 
       if (effectiveAction === 'in') {
-        if (existing) {
+        if (existing?.check_in_time) {
           res.json({ success: true, data: existing, already_checked_in: true })
           return
         }
-        const { data, error } = await supabase
-          .from('attendance')
-          .insert({
-            user_id: userId,
-            date: today,
-            check_in_time: nowIso,
-            status: 'present',
-            attendance_source: 'manual',
-            location: locationNote || null,
-            remarks: outsideFence ? String(outside_reason || '').trim() || 'Outside geofence' : null,
-            updated_at: nowIso,
+        // Only the automatic "absent" may be replaced by a late clock-in. What a person entered stays.
+        const wasAutoAbsent = existing?.status === 'absent' && existing.remarks === 'No Reason'
+        if (existing && !wasAutoAbsent) {
+          res.status(400).json({
+            success: false,
+            error: 'Your attendance for today is already entered. Please send a regularisation request to change it.',
           })
+          return
+        }
+        const remarks = [
+          wasAutoAbsent ? 'Clocked in after being marked absent' : '',
+          outsideFence ? String(outside_reason || '').trim() || 'Outside geofence' : '',
+        ].filter(Boolean).join(' | ')
+        const entry = {
+          user_id: userId,
+          date: today,
+          check_in_time: nowIso,
+          status: 'present' as const,
+          attendance_source: 'manual' as const,
+          location: locationNote || null,
+          remarks: remarks || null,
+          updated_at: nowIso,
+        }
+        const { data, error } = await (existing
+          ? supabase.from('attendance').update(entry).eq('id', existing.id)
+          : supabase.from('attendance').insert(entry)
+        )
           .select()
           .single()
         if (error) throw error
         record = data as Record<string, unknown>
       } else {
-        if (!existing) {
+        if (!existing?.check_in_time) {
           res.status(400).json({ success: false, error: 'You must clock in before clocking out.' })
           return
         }
