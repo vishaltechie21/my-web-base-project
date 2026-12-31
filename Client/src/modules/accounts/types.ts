@@ -364,3 +364,26 @@ export interface AccCrmCancellationRow {
   customer_phone: string | null;
   refund_voucher: { id: string; voucher_no: string } | null;
 }
+
+/** A voucher as the reports read it. */
+export interface AccReportVoucher {
+  id: string;
+  voucher_date: string;
+  voucher_type: AccVoucherType;
+  voucher_no: string;
+  reference_no: string | null;
+  narration: string | null;
+  lines: Array<{ line_no: number; dr_cr: AccBalanceType; amount: number; ledger: { id: string; name: string; type: AccLedgerType } }>;
+}
+
+/** What one party owes, by the age of the oldest unpaid bills. */
+export interface AccAgeingRow {
+  ledger_id: string;
+  name: string;
+  d30: number;
+  d60: number;
+  d90: number;
+  older: number;
+  advance: number;
+  balance: number;
+}

@@ -8,6 +8,7 @@ import { CRMDealGuard } from './guards/CRMDealGuard';
 import { RoleBasedRedirect } from './guards/RoleBasedRedirect';
 import UnitReleaseRequestsRouter from '@app/layout/UnitReleaseRequestsRouter';
 
+const CrmReportsPage = lazy(() => import('@crm/reports/CrmReportsPage'));
 const Dashboard = lazy(() => import('@crm/dashboard/pages/Dashboard'));
 const Leads = lazy(() => import('@crm/leads/pages/Leads'));
 const LeadProfile = lazy(() => import('@crm/lead-profile/pages/lead_profile'));
@@ -598,6 +599,8 @@ export default function CrmRoutes() {
           </AuthorizedRoute>
         }
       />
+      <Route path="/crm/reports" element={<CrmReportsPage />} />
+      <Route path="/crm/reports/:reportId" element={<CrmReportsPage />} />
       <Route
         path="/google-ads/reports"
         element={

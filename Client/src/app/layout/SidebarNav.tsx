@@ -13,6 +13,8 @@ import { getInventoryProjectsPath } from '@shared/utils/unitsAccess'
 import { UserService } from '@shared/api/userService'
 import { readStoredSessionRaw } from '@core/http/api'
 import Avatar from '@shared/components/Avatar'
+import { useVisibleReports } from '@shared/reports/useVisibleReports'
+import { REPORT_HOMES } from '@shared/utils/reportMenus'
 
 type DisabledAttemptHandler = (to?: string) => void
 
@@ -193,6 +195,8 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
   const [sessionsOpen, setSessionsOpen] = useState(false)
+  const [reportsOpen, setReportsOpen] = useState(false)
+  const reports = useVisibleReports('crm')
   
   // Auto-expand sections based on current route (for mobile drawer)
   useEffect(() => {
@@ -420,7 +424,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   }
 
   // Define SectionKey type
-  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent' | 'subscriptions' | 'tools' | 'sessions';
+  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent' | 'subscriptions' | 'tools' | 'sessions' | 'reports';
 
   // Function to toggle dropdowns for collapsed sidebar (moved inside component)
   const handleDropdownToggle = (section: SectionKey) => {
@@ -450,6 +454,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     setSubscriptionsOpen(section === 'subscriptions' ? !subscriptionsOpen : false);
     setToolsOpen(section === 'tools' ? !toolsOpen : false);
     setSessionsOpen(section === 'sessions' ? !sessionsOpen : false);
+    setReportsOpen(section === 'reports' ? !reportsOpen : false);
 
     if (section !== 'integrations') {
       setWhatsappOpen(false);
@@ -484,6 +489,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     setSubscriptionsOpen(section === 'subscriptions' ? !subscriptionsOpen : false)
     setToolsOpen(section === 'tools' ? !toolsOpen : false)
     setSessionsOpen(section === 'sessions' ? !sessionsOpen : false)
+    setReportsOpen(section === 'reports' ? !reportsOpen : false)
 
     if (section !== 'integrations') {
       setWhatsappOpen(false);
@@ -533,6 +539,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   const [activeCategory, setActiveCategory] = useState<string>(() => {
     const path = location.pathname;
     if (path.includes('/dashboard')) return 'dashboard';
+    if (path.startsWith(REPORT_HOMES.crm)) return 'reports';
     if (isOrganizationPage(path)) return 'org';
     if (path.includes('/subscriptions')) return 'subscriptions';
     if (path.includes('/leads')) return 'leads';
@@ -569,6 +576,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   useEffect(() => {
     const path = location.pathname;
     if (path.includes('/dashboard')) setActiveCategory('dashboard');
+    else if (path.startsWith(REPORT_HOMES.crm)) setActiveCategory('reports');
     // Before Tasks, which claims every address with /performance in it.
     else if (path.includes('/tools') || path.startsWith('/settings/') || path.includes('/activity-logs') || path.includes('/active-sessions') || path.includes('/performance-reports') || path.includes('/support-tickets')) setActiveCategory('tools');
     else if (isOrganizationPage(path)) setActiveCategory('org');
@@ -632,6 +640,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     { id: 'tasks', label: 'Tasks', icon: 'fas fa-list-check' },
     { id: 'integrations', label: 'Integrations', icon: 'fas fa-plug' },
     { id: 'inventory', label: 'Inventory', icon: 'fas fa-warehouse' },
+    { id: 'reports', label: 'Reports', icon: 'fas fa-chart-column' },
     { id: 'team', label: 'Team & Rules', icon: 'fas fa-users-cog' },
     { id: 'tools', label: 'Tools & Support', icon: 'fas fa-tools' },
   ];
@@ -644,6 +653,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     tasks: canAccessTasks,
     integrations: hasIntegrationsFeature || canAccessWhatsapp || canAccessGoogleAds,
     inventory: hasInventoryManagementFeature,
+    reports: reports.length > 0,
     team:
       profile?.role === 'organization' ||
       canAccessTeamManagement ||
@@ -877,6 +887,30 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                 {showClosedTasks && <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle text-xs" aria-hidden></i>} label="Closed Tasks" onClick={() => { setTasksOpen(false); handleOpenClosedActivities(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />}
                 {showTaskPerformance && <NavItem to="/performance" icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>} label="Task Performance" onClick={() => { setTasksOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />}
               </CollapsedDropdown>
+            )}
+          </div>
+        )}
+
+
+        {reports.length > 0 && (
+          <div className="relative">
+            <SectionHeader
+              title="Reports"
+              icon={<i className="fas fa-chart-column"></i>}
+              isOpen={reportsOpen}
+              onClick={() => handleDropdownToggle('reports')}
+              collapsed={collapsed}
+              disabled={navigationGuard.visualDisabled}
+              guardActive={navigationGuard.disabled}
+              iconColorClass="text-primary-500"
+              onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
+            />
+            {reportsOpen && (
+              <div className="mt-1 space-y-1 pl-10">
+                {reports.map(({ to, icon, label }) => (
+                  <NavItem key={to} to={to} end icon={<i className={`${icon} text-xs`} aria-hidden></i>} label={label} onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                ))}
+              </div>
             )}
           </div>
         )}
@@ -1795,6 +1829,13 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                   <NavItem to={getRoleBasedRoute('/independent-team', profile?.role)} icon={<i className="fas fa-user-friends text-xs" />} label="Independent Agents" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                 </>
               )}
+            </div>
+          )}
+          {activeCategory === 'reports' && (
+            <div className="space-y-1">
+              {reports.map(({ to, icon, label }) => (
+                <NavItem key={to} to={to} end icon={<i className={`${icon} text-xs`} aria-hidden></i>} label={label} onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              ))}
             </div>
           )}
           {activeCategory === 'tools' && (

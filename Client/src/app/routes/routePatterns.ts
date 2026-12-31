@@ -23,6 +23,7 @@ export const FACTORY_ROUTE_PATHS: readonly string[] = [
   "/factory/dispatches",
   "/factory/sales-returns",
   "/factory/reports",
+  "/factory/reports/:reportId",
   "/factory/staff",
   "/factory/tutorials",
 ];
@@ -66,6 +67,8 @@ export const HOSPITAL_ROUTE_PATHS: readonly string[] = [
   "/hospital/billing/invoices/:id",
   "/hospital/billing/outstanding",
   "/hospital/billing/reports",
+  "/hospital/reports",
+  "/hospital/reports/:reportId",
   "/hospital/pharmacy/drug-register",
   "/hospital/pharmacy/purchases",
   "/hospital/pharmacy/suppliers",
@@ -102,6 +105,7 @@ export const ACCOUNTS_ROUTE_PATHS: readonly string[] = [
   "/accounts/controls/:subpage",
   "/accounts/approvals/:type",
   "/accounts/masters/:entity",
+  "/accounts/reports",
   "/accounts/reports/:reportId",
   "/accounts/settings/:subpage"
 ];
@@ -202,6 +206,8 @@ export const HRMS_ROUTE_PATHS: readonly string[] = [
   "/hrms/assets/maintenance",
   "/hrms/assets/audits",
   "/hrms/assets/reports",
+  "/hrms/reports",
+  "/hrms/reports/:reportId",
   "/hrms/assets/setup",
   "/hrms/assets/:id"
 ];
@@ -307,6 +313,8 @@ export const CRM_ROUTE_PATHS: readonly string[] = [
   "/google-ads/ads",
   "/google-ads/ads/:adId",
   "/google-ads/reports",
+  "/crm/reports",
+  "/crm/reports/:reportId",
   "/google-ads/conversions",
   "/google-ads/conversions/:conversionId",
   "/google-ads/audiences",

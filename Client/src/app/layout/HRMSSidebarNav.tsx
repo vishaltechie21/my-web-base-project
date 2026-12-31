@@ -14,6 +14,8 @@ import { SessionContextApi } from "@core/auth/sessionContextService";
 import { readStoredSessionRaw } from "@core/http/api";
 import Avatar from "@shared/components/Avatar";
 import { usePortalSettings } from "@hrms/portal/hooks/usePortalSettings";
+import { useVisibleReports } from "@shared/reports/useVisibleReports";
+import { REPORT_HOMES } from "@shared/utils/reportMenus";
 import { isEssModuleAllowed } from "@hrms/self-service/utils/essModuleAccess";
 
 type DisabledAttemptHandler = (to?: string) => void;
@@ -136,6 +138,7 @@ const CATEGORY_DEFINITIONS = [
   { id: "tasks", label: "Tasks", shortLabel: "Tasks", icon: "fas fa-list-check", keywords: "my hrms task management" },
   { id: "payroll", label: "Payroll", shortLabel: "Payroll", icon: "fas fa-calculator", keywords: "dashboard monthly run employee salary payslips reports masters setup settings" },
   { id: "assets", label: "Assets", shortLabel: "Assets", icon: "fas fa-laptop", keywords: "asset management laptop device hardware software assignment return request maintenance warranty audit depreciation barcode sticker" },
+  { id: "reports", label: "Reports", shortLabel: "Reports", icon: "fas fa-chart-column", keywords: "print employee attendance leaves salary register pf esi pt bank assets" },
   { id: "portalSetup", label: "Portal Setup", shortLabel: "Portal Setup", icon: "fas fa-sliders-h", keywords: "general branding modules access profile workflows approvals announcements policies helpdesk notifications dashboard calendar audit logs" },
 ] as const;
 
@@ -143,6 +146,7 @@ type CategoryId = (typeof CATEGORY_DEFINITIONS)[number]["id"];
 
 function getCategoryFromPath(path: string): CategoryId {
   if (path.startsWith("/hrms/portal")) return "portalSetup";
+  if (path.startsWith(REPORT_HOMES.hrms)) return "reports";
   if (path.startsWith("/hrms/assets")) return "assets";
   if (path.startsWith("/hrms/me")) return "selfService";
   if (
@@ -310,6 +314,8 @@ export default function HRMSSidebarNav({
     hasPermissionSync(profile, "view_employees", contextPermissions) ||
     hasPermissionSync(profile, "create_employees", contextPermissions);
   const canViewAssets = canOpenAssets(profile, hasPermission);
+  const reports = useVisibleReports("hrms");
+  const hasReports = reports.length > 0;
   const canManageAttendance =
     isAdministrator ||
     isOrganization ||
@@ -538,6 +544,8 @@ export default function HRMSSidebarNav({
           return true;
         case "portalSetup":
           return isAdministrator || isOrganization || isHr;
+        case "reports":
+          return hasReports;
         case "assets":
           return canViewAssets;
         case "attendance":
@@ -565,6 +573,7 @@ export default function HRMSSidebarNav({
     isOrganization,
     isHr,
     canViewAssets,
+    hasReports,
     showAttendance,
     showLeaves,
     showBoarding,
@@ -1335,6 +1344,15 @@ export default function HRMSSidebarNav({
             <NavItem to="/hrms/assets/audits" icon={<i className="fas fa-clipboard-check" />} label="Audits & Verification" onClick={handleItemClick} iconColorClass="text-emerald-600" {...guardProps} />
             <NavItem to="/hrms/assets/reports" icon={<i className="fas fa-file-export" />} label="Asset Reports" onClick={handleItemClick} iconColorClass="text-teal-600" {...guardProps} />
             <NavItem to="/hrms/assets/setup" icon={<i className="fas fa-sliders-h" />} label="Categories & Setup" onClick={handleItemClick} iconColorClass="text-neutral-500" {...guardProps} />
+          </div>
+        );
+
+      case "reports":
+        return (
+          <div className="space-y-0.5">
+            {reports.map(({ to, icon, label }) => (
+              <NavItem key={to} to={to} icon={<i className={icon} />} label={label} onClick={handleItemClick} end {...guardProps} />
+            ))}
           </div>
         );
 

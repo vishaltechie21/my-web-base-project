@@ -1,5 +1,6 @@
 import { createApiClient, toQueryString } from './apiClient';
 import type {
+  AccAgeingRow,
   AccCostCenter,
   AccCrmCancellationRow,
   AccCrmProjectRow,
@@ -19,6 +20,7 @@ import type {
   AccIntegrationEvent,
   AccLedger,
   AccPaginatedResult,
+  AccReportVoucher,
   AccTrialBalanceRow,
   AccVoucher,
   AccVoucherLineInput,
@@ -65,6 +67,11 @@ export const accountsApi = {
 
   trialBalance: (query?: QueryParams) =>
     request<AccTrialBalanceRow[]>(`/reports/trial-balance${toQueryString(query)}`),
+  /** Every posted voucher of a period with its lines, or only those that touch one ledger. */
+  reportVouchers: (query: { from: string; to: string; ledger_id?: string }) =>
+    request<AccReportVoucher[]>(`/reports/vouchers${toQueryString(query)}`),
+  ageing: (query: { type: 'customer' | 'vendor'; to: string }) =>
+    request<AccAgeingRow[]>(`/reports/ageing${toQueryString(query)}`),
 
   listIntegrationEvents: (query?: QueryParams) =>
     request<AccPaginatedResult<AccIntegrationEvent>>(`/integrations/events${toQueryString(query)}`),

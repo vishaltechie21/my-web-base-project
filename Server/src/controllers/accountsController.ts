@@ -2,13 +2,14 @@ import type { Request, Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
 import {
   AccountsService,
-  AccountsServiceError,
   resolveAccountsScope,
   type AccountsScope,
 } from '../services/accountsService.js';
 import { AccountsHrmsService } from '../services/accountsHrmsService.js';
 import { AccountsHospitalService } from '../services/accountsHospitalService.js';
 import { AccountsCrmService } from '../services/accountsCrmService.js';
+import { AccountsReportService } from '../services/accountsReportService.js';
+import { isServiceError } from '../utils/serviceHelpers.js';
 
 function getScope(req: Request, res: Response): AccountsScope | null {
   const typed = req as CustomRequest;
@@ -25,7 +26,7 @@ function getScope(req: Request, res: Response): AccountsScope | null {
 }
 
 function handleError(res: Response, error: unknown, fallback: string): void {
-  if (error instanceof AccountsServiceError) {
+  if (isServiceError(error)) {
     res.status(error.statusCode).json({ success: false, error: error.message, details: error.details });
     return;
   }
@@ -229,6 +230,26 @@ export class AccountsController {
       res.json({ success: true, data: await AccountsService.getTrialBalance(scope, req.query) });
     } catch (error) {
       handleError(res, error, 'Failed to compute trial balance');
+    }
+  }
+
+  static async reportVouchers(req: Request, res: Response): Promise<void> {
+    const scope = getScope(req, res);
+    if (!scope) return;
+    try {
+      res.json({ success: true, data: await AccountsReportService.vouchers(scope, req.query) });
+    } catch (error) {
+      handleError(res, error, 'Failed to read the vouchers');
+    }
+  }
+
+  static async reportAgeing(req: Request, res: Response): Promise<void> {
+    const scope = getScope(req, res);
+    if (!scope) return;
+    try {
+      res.json({ success: true, data: await AccountsReportService.ageing(scope, req.query) });
+    } catch (error) {
+      handleError(res, error, 'Failed to work out the ageing');
     }
   }
 

@@ -43,14 +43,17 @@ import {
   PayrollRunService,
 } from '../payrollRunService';
 
+/** Like the real database, never more than 1000 rows for one question. */
 function createQueryChain(data: unknown[] = []) {
-  const result = { data, error: null };
+  const result = { data: data.slice(0, 1000), error: null };
   const chain: {
     select: () => typeof chain;
     eq: () => typeof chain;
     in: () => typeof chain;
     gte: () => typeof chain;
     lte: () => typeof chain;
+    order: () => typeof chain;
+    range: (from: number, to: number) => typeof chain;
     or: () => Promise<typeof result>;
     then: (
       onFulfilled?: ((value: typeof result) => unknown) | null,
@@ -62,6 +65,8 @@ function createQueryChain(data: unknown[] = []) {
     in: () => chain,
     gte: () => chain,
     lte: () => chain,
+    order: () => chain,
+    range: (from, to) => createQueryChain(data.slice(from, to + 1)),
     or: async () => result,
     then: (onFulfilled, onRejected) => Promise.resolve(result).then(onFulfilled, onRejected),
   };
@@ -172,6 +177,21 @@ describe('Monthly Payroll Run — Assigned Salary Structure Filtering', () => {
       structureName: 'Standard Staff',
       approvalStatus: 'pending',
     });
+  });
+
+  it('getMonthlyAttendancePreview counts everybody when a month has more than 1000 attendance rows', async () => {
+    const roster = Array.from({ length: 40 }, (_, index) => makeEmp(`emp-${index}`, `Employee ${index}`));
+    mockFetchHrmsRosterEmployees.mockResolvedValue(roster);
+    mockGetAssignments.mockResolvedValue(roster.map(({ id }) => makeAssignment(`asg-${id}`, id, 'approved')));
+    const attendance = roster.flatMap(({ id }) =>
+      Array.from({ length: 31 }, (_, day) => ({ user_id: id, date: `2026-08-${String(day + 1).padStart(2, '0')}`, status: 'present' }))
+    );
+    mockFrom.mockImplementation((table: string) => createQueryChain(table === 'attendance' ? attendance : []));
+
+    const rows = await PayrollRunService.getMonthlyAttendancePreview('org-1', 8, 2026);
+
+    expect(rows).toHaveLength(40);
+    expect(new Set(rows.map(({ aggregate }) => aggregate.paidDays))).toEqual(new Set([31]));
   });
 
   it('getMonthlyAttendancePreview returns [] immediately when no employee has a salary structure', async () => {

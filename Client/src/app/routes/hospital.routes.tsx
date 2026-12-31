@@ -58,6 +58,7 @@ const DrugRegisterPage = lazy(() => import('@hospital/pharmacy/pages/DrugRegiste
 const RevenueSummaryPage = lazy(() => import('@hospital/billing/pages/RevenueSummaryPage'));
 
 // Help videos, opened from the profile menu.
+const HospitalReportsPage = lazy(() => import('@hospital/reports/HospitalReportsPage'));
 const TutorialsPage = lazy(() => import('@hospital/tutorials/pages/TutorialsPage'));
 
 export default function HospitalRoutes() {
@@ -115,6 +116,9 @@ export default function HospitalRoutes() {
         <Route path="/hospital/pharmacy/suppliers" element={<SuppliersPage />} />
         <Route path="/hospital/pharmacy/drug-register" element={<DrugRegisterPage />} />
         <Route path="/hospital/billing/summary" element={<RevenueSummaryPage />} />
+
+        <Route path="/hospital/reports" element={<HospitalReportsPage />} />
+        <Route path="/hospital/reports/:reportId" element={<HospitalReportsPage />} />
 
         <Route path="/hospital/tutorials" element={<TutorialsPage />} />
       </Routes>

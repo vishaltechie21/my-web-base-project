@@ -35,6 +35,31 @@ import {
 } from './payrollUsersHelper';
 import { createPayrollId } from '../utils/id';
 
+const READ_CHUNK = 1000;
+
+/**
+ * The database gives at most 1000 rows for one question and says nothing about
+ * the rest, which is about 32 people for a month. Reading on until a short part
+ * comes keeps the days of everybody else from counting as absent.
+ */
+async function monthAttendance(employeeIds: string[], monthStart: string, monthEnd: string): Promise<AttendanceRowInput[]> {
+  const rows: AttendanceRowInput[] = [];
+  for (let from = 0; ; from += READ_CHUNK) {
+    const { data, error } = await supabase
+      .from('attendance')
+      .select('user_id, date, status, total_work_hours, remarks')
+      .in('user_id', employeeIds)
+      .gte('date', monthStart)
+      .lte('date', monthEnd)
+      .order('id')
+      .range(from, from + READ_CHUNK - 1);
+    // Going on without attendance would pay everybody as absent.
+    if (error) throw new Error(`Attendance could not be read: ${error.message}`);
+    rows.push(...((data ?? []) as AttendanceRowInput[]));
+    if ((data?.length ?? 0) < READ_CHUNK) return rows;
+  }
+}
+
 export interface PrecheckItem {
   code: string;
   message: string;
@@ -464,13 +489,8 @@ export class PayrollRunService {
     let allApprovedLeaves: LeaveRequestInput[] = [];
 
     if (empIds.length > 0) {
-      const [attRes, leaveRes] = await Promise.all([
-        supabase
-          .from('attendance')
-          .select('user_id, date, status, total_work_hours, remarks')
-          .in('user_id', empIds)
-          .gte('date', monthStart)
-          .lte('date', monthEnd),
+      const [attendance, leaveRes] = await Promise.all([
+        monthAttendance(empIds, monthStart, monthEnd),
         supabase
           .from('leave_requests')
           .select('user_id, start_date, end_date, total_days, leave_type_id, is_short_leave, sl_date, status')
@@ -481,10 +501,9 @@ export class PayrollRunService {
           ),
       ]);
 
-      if (attRes.error) console.warn('Attendance batch fetch warning:', attRes.error.message);
       if (leaveRes.error) console.warn('Leave batch fetch warning:', leaveRes.error.message);
 
-      allAttendance = (attRes.data || []) as AttendanceRowInput[];
+      allAttendance = attendance;
       allApprovedLeaves = (leaveRes.data || []) as LeaveRequestInput[];
     }
 
@@ -1294,13 +1313,8 @@ export class PayrollRunService {
     const empIds = assignedEntries.map((entry) => entry.employee.id);
     if (empIds.length === 0) return [];
 
-    const [attRes, leaveRes, pendingLeaveRes] = await Promise.all([
-      supabase
-        .from('attendance')
-        .select('user_id, date, status, total_work_hours, remarks')
-        .in('user_id', empIds)
-        .gte('date', monthStart)
-        .lte('date', monthEnd),
+    const [attendance, leaveRes, pendingLeaveRes] = await Promise.all([
+      monthAttendance(empIds, monthStart, monthEnd),
       supabase
         .from('leave_requests')
         .select('user_id, start_date, end_date, total_days, leave_type_id, is_short_leave, sl_date, status')
@@ -1319,7 +1333,7 @@ export class PayrollRunService {
     ]);
 
     const attByEmp = new Map<string, AttendanceRowInput[]>();
-    for (const row of (attRes.data || []) as AttendanceRowInput[]) {
+    for (const row of attendance) {
       if (!row.user_id) continue;
       const list = attByEmp.get(row.user_id) || [];
       list.push(row);

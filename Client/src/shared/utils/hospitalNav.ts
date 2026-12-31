@@ -1,4 +1,5 @@
 import type { OrganizationPermission } from '@shared/types/user'
+import { REPORT_MENUS } from './reportMenus'
 
 /**
  * Every hospital screen: its name, where it is, and who may open it.
@@ -129,6 +130,7 @@ export const HOSPITAL_NAV: HospitalNavSection[] = [
       { to: '/hospital/staff', label: 'Staff Logins', icon: 'fa-solid fa-id-badge', end: true, permissions: ['manage_hospital_staff'], keywords: 'users nurse receptionist password access' },
     ],
   },
+  { id: 'reports', title: 'REPORTS', shortLabel: 'Reports', icon: 'fa-solid fa-chart-column', items: REPORT_MENUS.hospital },
 ]
 
 const ALL_ITEMS = HOSPITAL_NAV.flatMap((section) => section.items)

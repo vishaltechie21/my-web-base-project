@@ -52,3 +52,23 @@ export function isOutsideEmployment(employee: EmploymentDates | null | undefined
   const left = employee?.date_of_exit?.slice(0, 10)
   return Boolean((joined && date < joined) || (left && date > left))
 }
+
+export type CalendarPerson = (EmploymentDates & { working_day_plan_id?: string | null }) | null | undefined
+
+export interface WorkCalendar {
+  holidayOn: HolidayLookup
+  isWeeklyOffFor: (person: CalendarPerson, date: string) => boolean
+  /** True when nobody can be absent: a weekly off, a holiday, or not employed on that day. */
+  isDayOff: (person: CalendarPerson, date: string) => boolean
+}
+
+/** Which days a person has to work: their own weekly off, the holidays and their joining and exit dates. */
+export function makeWorkCalendar(plans: { id: string; working_days?: number[] | null }[], holidayOn: HolidayLookup): WorkCalendar {
+  const planById = new Map(plans.map((plan) => [plan.id, plan]))
+  const isWeeklyOffFor: WorkCalendar['isWeeklyOffFor'] = (person, date) => isWeeklyOff(planById.get(person?.working_day_plan_id ?? ''), date)
+  return {
+    holidayOn,
+    isWeeklyOffFor,
+    isDayOff: (person, date) => Boolean(holidayOn(date)) || isOutsideEmployment(person, date) || isWeeklyOffFor(person, date),
+  }
+}

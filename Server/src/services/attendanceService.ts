@@ -1,6 +1,7 @@
 import { attendanceDay } from '../utils/attendanceDay.js';
 import { minutesAfterStart } from '../utils/shiftDay.js';
 import { supabase } from '../config/database.js';
+import { readAllRows } from '../utils/serviceHelpers.js';
 
 export class AttendanceService {
   /**
@@ -23,16 +24,18 @@ export class AttendanceService {
    * Get attendance records for multiple users within date range
    */
   static async getBulkAttendanceRecords(userIds: string[], startDate: string, endDate: string): Promise<unknown[]> {
-    const { data, error } = await supabase
-      .from('attendance')
-      .select('*')
-      .in('user_id', userIds)
-      .gte('date', startDate)
-      .lte('date', endDate)
-      .order('date', { ascending: false });
-
-    if (error) throw error;
-    return data || [];
+    // 40 people for a month are more than the database sends at once.
+    return readAllRows((from, to) =>
+      supabase
+        .from('attendance')
+        .select('*')
+        .in('user_id', userIds)
+        .gte('date', startDate)
+        .lte('date', endDate)
+        .order('date', { ascending: false })
+        .order('id')
+        .range(from, to)
+    );
   }
 
   /**

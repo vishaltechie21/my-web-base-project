@@ -1,4 +1,5 @@
 import type { OrganizationPermission } from '@shared/types/user'
+import { REPORT_MENUS } from './reportMenus'
 
 /**
  * Every factory screen: its name, where it is, and who may open it. The
@@ -65,7 +66,6 @@ export const FACTORY_NAV: FactoryNavSection[] = [
       { to: '/factory/customer-orders', label: 'Customer Orders', icon: 'fa-solid fa-file-signature', end: true, permissions: VIEW, keywords: 'sales order so buyer' },
       { to: '/factory/dispatches', label: 'Dispatches and Bills', icon: 'fa-solid fa-truck', end: true, permissions: VIEW, keywords: 'send goods gst invoice tax bill delivery challan packing carton label eway e-way transport' },
       { to: '/factory/sales-returns', label: 'Sales Returns', icon: 'fa-solid fa-rotate-left', end: true, permissions: VIEW, keywords: 'credit note came back damaged' },
-      { to: '/factory/reports', label: 'Factory Reports', icon: 'fa-solid fa-chart-column', end: true, permissions: DISPATCH, keywords: 'tally export gst hsn gstr ca cost per pair profit' },
     ],
   },
   {
@@ -77,6 +77,16 @@ export const FACTORY_NAV: FactoryNavSection[] = [
       { to: '/factory/job-work', label: 'Job Work Challans', icon: 'fa-solid fa-truck-fast', end: true, permissions: VIEW, keywords: 'job worker outside send gate pass delivery challan' },
       { to: '/factory/job-work-receipts', label: 'Job Work Receipts', icon: 'fa-solid fa-truck-arrow-right', end: true, permissions: VIEW, keywords: 'job worker return receive back' },
       { to: '/factory/wages', label: 'Wages', icon: 'fa-solid fa-hand-holding-dollar', end: true, permissions: WAGES, keywords: 'payment piece rate salary advance hisab majdoori' },
+    ],
+  },
+  {
+    id: 'reports',
+    title: 'REPORTS',
+    shortLabel: 'Reports',
+    icon: 'fa-solid fa-chart-column',
+    items: [
+      ...REPORT_MENUS.factory,
+      { to: '/factory/reports', label: 'Factory Reports', icon: 'fa-solid fa-file-export', end: true, permissions: DISPATCH, keywords: 'tally export gst hsn gstr ca cost per pair profit' },
     ],
   },
   {

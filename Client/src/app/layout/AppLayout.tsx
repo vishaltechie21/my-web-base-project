@@ -22,6 +22,7 @@ import Swal from 'sweetalert2'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
 import { findFactoryPage, resolveFactoryHome } from '@shared/utils/factoryNav'
+import { findReportPage } from '@shared/utils/reportMenus'
 import { HOSPITAL_NAV, resolveHospitalHome } from '@shared/utils/hospitalNav'
 import { canAccessCrmModule, canAccessFactoryModule, canAccessHospitalModule, canAccessHrmsModule, isLimitedToHospital, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
@@ -116,6 +117,8 @@ export default function AppLayout() {
     const adminPage = adminPageInfo(path)
     if (adminPage) return adminPage.title
     if (path === '/whatsapp') return 'WhatsApp'
+    const reportPage = findReportPage(path)
+    if (reportPage) return reportPage.label
     const hospitalPage = HOSPITAL_NAV.flatMap(({ items }) => items).find(({ to }) => to === path)
     if (hospitalPage) return hospitalPage.label
     const factoryPage = findFactoryPage(path)

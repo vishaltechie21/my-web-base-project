@@ -159,3 +159,25 @@ export function paginate<T>(
 /** True when `object` itself has `key`, never for inherited names like `constructor`. */
 export const hasOwn = (object: object, key: PropertyKey): boolean =>
   Object.prototype.hasOwnProperty.call(object, key);
+
+const READ_CHUNK = 1000;
+const MAX_READ_ROWS = 20_000;
+
+/**
+ * Every row of a query. The database sends at most 1000 at a time and says
+ * nothing about the rest, so a report read in one go would be short without
+ * anybody noticing. `query` needs a fixed order, or rows can repeat.
+ */
+export async function readAllRows<T>(
+  query: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += READ_CHUNK) {
+    const { data, error } = await query(from, from + READ_CHUNK - 1);
+    if (error) throw new ServiceError(error.message, 500);
+    const chunk = (data ?? []) as T[];
+    rows.push(...chunk);
+    if (chunk.length < READ_CHUNK) return rows;
+    if (rows.length >= MAX_READ_ROWS) throw new ServiceError('There is too much for one report. Choose a shorter period.');
+  }
+}

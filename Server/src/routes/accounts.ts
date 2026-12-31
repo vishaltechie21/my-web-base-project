@@ -27,6 +27,8 @@ router.post('/vouchers/:id/cancel', authz.accounts.vouchersCancel, AccountsContr
 
 // Reports
 router.get('/reports/trial-balance', authz.accounts.reportsView, AccountsController.trialBalance);
+router.get('/reports/vouchers', authz.accounts.reportsView, AccountsController.reportVouchers);
+router.get('/reports/ageing', authz.accounts.reportsView, AccountsController.reportAgeing);
 
 // Cross-module Integration Hub (CRM / HRMS / Hospital)
 router.get('/integrations/events', authz.accounts.integrationsView, AccountsController.listIntegrationEvents);

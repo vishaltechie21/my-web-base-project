@@ -7,6 +7,7 @@ const FactoryBoardPage = lazy(() => import('@factory/pages/FactoryBoardPage'));
 const FactoryDocumentPage = lazy(() => import('@factory/pages/FactoryDocumentPage'));
 const FactoryMasterPage = lazy(() => import('@factory/pages/FactoryMasterPage'));
 const FactoryReportPage = lazy(() => import('@factory/pages/FactoryReportPage'));
+const FactoryReportsPage = lazy(() => import('@factory/reports/FactoryReportsPage'));
 const FactoryStockPage = lazy(() => import('@factory/pages/FactoryStockPage'));
 const FactorySettingsPage = lazy(() => import('@factory/pages/FactorySettingsPage'));
 const FactoryStaffPage = lazy(() => import('@factory/pages/FactoryStaffPage'));
@@ -36,6 +37,7 @@ export default function FactoryRoutes() {
           <Route path="/factory/dispatches" element={<FactoryDocumentPage key="dispatch" kind="dispatch" />} />
           <Route path="/factory/sales-returns" element={<FactoryDocumentPage key="sales_return" kind="sales_return" />} />
           <Route path="/factory/reports" element={<FactoryReportPage />} />
+          <Route path="/factory/reports/:reportId" element={<FactoryReportsPage />} />
           <Route path="/factory/stock" element={<FactoryStockPage />} />
           <Route path="/factory/materials" element={<FactoryMasterPage key="material" kind="material" />} />
           <Route path="/factory/stores" element={<FactoryMasterPage key="place" kind="place" />} />

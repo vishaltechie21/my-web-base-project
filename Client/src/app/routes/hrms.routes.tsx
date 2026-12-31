@@ -4,6 +4,7 @@ import Loader from '@shared/components/Loader';
 import { AuthorizedRoute } from './guards/AuthorizedRoute';
 import { HrmsModuleGuard } from './guards/HrmsModuleGuard';
 
+const HrmsReportsPage = lazy(() => import('@hrms/reports/HrmsReportsPage'));
 const HrmsProfileSettings = lazy(() => import('@hrms/profile/pages/ProfileSettings'));
 const HrmsTutorialsPage = lazy(() => import('@hrms/tutorials/pages/HrmsTutorialsPage'));
 const HRMSDashboard = lazy(() => import('@hrms/dashboard/pages/DashboardRouter'));
@@ -935,6 +936,8 @@ export default function HrmsRoutes() {
       <Route path="/hrms/assets/requests" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
       <Route path="/hrms/assets/maintenance" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
       <Route path="/hrms/assets/audits" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
+      <Route path="/hrms/reports" element={<HrmsModuleGuard><HrmsReportsPage /></HrmsModuleGuard>} />
+      <Route path="/hrms/reports/:reportId" element={<HrmsModuleGuard><HrmsReportsPage /></HrmsModuleGuard>} />
       <Route path="/hrms/assets/reports" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
       <Route path="/hrms/assets/setup" element={<HrmsModuleGuard><AssetsGuard><AssetsHubPage /></AssetsGuard></HrmsModuleGuard>} />
       <Route path="/hrms/assets/:id" element={<HrmsModuleGuard><AssetsGuard><AssetDetailPage /></AssetsGuard></HrmsModuleGuard>} />
