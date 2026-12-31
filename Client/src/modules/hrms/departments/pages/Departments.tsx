@@ -8,7 +8,7 @@ import type { CrmUserProfile } from "@shared/types/user";
 import { mapToCrmUserProfile } from "@shared/types/user";
 import { StatCard } from "@shared/components/StatCards";
 import { PageHeader } from "@shared/components/ui/PageHeader";
-import { supabase } from "@core/supabase/client";
+import { useHRMSOrganization } from "@shared/hooks/useHRMSOrganization";
 import { useProfile } from "@shared/hooks/useProfile";
 import {
   Button,
@@ -24,7 +24,6 @@ import {
 } from '@shared/components/ui';
 
 type DepartmentType = "calling" | "non_calling";
-type UserRoleFilter = "administrator" | "organization" | "manager" | "hr" | "agent" | "other";
 type StatVariant = React.ComponentProps<typeof StatCard>["variant"];
 
 type DepartmentFormValues = {
@@ -197,6 +196,8 @@ const DEPARTMENT_COLUMNS: DataTableColumn<Department>[] = [
 
 export default function Departments() {
   const { data: profile } = useProfile();
+  const { organizationId, loading: organizationLoading } = useHRMSOrganization();
+  const [people, setPeople] = useState<CrmUserProfile[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -215,13 +216,20 @@ export default function Departments() {
   /* ----------------------------- Data ----------------------------- */
 
   const fetchDepartments = useCallback(async () => {
+    if (organizationLoading) return;
     try {
-      const depts = await DepartmentService.listDepartments();
+      const [depts, users] = await Promise.all([
+        DepartmentService.listDepartments(organizationId),
+        UserService.listUsers(organizationId ? { organization_id: organizationId } : undefined),
+      ]);
+      const mapped = (users || [])
+        .map(mapToCrmUserProfile)
+        .filter((u: CrmUserProfile | null): u is CrmUserProfile => u !== null);
+      setPeople(mapped);
 
       // Real-time strength = number of users assigned to each department
-      const users = await UserService.listUsers();
       const counts: Record<string, number> = {};
-      (users || []).forEach((u) => {
+      mapped.forEach((u) => {
         if (u.department) counts[u.department] = (counts[u.department] || 0) + 1;
       });
 
@@ -235,7 +243,7 @@ export default function Departments() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [organizationId, organizationLoading]);
 
   useEffect(() => {
     fetchDepartments();
@@ -252,7 +260,7 @@ export default function Departments() {
 
   const handleCreateDepartment = async (data: DepartmentFormValues) => {
     try {
-      await DepartmentService.createDepartment({ ...data, is_active: true });
+      await DepartmentService.createDepartment({ ...data, is_active: true }, organizationId);
       await Swal.fire({
         title: "Success!",
         text: "Department created successfully",
@@ -414,6 +422,8 @@ export default function Departments() {
           {showAddMemberModal && selectedDept && (
             <AddMemberModal
               department={selectedDept}
+              people={people}
+              onChanged={fetchDepartments}
               onClose={() => setShowAddMemberModal(false)}
               onSuccess={() => {
                 setShowAddMemberModal(false);
@@ -425,6 +435,7 @@ export default function Departments() {
           {showViewMembersModal && selectedDept && (
             <ViewMembersModal
               department={selectedDept}
+              people={people}
               onClose={() => setShowViewMembersModal(false)}
             />
           )}
@@ -561,69 +572,40 @@ function DepartmentFormModal({
 
 function AddMemberModal({
   department,
+  people,
+  onChanged,
   onClose,
   onSuccess,
 }: {
   department: Department;
+  /** Everybody in the company, already loaded by the page. */
+  people: CrmUserProfile[];
+  onChanged: () => Promise<void>;
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [users, setUsers] = useState<CrmUserProfile[]>([]);
-  const [loading, setLoading] = useState(true);
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [activatingId, setActivatingId] = useState<string | null>(null);
 
   const [roleFilter, setRoleFilter] = useState<string>("");
   const [profileTypeFilter, setProfileTypeFilter] = useState<string>("");
-  const [availableProfileTypes, setAvailableProfileTypes] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("active");
 
-  const fetchUsers = useCallback(async () => {
-    setLoading(true);
-    try {
-      let query = supabase.from("users").select("*");
-
-      if (roleFilter) query = query.eq("role", roleFilter as UserRoleFilter);
-      if (profileTypeFilter) query = query.eq("profile_type", profileTypeFilter);
-      if (statusFilter === "active") query = query.eq("status", "active");
-      else if (statusFilter === "inactive") query = query.neq("status", "active");
-
-      const { data, error } = await query.order("name");
-      if (error) throw error;
-
-      const mapped = (data || [])
-        .map(mapToCrmUserProfile)
-        .filter((u: CrmUserProfile | null): u is CrmUserProfile => u !== null);
-      setUsers(mapped);
-
-      if (availableProfileTypes.length === 0) {
-        const { data: allTypes } = await supabase
-          .from("users")
-          .select("profile_type")
-          .not("profile_type", "is", null);
-
-        if (allTypes) {
-          const unique = Array.from(
-            new Set(
-              allTypes
-                .map((u: { profile_type: string | null }) => u.profile_type)
-                .filter(Boolean),
-            ),
-          ) as string[];
-          setAvailableProfileTypes(unique);
-        }
-      }
-    } catch (err: unknown) {
-      console.error("Error fetching users:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [roleFilter, profileTypeFilter, statusFilter, availableProfileTypes.length]);
-
-  useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+  const availableProfileTypes = useMemo(
+    () => Array.from(new Set(people.map((u) => u.profile_type).filter((type): type is string => Boolean(type)))).sort(),
+    [people],
+  );
+  const users = useMemo(
+    () =>
+      people.filter(
+        (u) =>
+          (!roleFilter || u.role === roleFilter) &&
+          (!profileTypeFilter || u.profile_type === profileTypeFilter) &&
+          (statusFilter === "all" || (u.status === "active") === (statusFilter === "active")),
+      ),
+    [people, roleFilter, profileTypeFilter, statusFilter],
+  );
 
   const handleToggleUser = (userId: string) => {
     setSelectedUsers((prev) =>
@@ -634,8 +616,7 @@ function AddMemberModal({
   const handleActivateUser = async (userId: string) => {
     setActivatingId(userId);
     try {
-      const { error } = await supabase.from("users").update({ status: "active" }).eq("id", userId);
-      if (error) throw error;
+      await UserService.updateEmployeeProfile(userId, { status: "active" });
 
       await Swal.fire({
         title: "Activated!",
@@ -643,7 +624,7 @@ function AddMemberModal({
         icon: "success",
         confirmButtonColor: "var(--color-primary)",
       });
-      fetchUsers();
+      await onChanged();
     } catch (err: unknown) {
       console.error("Error activating user:", err);
       Swal.fire({
@@ -661,21 +642,11 @@ function AddMemberModal({
 
     setSubmitting(true);
     try {
-      const { error: userError } = await supabase
-        .from("users")
-        .update({ department: department.name })
-        .in("id", selectedUsers);
-      if (userError) throw userError;
-
-      const { error: deptError } = await supabase
-        .from("departments")
-        .update({ current_strength: (department.current_strength || 0) + selectedUsers.length })
-        .eq("id", department.id);
-      if (deptError) throw deptError;
+      const added = await DepartmentService.addMembers(department.id, selectedUsers);
 
       await Swal.fire({
         title: "Success!",
-        text: `${selectedUsers.length} members added to ${department.name} successfully`,
+        text: `${added} ${added === 1 ? "member" : "members"} added to ${department.name} successfully`,
         icon: "success",
         confirmButtonColor: "var(--color-primary)",
       });
@@ -767,11 +738,7 @@ function AddMemberModal({
 
       {/* Users */}
       <div className="space-y-2 p-3 sm:p-4">
-        {loading ? (
-          <div className="py-16">
-            <Loader embedded label="Loading members..." />
-          </div>
-        ) : users.length === 0 ? (
+        {users.length === 0 ? (
           <EmptyState icon="fa-users-slash" message="No eligible members found matching filters" />
         ) : (
           users.map((user) => {
@@ -875,41 +842,18 @@ function AddMemberModal({
 
 function ViewMembersModal({
   department,
+  people,
   onClose,
 }: {
   department: Department;
+  people: CrmUserProfile[];
   onClose: () => void;
 }) {
-  const [members, setMembers] = useState<CrmUserProfile[]>([]);
-  const [loading, setLoading] = useState(true);
+  const members = useMemo(() => people.filter((u) => u.department === department.name), [people, department.name]);
   const navigate = useNavigate();
 
   const activeCount = members.filter((m) => m.status === "active").length;
   const inactiveCount = members.length - activeCount;
-
-  useEffect(() => {
-    const fetchMembers = async () => {
-      setLoading(true);
-      try {
-        const { data, error } = await supabase
-          .from("users")
-          .select("*")
-          .eq("department", department.name)
-          .order("name");
-        if (error) throw error;
-
-        const mapped = (data || [])
-          .map(mapToCrmUserProfile)
-          .filter((u: CrmUserProfile | null): u is CrmUserProfile => u !== null);
-        setMembers(mapped);
-      } catch (err) {
-        console.error("Error fetching members:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchMembers();
-  }, [department]);
 
   return (
     <Modal
@@ -930,11 +874,7 @@ function ViewMembersModal({
       }
     >
       <div>
-        {loading ? (
-          <div className="py-16">
-            <Loader embedded label="Loading members..." />
-          </div>
-        ) : members.length === 0 ? (
+        {members.length === 0 ? (
           <EmptyState icon="fa-users-slash" message="No members found in this department" />
         ) : (
           <div className="space-y-2 sm:space-y-3">

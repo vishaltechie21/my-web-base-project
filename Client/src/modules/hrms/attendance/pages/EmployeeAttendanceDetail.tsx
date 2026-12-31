@@ -9,7 +9,9 @@ import { AttendanceService } from '@hrms/attendance/api/attendanceService'
 import { EmployeeService } from '@shared/api/employeeService'
 import { ShiftService } from '@hrms/attendance/api/shiftService'
 import { BiometricService } from '@hrms/attendance/api/biometricService'
-import { WorkingDayPlanService, DAY_LABELS } from '@hrms/attendance/api/workingDayPlanService'
+import { useHolidayLookup } from '@hrms/attendance/hooks/useHolidayLookup'
+import { isOutsideEmployment, toDateKey } from '@hrms/attendance/utils/attendanceCalendar'
+import { WorkingDayPlanService } from '@hrms/attendance/api/workingDayPlanService'
 
 import type {
   AttendanceRecord,
@@ -49,7 +51,7 @@ import { Button, Modal, ModalActions } from '@shared/components/ui'
 interface HolidayRow {
   type: 'holiday'
   date: string          // YYYY-MM-DD
-  dayLabel: string      // e.g. 'Sun'
+  dayLabel: string      // the holiday's name, or 'Off Day'
   shiftHours: number    // paid hours for that day
 }
 
@@ -88,6 +90,7 @@ export default function EmployeeAttendanceDetail() {
   const [records, setRecords] = useState<AttendanceRecord[]>([])
   const [summary, setSummary] = useState<AttendanceSummary | null>(null)
   const [shift, setShift] = useState<WorkingShift | null>(null)
+  const { holidayOn } = useHolidayLookup()
   const [workingDayPlan, setWorkingDayPlan] = useState<WorkingDayPlan | null>(null)
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([])
   const [availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
@@ -398,6 +401,30 @@ export default function EmployeeAttendanceDetail() {
     }
   }
 
+  // The company holidays and weekly offs of the selected month, up to today
+  const offDays = useMemo(() => {
+    const [year = 2026, month = 1] = selectedMonth.split('-').map(Number)
+    const weeklyOffs = workingDayPlan ? WorkingDayPlanService.getHolidayDays(workingDayPlan) : []
+    const today = toDateKey(new Date())
+    const days: { date: string; label: string }[] = []
+    for (let day = 1; day <= new Date(year, month, 0).getDate(); day++) {
+      const current = new Date(year, month - 1, day)
+      const date = toDateKey(current)
+      if (date > today) break
+      if (isOutsideEmployment(employee, date)) continue
+      const weekDay = current.getDay() as WeekDay
+      const holiday = holidayOn(date)
+      if (holiday || weeklyOffs.includes(weekDay)) days.push({ date, label: holiday || 'Off Day' })
+    }
+    return days
+  }, [workingDayPlan, selectedMonth, employee, holidayOn])
+
+  // An "absent" on a holiday or before joining was put there by the auto-marking: it is no absence.
+  const countedRecords = useMemo(
+    () => records.filter((r) => r.status !== 'absent' || !(holidayOn(r.date) || isOutsideEmployment(employee, r.date))),
+    [records, employee, holidayOn]
+  )
+
   // Build merged table rows: attendance records + holiday rows for off days
   const tableRows = useMemo<TableRow[]>(() => {
     const [yearStr, monthStr] = selectedMonth.split('-')
@@ -405,45 +432,24 @@ export default function EmployeeAttendanceDetail() {
     const month = parseInt(monthStr ?? '1', 10)
 
     // Build a set of dates that already have attendance records
-    const attendanceDateSet = new Set(records.map(r => r.date))
+    const attendanceDateSet = new Set(countedRecords.map(r => r.date))
     // Track holiday dates so leave rows don't overlap
     const holidayDateSet = new Set<string>()
 
     const rows: TableRow[] = []
 
     // Add attendance rows
-    for (const record of records) {
+    for (const record of countedRecords) {
       rows.push({ type: 'attendance', record })
     }
 
-    // Add holiday rows for off days (only if a plan is assigned)
-    if (workingDayPlan) {
-      const holidayDays = WorkingDayPlanService.getHolidayDays(workingDayPlan)
-      if (holidayDays.length > 0) {
-        const shiftHours = shift ? ShiftService.getShiftDurationHours(shift) : 0
-        const daysInMonth = new Date(year, month, 0).getDate()
-        const today = new Date()
-        today.setHours(0, 0, 0, 0)
-
-        for (let day = 1; day <= daysInMonth; day++) {
-          const d = new Date(year, month - 1, day)
-          // Only include off days up to today (not future)
-          if (d > today) break
-          const dayOfWeek = d.getDay() as WeekDay
-          if (holidayDays.includes(dayOfWeek)) {
-            const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-            holidayDateSet.add(dateStr)
-            // Don't add a holiday row if there's already an attendance record for that date
-            if (!attendanceDateSet.has(dateStr)) {
-              rows.push({
-                type: 'holiday',
-                date: dateStr,
-                dayLabel: DAY_LABELS[dayOfWeek],
-                shiftHours
-              })
-            }
-          }
-        }
+    // Add a row for every off day: a company holiday or a weekly off
+    const shiftHours = shift ? ShiftService.getShiftDurationHours(shift) : 0
+    for (const { date, label } of offDays) {
+      holidayDateSet.add(date)
+      // Don't add a holiday row if there's already an attendance record for that date
+      if (!attendanceDateSet.has(date)) {
+        rows.push({ type: 'holiday', date, dayLabel: label, shiftHours })
       }
     }
 
@@ -510,22 +516,17 @@ export default function EmployeeAttendanceDetail() {
     const daysInMonthForAbsent = new Date(year, month, 0).getDate()
     const todayForAbsent = new Date()
     todayForAbsent.setHours(0, 0, 0, 0)
-    // Get holiday days set (from working day plan if available)
-    const planHolidayDays = workingDayPlan
-      ? WorkingDayPlanService.getHolidayDays(workingDayPlan)
-      : []
     for (let day = 1; day <= daysInMonthForAbsent; day++) {
       const d = new Date(year, month - 1, day)
       // Only past days (strictly before today, excluding today)
       if (d >= todayForAbsent) break
       const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-      const dayOfWeek = d.getDay() as WeekDay
-      // Skip if already has attendance record, is a holiday, or is a leave day
+      // Skip if already has attendance record, is an off day, a leave day, or a day of no employment
       if (
         attendanceDateSet.has(dateStr) ||
         holidayDateSet.has(dateStr) ||
         leaveDateSet.has(dateStr) ||
-        planHolidayDays.includes(dayOfWeek)
+        isOutsideEmployment(employee, dateStr)
       ) continue
       rows.push({ type: 'absent_nopunch', date: dateStr })
     }
@@ -538,28 +539,9 @@ export default function EmployeeAttendanceDetail() {
     })
 
     return rows
-  }, [records, workingDayPlan, shift, selectedMonth, leaveRequests])
+  }, [countedRecords, offDays, shift, selectedMonth, leaveRequests, employee])
 
-  // Count off days in the selected month (up to today)
-  const offDayCount = useMemo(() => {
-    if (!workingDayPlan) return 0
-    const [yearStr, monthStr] = selectedMonth.split('-')
-    const year = parseInt(yearStr ?? '2026', 10)
-    const month = parseInt(monthStr ?? '1', 10)
-    const holidayDays = WorkingDayPlanService.getHolidayDays(workingDayPlan)
-    const daysInMonth = new Date(year, month, 0).getDate()
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    let count = 0
-    for (let day = 1; day <= daysInMonth; day++) {
-      const d = new Date(year, month - 1, day)
-      if (d > today) break
-      if (holidayDays.includes(d.getDay() as WeekDay)) {
-        count++
-      }
-    }
-    return count
-  }, [workingDayPlan, selectedMonth])
+  const offDayCount = offDays.length
 
   // Calculate penalty hours using shift data
   const penaltyHours = summary && shift
@@ -691,7 +673,7 @@ export default function EmployeeAttendanceDetail() {
               />
               <StatCard
                 title="Absent"
-                value={summary.absent_days}
+                value={Math.max(0, summary.absent_days - (records.length - countedRecords.length))}
                 icon="fas fa-times-circle"
                 variant="error"
                 minimal={true}
@@ -819,7 +801,7 @@ export default function EmployeeAttendanceDetail() {
                               <td className="py-4 px-5"></td>
                               <td className="py-4 px-5 capitalize whitespace-nowrap">
                                 <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-block bg-info/10 text-info">
-                                  Off Day
+                                  {row.dayLabel}
                                 </span>
                               </td>
                               <td className="py-4 px-5"></td>
@@ -1082,7 +1064,7 @@ export default function EmployeeAttendanceDetail() {
                               })}
                             </span>
                             <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-info/10 text-info">
-                              Off Day
+                              {row.dayLabel}
                             </span>
                           </div>
                           <dl className="grid grid-cols-3 gap-2 pt-2 border-t border-info/10 text-xs">

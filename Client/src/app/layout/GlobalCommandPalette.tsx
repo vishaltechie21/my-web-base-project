@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { usePermissions } from '@core/auth/permissions-context'
+import { visibleFactoryNav } from '@shared/utils/factoryNav'
 import { visibleHospitalNav } from '@shared/utils/hospitalNav'
 import type { ModuleType } from '@app/providers/module-context'
 
@@ -41,6 +42,12 @@ const MODULE_META: Record<
     iconBg: 'bg-emerald-50',
     iconColor: 'text-emerald-700',
     pillCls: 'bg-emerald-50 text-emerald-700',
+  },
+  factory: {
+    label: 'Factory',
+    iconBg: 'bg-amber-50',
+    iconColor: 'text-amber-700',
+    pillCls: 'bg-amber-50 text-amber-700',
   },
 }
 
@@ -142,6 +149,17 @@ export default function GlobalCommandPalette({
         keywords: item.keywords,
       }))
     )
+    const factoryItems: CommandItem[] = visibleFactoryNav(hasPermission).flatMap((section) =>
+      section.items.map((item) => ({
+        id: item.to,
+        label: item.label,
+        path: item.to,
+        module: 'factory' as const,
+        section: section.shortLabel,
+        icon: item.icon.replace('fa-solid ', ''),
+        keywords: item.keywords,
+      }))
+    )
     const sharedItems: CommandItem[] = [
       {
         id: 'shared-whatsapp',
@@ -155,7 +173,7 @@ export default function GlobalCommandPalette({
     ]
     const accessible = [
       ...sharedItems,
-      ...[...COMMAND_ITEMS, ...hospitalItems].filter((item) => allowedModules[item.module]),
+      ...[...COMMAND_ITEMS, ...hospitalItems, ...factoryItems].filter((item) => allowedModules[item.module]),
     ]
     if (!q) return accessible.slice(0, 24)
 
@@ -241,7 +259,7 @@ export default function GlobalCommandPalette({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search pages across CRM, HRMS, Accounts & Hospital..."
+                placeholder="Search pages across CRM, HRMS, Accounts, Hospital & Factory..."
                 className="flex-1 bg-transparent text-sm text-neutral-900 placeholder:text-neutral-400 outline-none"
               />
               <kbd className="hidden rounded-md border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-500 sm:inline">

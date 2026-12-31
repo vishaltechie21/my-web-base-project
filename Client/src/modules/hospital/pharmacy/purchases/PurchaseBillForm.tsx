@@ -8,11 +8,12 @@ import { hospitalPharmacyApi } from '@shared/api/hospitalApi';
 import { useBarcodeScanner } from '@shared/hooks/useBarcodeScanner';
 import { comparableBarcode, parseBarcode } from '@shared/utils/barcode';
 import { beep } from '@shared/utils/beep';
+import { readWorkbookRows } from '@shared/utils/readWorkbook';
 import type { HmsPurchase } from '@hospital/types';
 import { errorMessage, formatMoney, todayInputValue, toNumber } from '../components/pharmacyFormat';
 import { LINE_GRID, LINE_HEADINGS } from './lineLayout';
 import PurchaseLineRow from './PurchaseLineRow';
-import { itemDefaults, linesFromRows, newPurchaseLine, pricePurchase, purchaseItems, readRows, type PurchaseLine } from './purchaseLines';
+import { itemDefaults, linesFromRows, newPurchaseLine, pricePurchase, purchaseItems, type PurchaseLine } from './purchaseLines';
 import { SUPPLIER_PAYMENT_METHODS } from './supplierPayment';
 import { refreshAfterPurchase } from './supplierQueries';
 import SupplierSelect from './SupplierSelect';
@@ -75,7 +76,7 @@ export default function PurchaseBillForm({ active, onClose, onSaved }: { active:
 
   const upload = async (file: File) => {
     try {
-      const added = linesFromRows(await readRows(file), [...items.values()]);
+      const added = linesFromRows(await readWorkbookRows(file), [...items.values()]);
       if (added.length === 0) {
         toast.error('No medicines were found in this file. It needs a heading row with at least the product name and quantity.');
         return;

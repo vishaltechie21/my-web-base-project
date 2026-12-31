@@ -1,5 +1,6 @@
 import type { AuthContext } from './types.js';
 import { isPartnerAccountClass } from './accountClass.js';
+import { PERMISSION_TO_FEATURE } from './roleEntitlementDefaults.js';
 
 function checkFeatureMatching(features: string[], feature: string): boolean {
   if (features.includes(feature)) {
@@ -109,7 +110,13 @@ export class LegacyPermissionEvaluator {
   }
 }
 
+/** Modules sold on their own. Their permissions are listed once, in `PERMISSION_TO_FEATURE`. */
+const SEPARATE_MODULES = new Set(['hospital', 'factory']);
+
 function legacyPermissionToFeature(legacyPermission: string): string | null {
+  const module = PERMISSION_TO_FEATURE[legacyPermission];
+  if (module && SEPARATE_MODULES.has(module)) return module;
+
   const map: Record<string, string> = {
     access_leads: 'leads',
     assign_lead: 'leads',

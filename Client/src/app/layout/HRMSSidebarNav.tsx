@@ -125,7 +125,7 @@ function NavItem({
 }
 
 const CATEGORY_DEFINITIONS = [
-  { id: "dashboard", label: "Dashboard & Notice", shortLabel: "Dashboard", icon: "fas fa-chart-pie", keywords: "home employees departments manage notices" },
+  { id: "dashboard", label: "Dashboard & Notice", shortLabel: "Dashboard", icon: "fas fa-chart-pie", keywords: "home employees departments manage notices tutorials help video learn" },
   { id: "selfService", label: "Self Service", shortLabel: "Self Service", icon: "fas fa-user-circle", keywords: "my profile portal home me pay loans salary leaves attendance documents requests helpdesk support company directory policies handbook resignation exit approvals inbox team preferences assets laptop" },
   { id: "attendance", label: "Attendance", shortLabel: "Attendance", icon: "fas fa-calendar-check", keywords: "records manual shifts working schedules summary today biometric" },
   { id: "leaves", label: "Leaves", shortLabel: "Leaves", icon: "fas fa-calendar-times", keywords: "apply leave requests balance team calendar holidays types policies setup control" },
@@ -149,7 +149,8 @@ function getCategoryFromPath(path: string): CategoryId {
     path.startsWith("/hrms/employees") ||
     path.startsWith("/hrms/department") ||
     path === "/hrms" ||
-    path.startsWith("/hr/notices")
+    path.startsWith("/hr/notices") ||
+    path === "/hrms/tutorials"
   ) {
     return "dashboard";
   }
@@ -623,6 +624,14 @@ export default function HRMSSidebarNav({
                 {...guardProps}
               />
             )}
+            <NavItem
+              to="/hrms/tutorials"
+              icon={<i className="fas fa-circle-play" />}
+              label="Tutorials"
+              onClick={handleItemClick}
+              iconColorClass="text-primary-600"
+              {...guardProps}
+            />
           </div>
         );
 

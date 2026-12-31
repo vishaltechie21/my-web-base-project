@@ -30,7 +30,7 @@ export type AccVoucherType =
   | 'debit_note';
 
 export type AccVoucherStatus = 'draft' | 'pending_approval' | 'posted' | 'cancelled';
-export type AccSourceModule = 'manual' | 'crm' | 'hrms' | 'hospital';
+export type AccSourceModule = 'manual' | 'crm' | 'hrms' | 'hospital' | 'factory';
 export type AccCostCenterType =
   | 'project'
   | 'hms_department'

@@ -220,7 +220,16 @@ export type OrganizationPermission =
   | 'cancel_hospital_invoice'
   | 'collect_hospital_payment'
   | 'refund_hospital_payment'
-  | 'export_hospital_billing';
+  | 'export_hospital_billing'
+
+  // Factory
+  | 'access_factory'
+  | 'manage_factory_store'
+  | 'manage_factory_production'
+  | 'manage_factory_orders'
+  | 'manage_factory_dispatch'
+  | 'manage_factory_wages'
+  | 'manage_factory';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
@@ -248,6 +257,7 @@ export type CRMFeature =
   | 'hrms_payroll'
   | 'support_tickets'
   | 'hospital'           // Hospital Management Module (patients, OPD, lab, pharmacy, billing)
+  | 'factory'            // Factory Module (materials, buying, stock, production)
 
 export interface CrmUserProfile {
   full_name: string

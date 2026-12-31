@@ -1,6 +1,10 @@
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
+import { queryClient } from '@core/http/queryClient'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { Holiday, CreateHolidayData } from '@hrms/types'
+
+/** After a change, the attendance screens ask for the holidays again. */
+const holidaysChanged = () => void queryClient.invalidateQueries({ queryKey: ['hrms', 'holidays'] })
 
 export class HolidayService {
   constructor(private user: CrmUserProfile) { }
@@ -107,6 +111,7 @@ export class HolidayService {
       }
 
       const result = await response.json()
+      holidaysChanged()
       return result.data as Holiday
     } catch (error) {
       console.error('Error in createHoliday:', error)
@@ -135,6 +140,7 @@ export class HolidayService {
       }
 
       const result = await response.json()
+      holidaysChanged()
       return result.data as Holiday
     } catch (error) {
       console.error('Error in updateHoliday:', error)
@@ -160,6 +166,7 @@ export class HolidayService {
         const result = await response.json()
         throw new Error(result.error || 'Failed to delete holiday')
       }
+      holidaysChanged()
     } catch (error) {
       console.error('Error in deleteHoliday:', error)
       throw error

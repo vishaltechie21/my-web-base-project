@@ -18,6 +18,7 @@ const TABS = {
     features: HRMS_FEATURES.filter((f) => f !== 'hrms' && f !== 'personal_hrms'),
   },
   hospital: { label: 'Hospital', icon: 'fas fa-house-medical', features: ['hospital'] },
+  factory: { label: 'Factory', icon: 'fas fa-industry', features: ['factory'] },
 } satisfies Record<string, { label: string; icon: string; features: CRMFeature[] }>
 
 export type FeatureTab = keyof typeof TABS
@@ -55,9 +56,9 @@ export default function FeaturePermissionsPanel({
   const [isAddUserSubOpen, setIsAddUserSubOpen] = useState(false)
 
   const baseFeatures: CRMFeature[] = TABS[activeTab].features
-  // Hospital is only offered where it is switched on for the organization.
+  // Hospital and Factory are only offered where they are switched on for the organization.
   const visibleTabs = (Object.keys(TABS) as FeatureTab[]).filter(
-    (tab) => tab !== 'hospital' || !allowedFeatures || allowedFeatures.includes('hospital')
+    (tab) => (tab !== 'hospital' && tab !== 'factory') || !allowedFeatures || allowedFeatures.includes(tab)
   )
   const activeFeatures = baseFeatures.filter((f) => {
     if (!allowedFeatures) return true

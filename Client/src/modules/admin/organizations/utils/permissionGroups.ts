@@ -1,13 +1,14 @@
 import type { CRMFeature, OrganizationPermission } from '@shared/types/user'
 import {
   CORE_PERMISSIONS,
+  FACTORY_PERMISSIONS,
   HOSPITAL_PERMISSIONS,
   HRMS_PERMISSIONS,
   isPermissionAvailableForFeatures,
   stripPermissionsForFeatures,
 } from '@shared/utils/permissions'
 
-export type PermissionTab = 'crm' | 'hrms' | 'hospital'
+export type PermissionTab = 'crm' | 'hrms' | 'hospital' | 'factory'
 
 export interface PermissionGroup {
   title: string
@@ -77,9 +78,9 @@ export interface PermissionTabContent {
  * The permission tabs a new organization with these modules is asked about.
  * Everything else is changed on its Access page.
  */
-export function permissionTabs(features: CRMFeature[], hospitalOnly: boolean): PermissionTabContent[] {
+export function permissionTabs(features: CRMFeature[], singleModule: boolean): PermissionTabContent[] {
   const tabs: PermissionTabContent[] = []
-  if (!hospitalOnly) {
+  if (!singleModule) {
     const team: PermissionGroup = {
       title: 'Team',
       icon: 'fas fa-users',
@@ -113,6 +114,15 @@ export function permissionTabs(features: CRMFeature[], hospitalOnly: boolean): P
       icon: 'fas fa-house-medical',
       all: HOSPITAL_PERMISSIONS,
       groups: [{ title: 'Hospital', icon: 'fas fa-house-medical', permissions: HOSPITAL_PERMISSIONS }],
+    })
+  }
+  if (features.includes('factory')) {
+    tabs.push({
+      key: 'factory',
+      label: 'Factory',
+      icon: 'fas fa-industry',
+      all: FACTORY_PERMISSIONS,
+      groups: [{ title: 'Factory', icon: 'fas fa-industry', permissions: FACTORY_PERMISSIONS }],
     })
   }
   return tabs

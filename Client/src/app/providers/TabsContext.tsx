@@ -1,3 +1,4 @@
+import { findFactoryPage } from '@shared/utils/factoryNav'
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { adminPageInfo } from '@app/layout/adminPageInfo'
@@ -234,6 +235,8 @@ function resolveRouteInfo(path: string): { title: string; icon: string } {
   if (normalizedPath === '/hrms/portal/audit') return { title: 'Portal Audit Logs', icon: 'fas fa-history' }
   if (normalizedPath.startsWith('/hrms/portal')) return { title: 'Employee Portal Setup', icon: 'fas fa-sliders-h' }
 
+  if (normalizedPath === '/hrms/tutorials') return { title: 'Tutorials', icon: 'fas fa-circle-play' }
+
   // Self Service Routes
   if (normalizedPath === '/hrms/me') return { title: 'Portal Home', icon: 'fas fa-home' }
   if (normalizedPath === '/hrms/me/profile') return { title: 'My Profile', icon: 'fas fa-user-circle' }
@@ -295,6 +298,10 @@ if (normalizedPath === '/hrms/me/assets') return { title: 'My Assets', icon: 'fa
   if (normalizedPath.startsWith('/hospital/staff')) return { title: 'Staff Logins', icon: 'fas fa-user-shield' }
   if (normalizedPath === '/hospital/tutorials') return { title: 'Tutorials', icon: 'fas fa-circle-play' }
   if (normalizedPath.startsWith('/hospital')) return { title: 'Hospital', icon: 'fas fa-hospital' }
+
+  // Factory tabs take the name and icon of the sidebar entry.
+  const factoryPage = findFactoryPage(normalizedPath)
+  if (factoryPage) return { title: factoryPage.label, icon: factoryPage.icon }
 
   if (normalizedPath === '/whatsapp') return { title: 'WhatsApp', icon: 'fab fa-whatsapp text-emerald-500' }
 

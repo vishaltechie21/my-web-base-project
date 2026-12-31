@@ -134,6 +134,7 @@ import hospitalLabRoutes from './src/routes/hospitalLab.js';
 import hospitalPharmacyRoutes from './src/routes/hospitalPharmacy.js';
 import hospitalBillingRoutes from './src/routes/hospitalBilling.js';
 import hospitalIpdRoutes from './src/routes/hospitalIpd.js';
+import factoryRoutes from './src/routes/factory.js';
 import accountsRoutes from './src/routes/accounts.js';
 import { OrgSubscriptionService } from './src/services/orgSubscriptionService.js';
 
@@ -570,6 +571,9 @@ app.use('/api/hospital/pharmacy', hospitalPharmacyRoutes);
 app.use('/api/hospital/billing', hospitalBillingRoutes);
 app.use('/api/hospital/ipd', hospitalIpdRoutes);
 app.use('/api/hospital/staff', hospitalStaffRoutes);
+
+// ── Factory ──
+app.use('/api/factory', factoryRoutes);
 
 // ── Unified Accounts & Ledger ──
 app.use('/api/accounts', accountsRoutes);

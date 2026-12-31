@@ -155,3 +155,7 @@ export function paginate<T>(
     totalPages: page.limit > 0 ? Math.ceil(total / page.limit) : 0,
   };
 }
+
+/** True when `object` itself has `key`, never for inherited names like `constructor`. */
+export const hasOwn = (object: object, key: PropertyKey): boolean =>
+  Object.prototype.hasOwnProperty.call(object, key);

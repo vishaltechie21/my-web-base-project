@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import type { HmsInventoryItem } from '@hospital/types'
-import { linesFromRows, newPurchaseLine, parseExpiry, pricePurchase, purchaseItems, readRows } from './purchaseLines'
+import { readWorkbookRows } from '@shared/utils/readWorkbook'
+import { linesFromRows, newPurchaseLine, parseExpiry, pricePurchase, purchaseItems } from './purchaseLines'
 
 const dolo = { id: 'a', name: 'Dolo 650', units_per_strip: 15, gst_rate: 5, barcode: '08901234567890' } as HmsInventoryItem
 const items = new Map([['a', dolo]])
@@ -44,7 +45,7 @@ it('finds the columns of a supplier file below its title rows', async () => {
     'New Syrup,3004,NS1,Jan-28,2,,50,80,,6,6,1',
     'Total,,,,12,,,,,,,46',
   ].join('\n')
-  const rows = await readRows(new File([csv], 'bill.csv'))
+  const rows = await readWorkbookRows(new File([csv], 'bill.csv'))
   const lines = linesFromRows(rows, [dolo])
   expect(lines).toHaveLength(2)
   expect(lines[0]).toMatchObject({ itemId: 'a', batch: 'DL12', expiry: '12/27', quantity: '10', free: '1', rate: '1100.50', mrp: '130', discount: '5', gst: '5', byStrip: true })

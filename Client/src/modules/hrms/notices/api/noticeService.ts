@@ -14,9 +14,15 @@ export class NoticeService {
     }
 
     /**
-     * Get all active notices for an organization
+     * Get the active notices of an organization, or only those of one type.
+     * Every caller shares one request, so the type is picked after loading.
      */
-    async getActiveNotices(organizationId: string, _noticeType?: 'notice' | 'birthday'): Promise<Notice[]> {
+    async getActiveNotices(organizationId: string, noticeType?: 'notice' | 'birthday'): Promise<Notice[]> {
+        const notices = await this.loadActiveNotices(organizationId)
+        return noticeType ? notices.filter((notice) => (notice.notice_type ?? 'notice') === noticeType) : notices
+    }
+
+    private async loadActiveNotices(organizationId: string): Promise<Notice[]> {
         const cached = activeNoticesCache[organizationId]
         if (cached && Date.now() - cached.timestamp < NOTICES_TTL_MS) {
             return cached.data

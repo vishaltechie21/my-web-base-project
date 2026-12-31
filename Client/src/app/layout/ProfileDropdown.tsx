@@ -182,10 +182,10 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
                   <span>Profile Settings</span>
                 </button>
 
-                {activeModule === 'hospital' && (
+                {(activeModule === 'hospital' || activeModule === 'factory' || activeModule === 'hrms') && (
                   <button
                     type="button"
-                    onClick={() => void openPage('/hospital/tutorials')}
+                    onClick={() => void openPage(`/${activeModule}/tutorials`)}
                     disabled={signOutGuard.disabled}
                     className={`flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 ${
                       signOutGuard.disabled 

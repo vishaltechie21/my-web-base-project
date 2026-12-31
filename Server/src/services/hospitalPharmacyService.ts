@@ -25,6 +25,7 @@
  */
 
 import { round2, roundRate, sanitizeSearch, resolvePage, paginate, ServiceError } from '../utils/serviceHelpers.js';
+import { resolveOrganizationScope, type OrganizationScope } from '../utils/requestScope.js';
 import { supabase } from '../config/database.js';
 import { toServiceError } from '../utils/databaseErrors.js';
 import { HospitalBillingService } from './hospitalBillingService.js';
@@ -55,31 +56,8 @@ export class PharmacyServiceError extends ServiceError {
 // Tenant scope
 // ---------------------------------------------------------------------------
 
-export interface HospitalScope {
-  /** `null` only for an administrator who passed no explicit organizationId. */
-  organizationId: string | null;
-  actorId: string;
-}
-
-/**
- * `administrator` may target one organization explicitly (and sees every
- * tenant when it passes none). Everybody else is pinned to their own org.
- */
-export function resolveHospitalScope(
-  userRole: string | undefined,
-  userId: string,
-  userOrganizationId: string | undefined,
-  requestedOrganizationId?: unknown
-): HospitalScope {
-  if (userRole === 'administrator') {
-    const requested =
-      typeof requestedOrganizationId === 'string' && requestedOrganizationId.trim().length > 0
-        ? requestedOrganizationId.trim()
-        : null;
-    return { organizationId: requested, actorId: userId };
-  }
-  return { organizationId: userOrganizationId || userId, actorId: userId };
-}
+export type HospitalScope = OrganizationScope;
+export { resolveOrganizationScope as resolveHospitalScope };
 
 /** Where the counter's tables and functions come from. */
 export const COUNTER_MIGRATION = '103_hospital_pharmacy_counter.sql';

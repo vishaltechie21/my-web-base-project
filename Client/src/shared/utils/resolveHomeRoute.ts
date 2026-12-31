@@ -10,6 +10,7 @@ import { canAccessFeatureModule } from './featureAccess';
 import { canUserViewInventoryProjects } from './unitsAccess';
 import { getCanonicalRoute } from './canonicalRoutes';
 import { CRM_FEATURES } from './features';
+import { resolveFactoryHome } from './factoryNav';
 import { resolveHospitalHome } from './hospitalNav';
 
 const CORE_CRM_FEATURES = CRM_FEATURES.filter((f) => f !== 'support_tickets');
@@ -65,6 +66,9 @@ export function resolveHomeRoute(
     if (hasFeature('hospital')) {
       return resolveHospitalHome(hasPermission) ?? '/no-access';
     }
+    if (hasFeature('factory')) {
+      return resolveFactoryHome(hasPermission) ?? '/no-access';
+    }
     return '/no-access';
   }
   if (profile.role === 'channel_partner') {
@@ -117,6 +121,10 @@ export function resolveHomeRoute(
       // lands on their hospital work.
       allowed: canAccessHospitalModule(profile, hasPermission, hasFeature),
       path: resolveHospitalHome(hasPermission) ?? '/no-access',
+    },
+    {
+      allowed: canAccessFactoryModule(profile, hasPermission, hasFeature),
+      path: resolveFactoryHome(hasPermission) ?? '/no-access',
     },
     {
       allowed:
@@ -293,6 +301,16 @@ export function canAccessHospitalModule(
   return resolveHospitalHome(hasPermission) !== null;
 }
 
+/** Factory module access. An administrator belongs to no factory, so has none to open. */
+export function canAccessFactoryModule(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck
+): boolean {
+  if (!profile || profile.role === 'administrator' || !hasFeature('factory')) return false;
+  return resolveFactoryHome(hasPermission) !== null;
+}
+
 /**
  * True for a login that has the Hospital module and nothing to switch to: every
  * other part of the app is closed to it.
@@ -307,7 +325,8 @@ export function isLimitedToHospital(
     profile?.role !== 'administrator' &&
     canAccessHospitalModule(profile, hasPermission, hasFeature) &&
     !canAccessCrmModule(profile, hasPermission, hasFeature, can) &&
-    !canAccessHrmsModule(profile, hasPermission, hasFeature)
+    !canAccessHrmsModule(profile, hasPermission, hasFeature) &&
+    !canAccessFactoryModule(profile, hasPermission, hasFeature)
   )
 }
 

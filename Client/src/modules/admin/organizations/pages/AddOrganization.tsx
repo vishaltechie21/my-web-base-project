@@ -25,9 +25,9 @@ import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
 import { errorMessage } from '@shared/utils/errorMessage'
-import { isHospitalOnly } from '@shared/utils/features'
+import { singleModuleOf } from '@shared/utils/features'
 import { sendOrganizationWelcomeNotification } from '@shared/utils/notifications'
-import { HOSPITAL_PERMISSIONS, stripPermissionsForFeatures } from '@shared/utils/permissions'
+import { FACTORY_PERMISSIONS, HOSPITAL_PERMISSIONS, stripPermissionsForFeatures } from '@shared/utils/permissions'
 import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
 import { formatCurrency, planTotalPrice } from '@shared/utils/subscriptionUtils'
 import { SubscriptionService } from '@admin/subscriptions/api/subscriptionService'
@@ -65,6 +65,8 @@ async function uploadPhoto(person: PersonValues): Promise<string | undefined> {
 }
 
 /** Administrator: a new customer organization, its plan, owner, permissions and team. */
+const OWNER_PERMISSIONS = [...HOSPITAL_PERMISSIONS, ...FACTORY_PERMISSIONS]
+
 export default function AddOrganization() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -102,21 +104,21 @@ export default function AddOrganization() {
   }, [plan, subscription.addons])
 
   // Such an organization has no CRM: no lead statuses, managers or agents.
-  // Its owner adds doctors and staff from the Hospital module.
-  const hospitalOnly = isHospitalOnly(features)
-  // The owner runs the whole hospital, so its permissions start selected.
+  // Its owner adds staff from Staff Logins in the Hospital or Factory module.
+  const singleModule = singleModuleOf(features) !== null
+  // The owner runs the whole hospital or factory, so those permissions start selected.
   const permissions = useMemo(
-    () => stripPermissionsForFeatures(chosenPermissions ?? HOSPITAL_PERMISSIONS, features),
+    () => stripPermissionsForFeatures(chosenPermissions ?? OWNER_PERMISSIONS, features),
     [chosenPermissions, features]
   )
 
-  const tabs = permissionTabs(features, hospitalOnly)
+  const tabs = permissionTabs(features, singleModule)
   // Some plans, such as Starter, have no permission to choose.
   const steps = [
     'Subscription',
     'Organization',
     ...(tabs.length > 0 ? ['Permissions'] : []),
-    ...(hospitalOnly ? [] : ['Team']),
+    ...(singleModule ? [] : ['Team']),
     'Review',
   ]
   const stepName = steps[step]
@@ -234,7 +236,7 @@ export default function AddOrganization() {
         createdByUserName: profile?.name ?? 'Administrator',
       }).catch((error) => console.error('Welcome email failed:', error))
 
-      if (!hospitalOnly) {
+      if (!singleModule) {
         void DefaultRulesService.initializeDefaultRules(organizationId).catch((error) =>
           console.error('Default assignment rules failed:', error)
         )
@@ -421,7 +423,7 @@ export default function AddOrganization() {
                     {subscription.durationDays} days, then {subscription.graceDays} days of grace
                   </ReviewRow>
                   <ReviewRow label="Permissions">{permissions.length} selected</ReviewRow>
-                  {!hospitalOnly && (
+                  {!singleModule && (
                     <>
                       <ReviewRow label="Team">
                         {managers.length} managers, {agentCount(managers)} agents

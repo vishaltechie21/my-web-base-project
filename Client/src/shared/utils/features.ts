@@ -27,7 +27,8 @@ export const FEATURE_DESCRIPTIONS: Partial<Record<CRMFeature, string>> = {
   hrms_onboarding: 'Manage onboarding & offboarding processes',
   hrms_departments: 'Manage departments and organizational structure',
   hrms_payroll: 'Manage salary components, salary structures, approvals, payroll runs, and payslips',
-  hospital: 'Patients, appointments, admissions, laboratory, pharmacy and hospital billing'
+  hospital: 'Patients, appointments, admissions, laboratory, pharmacy and hospital billing',
+  factory: 'Materials, production, job work, wages, dispatch and GST bills for a factory'
 }
 
 // Feature icons for UI
@@ -57,7 +58,8 @@ export const FEATURE_ICONS: Record<CRMFeature, string> = {
   hrms_onboarding: 'fas fa-user-plus',
   hrms_departments: 'fas fa-sitemap',
   hrms_payroll: 'fas fa-calculator',
-  hospital: 'fas fa-house-medical'
+  hospital: 'fas fa-house-medical',
+  factory: 'fas fa-industry'
 }
 
 export const CRM_FEATURES: CRMFeature[] = [
@@ -73,12 +75,13 @@ export const CRM_FEATURES: CRMFeature[] = [
   'support_tickets'
 ]
 
-/** Bought the Hospital module and nothing else. Every organization has support tickets. */
-export function isHospitalOnly(features: readonly string[]): boolean {
-  return (
-    features.includes('hospital') &&
-    features.every((feature) => feature === 'hospital' || feature === 'support_tickets')
-  )
+/** Modules that are also sold on their own. The server closes everything else to such a customer. */
+const SINGLE_MODULES = ['hospital', 'factory'] as const
+
+/** The only module bought, or null when there are none or more. Every organization has support tickets. */
+export function singleModuleOf(features: readonly string[]): (typeof SINGLE_MODULES)[number] | null {
+  const bought = new Set(features.filter((feature) => feature !== 'support_tickets'))
+  return bought.size === 1 ? (SINGLE_MODULES.find((module) => bought.has(module)) ?? null) : null
 }
 
 export const HRMS_FEATURES: CRMFeature[] = [
@@ -345,7 +348,8 @@ export function getAvailableFeatures(): CRMFeature[] {
     'hrms_onboarding',
     'hrms_departments',
     'hrms_payroll',
-    'hospital'
+    'hospital',
+    'factory'
   ]
 }
 

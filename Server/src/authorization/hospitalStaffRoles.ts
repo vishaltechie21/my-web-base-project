@@ -1,21 +1,6 @@
-import { PERMISSION_TO_FEATURE } from './roleEntitlementDefaults.js';
+import { permissionsOfModule, type ModuleStaffRoles } from './moduleStaffRoles.js';
 
-/**
- * The jobs a hospital login can be created for, and what each may do.
- *
- * A caller picks a role by key and never sends permissions, so nobody can use
- * the staff screen to hand out more than the job needs. The role is kept on the
- * shared `users` row: `role = 'other'`, `designation` = the label below.
- */
-export interface HospitalStaffRole {
-  key: string;
-  label: string;
-  permissions: readonly string[];
-}
-
-const ALL_HOSPITAL_PERMISSIONS = Object.keys(PERMISSION_TO_FEATURE).filter(
-  (permission) => PERMISSION_TO_FEATURE[permission] === 'hospital'
-);
+/** The jobs a hospital login can be created for, and what each may do. */
 
 /** What every hospital job needs to find a patient and know who treats them. */
 const COMMON = [
@@ -26,9 +11,9 @@ const COMMON = [
 ] as const;
 
 export const DOCTOR_ROLE_KEY = 'doctor';
-export const MANAGER_ROLE_KEY = 'hospital_manager';
+const MANAGER_ROLE_KEY = 'hospital_manager';
 
-export const HOSPITAL_STAFF_ROLES: readonly HospitalStaffRole[] = [
+const ROLES: ModuleStaffRoles['roles'] = [
   {
     key: DOCTOR_ROLE_KEY,
     label: 'Doctor',
@@ -126,22 +111,15 @@ export const HOSPITAL_STAFF_ROLES: readonly HospitalStaffRole[] = [
   {
     key: MANAGER_ROLE_KEY,
     label: 'Hospital Manager',
-    permissions: ALL_HOSPITAL_PERMISSIONS,
+    permissions: permissionsOfModule('hospital'),
   },
 ];
 
-export function findStaffRole(key: unknown): HospitalStaffRole | null {
-  return HOSPITAL_STAFF_ROLES.find((role) => role.key === key) ?? null;
-}
-
-export function findStaffRoleByLabel(label: unknown): HospitalStaffRole | null {
-  return HOSPITAL_STAFF_ROLES.find((role) => role.label === label) ?? null;
-}
-
-/** True when an account holds nothing outside the hospital module. */
-export function holdsOnlyHospitalPermissions(permissions: unknown): boolean {
-  return (
-    Array.isArray(permissions) &&
-    permissions.every((permission) => PERMISSION_TO_FEATURE[String(permission)] === 'hospital')
-  );
-}
+export const HOSPITAL_STAFF: ModuleStaffRoles = {
+  module: 'hospital',
+  moduleLabel: 'Hospital',
+  roles: ROLES,
+  managerRole: MANAGER_ROLE_KEY,
+  // A doctor's appointments and prescriptions hang off the clinical profile.
+  fixedRole: DOCTOR_ROLE_KEY,
+};

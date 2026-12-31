@@ -5,7 +5,7 @@ import { NumberInput } from '@shared/components/NumberInput'
 import { formatDate } from '@shared/utils/dateFormat'
 import { UI_TERMINOLOGY } from '@shared/constants/terminology'
 import { useProfile } from '@shared/hooks/useProfile'
-import { readStoredSessionRaw } from '@core/http/api'
+import { API_BASE_URL, getAuthHeaders, readStoredSessionRaw } from '@core/http/api'
 import { getVisibleTeamIds, hasTeamVisibility } from '@shared/utils/teamVisibility'
 import type { PageAgentOption } from '@shared/utils/pageAgentOptions'
 export type { PageAgentOption }
@@ -817,14 +817,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     if (normalizedEntityType === 'employees' || normalizedEntityType === 'teams' || normalizedEntityType === 'attendance' || normalizedEntityType === 'documents') {
       const fetchDepartments = async () => {
         try {
-          const { data, error } = await supabase
-            .from('departments')
-            .select('name')
-            .eq('is_active', true)
-            .order('name')
-          
-          if (!error && data) {
-            setDepartments(data.map(d => d.name))
+          const query = organizationId ? `?organizationId=${encodeURIComponent(organizationId)}` : ''
+          const response = await fetch(`${API_BASE_URL}/api/departments${query}`, { headers: getAuthHeaders() })
+          const result: { data?: { name: string; is_active: boolean | null }[] } = await response.json()
+          if (response.ok && result.data) {
+            setDepartments(result.data.filter(d => d.is_active).map(d => d.name).sort())
           }
         } catch (err) {
           console.error('Error fetching departments:', err)
@@ -832,7 +829,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
       fetchDepartments()
     }
-  }, [normalizedEntityType])
+  }, [normalizedEntityType, organizationId])
 
   // Fetch leave types for leaves page
   useEffect(() => {

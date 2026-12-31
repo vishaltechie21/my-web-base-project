@@ -3,6 +3,8 @@ import type { CrmUserProfile } from '@shared/types/user'
 import type { AttendanceRecord, WorkingShift } from '@hrms/types'
 import type { LeaveRequest } from '@hrms/types'
 import { TableHeader } from '@shared/components/ui/TableHeader'
+import { useHolidayLookup } from '@hrms/attendance/hooks/useHolidayLookup'
+import { isOutsideEmployment } from '@hrms/attendance/utils/attendanceCalendar'
 
 interface MonthlyAttendanceSpreadsheetProps {
   employees: CrmUserProfile[]
@@ -20,7 +22,7 @@ interface MonthlyAttendanceSpreadsheetProps {
 }
 
 interface CellStatus {
-  badge: 'P' | 'A' | 'L' | 'HD' | 'LT' | 'WO' | '-'
+  badge: 'P' | 'A' | 'L' | 'HD' | 'LT' | 'WO' | 'H' | '-'
   tooltip: string
   workHours?: number | null
 }
@@ -39,6 +41,7 @@ export default function MonthlyAttendanceSpreadsheet({
   onViewModeChange,
   onSelectEmployee,
 }: MonthlyAttendanceSpreadsheetProps) {
+  const { holidayOn } = useHolidayLookup()
   const [selectedShiftFilter, setSelectedShiftFilter] = useState<string>('all')
 
   // Parse Year and Month
@@ -157,8 +160,13 @@ export default function MonthlyAttendanceSpreadsheet({
   }, [employees, searchTerm, selectedShiftFilter])
 
   // Helper to determine status of a single day cell for an employee
-  const getCellStatus = (empId: string, dateStr: string, isSunday: boolean): CellStatus => {
-    const record = attendanceMap.get(empId)?.get(dateStr)
+  const getCellStatus = (emp: CrmUserProfile, dateStr: string, isSunday: boolean): CellStatus => {
+    const empId = emp.id
+    const holiday = holidayOn(dateStr)
+    const notEmployed = isOutsideEmployment(emp, dateStr)
+    // An "absent" on a holiday or before joining was put there by the auto-marking: it is no absence.
+    const saved = attendanceMap.get(empId)?.get(dateStr)
+    const record = saved?.status === 'absent' && (holiday || notEmployed) ? undefined : saved
     const isFuture = dateStr > todayStr
     const hasApprovedLeave = leaveMap.get(empId)?.has(dateStr)
 
@@ -197,11 +205,12 @@ export default function MonthlyAttendanceSpreadsheet({
         }
       }
 
-      if (statusLower === 'weekly_off' || statusLower === 'holiday') {
-        return {
-          badge: 'WO',
-          tooltip: statusLower === 'holiday' ? 'Holiday' : 'Weekly Off',
-        }
+      if (statusLower === 'weekly_off') {
+        return { badge: 'WO', tooltip: 'Weekly Off' }
+      }
+
+      if (statusLower === 'holiday') {
+        return { badge: 'H', tooltip: holiday || 'Holiday' }
       }
 
       if (statusLower === 'absent') {
@@ -210,6 +219,14 @@ export default function MonthlyAttendanceSpreadsheet({
           tooltip: `Absent${record.remarks ? `: ${record.remarks}` : ''}`,
         }
       }
+    }
+
+    if (notEmployed) {
+      return { badge: '-', tooltip: 'Not employed on this day' }
+    }
+
+    if (holiday) {
+      return { badge: 'H', tooltip: `Holiday: ${holiday}` }
     }
 
     if (hasApprovedLeave) {
@@ -264,14 +281,14 @@ export default function MonthlyAttendanceSpreadsheet({
       let weeklyOff = 0
 
       for (const day of dayList) {
-        const cell = getCellStatus(emp.id, day.dateStr, day.isSunday)
+        const cell = getCellStatus(emp, day.dateStr, day.isSunday)
         if (cell.badge === 'P') present++
         else if (cell.badge === 'LT') {
           present++
           late++
         } else if (cell.badge === 'HD') halfDay++
         else if (cell.badge === 'L') leave++
-        else if (cell.badge === 'WO') weeklyOff++
+        else if (cell.badge === 'WO' || cell.badge === 'H') weeklyOff++
         else if (cell.badge === 'A') absent++
       }
 
@@ -289,7 +306,7 @@ export default function MonthlyAttendanceSpreadsheet({
     }
 
     return summaryMap
-  }, [filteredEmployees, dayList, attendanceMap, leaveMap, todayStr])
+  }, [filteredEmployees, dayList, attendanceMap, leaveMap, todayStr, holidayOn])
 
   // Daily column aggregates for footer
   const dailyAggregates = useMemo(() => {
@@ -300,7 +317,7 @@ export default function MonthlyAttendanceSpreadsheet({
       let countHD = 0
 
       for (const emp of filteredEmployees) {
-        const cell = getCellStatus(emp.id, day.dateStr, day.isSunday)
+        const cell = getCellStatus(emp, day.dateStr, day.isSunday)
         if (cell.badge === 'P' || cell.badge === 'LT') countP++
         else if (cell.badge === 'A') countA++
         else if (cell.badge === 'L') countL++
@@ -315,7 +332,7 @@ export default function MonthlyAttendanceSpreadsheet({
         halfDay: countHD,
       }
     })
-  }, [dayList, filteredEmployees, attendanceMap, leaveMap, todayStr])
+  }, [dayList, filteredEmployees, attendanceMap, leaveMap, todayStr, holidayOn])
 
   // Export to CSV Function
   const handleExportCSV = () => {
@@ -344,7 +361,7 @@ export default function MonthlyAttendanceSpreadsheet({
       }
 
       const dayCells = dayList.map((day) => {
-        const cell = getCellStatus(emp.id, day.dateStr, day.isSunday)
+        const cell = getCellStatus(emp, day.dateStr, day.isSunday)
         return cell.badge
       })
 
@@ -409,6 +426,12 @@ export default function MonthlyAttendanceSpreadsheet({
         return (
           <span className="flex items-center justify-center w-full h-full min-h-[22px] rounded-[3px] bg-neutral-200 text-neutral-600 font-semibold text-[8px] leading-none select-none">
             WO
+          </span>
+        )
+      case 'H':
+        return (
+          <span className="flex items-center justify-center w-full h-full min-h-[22px] rounded-[3px] bg-teal-500 text-white font-bold text-[9px] leading-none select-none">
+            H
           </span>
         )
       case '-':
@@ -557,10 +580,16 @@ export default function MonthlyAttendanceSpreadsheet({
             <span>Weekly Off</span>
           </span>
           <span className="flex items-center gap-1">
+            <span className="inline-block w-3.5 h-3.5 text-[8px] rounded bg-teal-500 text-white font-bold text-center leading-3.5">
+              H
+            </span>
+            <span>Holiday</span>
+          </span>
+          <span className="flex items-center gap-1">
             <span className="inline-block w-3.5 h-3.5 text-[9px] rounded bg-neutral-100 text-neutral-400 font-bold text-center leading-3.5">
               -
             </span>
-            <span>Upcoming</span>
+            <span>Upcoming / not employed</span>
           </span>
         </div>
       </div>
@@ -651,7 +680,7 @@ export default function MonthlyAttendanceSpreadsheet({
                 </th>
                 <th
                   scope="col"
-                  title="Total Paid Days = P + L + (HD * 0.5) + WO"
+                  title="Total Paid Days = P + L + (HD * 0.5) + WO + H"
                   className="px-2 py-1 text-center font-black text-primary bg-primary/5 min-w-[55px] text-[11px]"
                 >
                   Paid
@@ -709,7 +738,7 @@ export default function MonthlyAttendanceSpreadsheet({
 
                     {/* Day Cells (1st to 31st) - padding removed, compact 28px width */}
                     {dayList.map((day) => {
-                      const cell = getCellStatus(emp.id, day.dateStr, day.isSunday)
+                      const cell = getCellStatus(emp, day.dateStr, day.isSunday)
                       const isCurrentDay = day.dateStr === todayStr
 
                       return (

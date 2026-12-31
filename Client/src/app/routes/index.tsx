@@ -18,6 +18,7 @@ import {
   ACCOUNTS_ROUTE_PATHS,
   ADMIN_ROUTE_PATHS,
   CRM_ROUTE_PATHS,
+  FACTORY_ROUTE_PATHS,
   HOSPITAL_ROUTE_PATHS,
   HRMS_ROUTE_PATHS,
 } from './routePatterns';
@@ -38,6 +39,7 @@ const CrmRoutes = lazy(() => import('./crm.routes'));
 const HrmsRoutes = lazy(() => import('./hrms.routes'));
 const AccountsRoutes = lazy(() => import('./accounts.routes'));
 const HospitalRoutes = lazy(() => import('./hospital.routes'));
+const FactoryRoutes = lazy(() => import('./factory.routes'));
 const AdminRoutes = lazy(() => import('./admin.routes'));
 
 const LOADING_TIMEOUT_MS = 15000;
@@ -109,6 +111,13 @@ function ProtectedModuleDispatcher() {
     return (
       <Suspense fallback={<Loader embedded />}>
         <HospitalRoutes />
+      </Suspense>
+    );
+  }
+  if (matchesAny(pathname, FACTORY_ROUTE_PATHS)) {
+    return (
+      <Suspense fallback={<Loader embedded />}>
+        <FactoryRoutes />
       </Suspense>
     );
   }

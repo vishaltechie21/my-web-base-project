@@ -1,3 +1,4 @@
+import { attendanceDay } from '../utils/attendanceDay.js';
 import { supabase } from '../config/database.js';
 
 export class AttendanceService {
@@ -36,9 +37,9 @@ export class AttendanceService {
   /**
    * Mark attendance (check-in)
    */
-  static async markAttendance(userId: string, data: { checkInTime: string; source?: string; location?: string; biometric_device_id?: string; remarks?: string }): Promise<unknown> {
+  static async markAttendance(userId: string, data: { checkInTime: string; date?: string; source?: string; location?: string; biometric_device_id?: string; remarks?: string }): Promise<unknown> {
     const { checkInTime, source = 'manual', location, biometric_device_id, remarks } = data;
-    const date = checkInTime.split('T')[0];
+    const { date, weekday: dayOfWeek } = attendanceDay(checkInTime, data.date);
 
     // 1. Working day validation
     const { data: userData, error: userError } = await supabase
@@ -57,9 +58,6 @@ export class AttendanceService {
         .single();
 
       if (plan) {
-        const checkInDate = new Date(checkInTime);
-        const dayOfWeek = checkInDate.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
-        
         if (!plan.working_days.includes(dayOfWeek)) {
           const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
           throw new Error(`Cannot mark attendance on ${dayNames[dayOfWeek]} — it is a non-working day per your plan (${plan.plan_name}).`);

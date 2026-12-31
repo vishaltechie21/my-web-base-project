@@ -1,5 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
-import { fetchWithRetry } from '@core/http/fetchWithRetry';
+import { createApiClient, toQueryString } from './apiClient';
 import type {
   AccCostCenter,
   AccCrmCancellationRow,
@@ -26,46 +25,9 @@ import type {
   AccVoucherType,
 } from '@accounts/types';
 
-const BASE = `${API_BASE_URL}/api/accounts`;
-
-interface ApiEnvelope<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-}
-
 type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
-function toQueryString(query?: QueryParams): string {
-  if (!query) return '';
-  const params = new URLSearchParams();
-  Object.entries(query).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== '') {
-      params.append(key, String(value));
-    }
-  });
-  const qs = params.toString();
-  return qs ? `?${qs}` : '';
-}
-
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetchWithRetry(`${BASE}${path}`, {
-    ...init,
-    headers: { ...getAuthHeaders(), ...(init.headers || {}) },
-  });
-
-  let payload: ApiEnvelope<T> | null = null;
-  try {
-    payload = (await response.json()) as ApiEnvelope<T>;
-  } catch {
-    payload = null;
-  }
-
-  if (!response.ok || !payload?.success) {
-    throw new Error(payload?.error || `Request failed (${response.status} ${response.statusText})`);
-  }
-  return payload.data as T;
-}
+const { request } = createApiClient('accounts');
 
 export const accountsApi = {
   dashboard: () => request<AccDashboardSummary>('/dashboard/summary'),

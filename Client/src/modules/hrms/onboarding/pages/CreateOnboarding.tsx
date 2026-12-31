@@ -126,10 +126,10 @@ export default function CreateOnboarding() {
         const organizationId = profile.organization_id || profile.id
         const service = new OnboardingManagementService(profile)
 
-        // 1. Departments loader: try API first, fallback to Supabase, fallback to standard list
+        // 1. Departments loader: the company's own list, or the usual names while it has none
         const loadDepartments = async (): Promise<Department[]> => {
           try {
-            const depts = await DepartmentService.listDepartments()
+            const depts = await DepartmentService.listDepartments(organizationId)
             if (depts && depts.length > 0) {
               return depts.map((dept: Department) => ({
                 id: String(dept.id),
@@ -138,23 +138,7 @@ export default function CreateOnboarding() {
               }))
             }
           } catch (e) {
-            console.warn('API listDepartments failed, trying Supabase direct:', e)
-          }
-
-          try {
-            const { data, error } = await supabase
-              .from('departments')
-              .select('id, name, is_active')
-              .order('name')
-            if (!error && data && data.length > 0) {
-              return data.map((dept) => ({
-                id: String(dept.id),
-                name: String(dept.name ?? ''),
-                is_active: dept.is_active ?? true
-              }))
-            }
-          } catch (e) {
-            console.warn('Supabase departments fetch failed:', e)
+            console.warn('API listDepartments failed:', e)
           }
 
           return [
