@@ -32,7 +32,9 @@ export interface FactoryField {
   optionsFrom?: SettingList;
   required?: boolean;
   hint?: string;
-  format?: 'gstin';
+  format?: 'gstin' | 'eway_no';
+  /** On a paper: often known only after it is saved, so it can be filled in later. */
+  canComeLater?: boolean;
   /** Only shown to, and changed by, people with this permission. */
   permission?: FactoryPermission;
 }
@@ -94,6 +96,8 @@ export interface DocumentKind {
   amountLabel?: string;
   /** Its lines take from stock, so what is there is shown beside them. */
   takesStock?: boolean;
+  /** Stickers for each piece, or one for each carton. */
+  labels?: Array<'piece' | 'carton'>;
   /** The bill that is made from it in Accounts, as a step of its own. */
   bill?: { type: 'sales_invoice' | 'credit_note' | 'purchase_invoice'; label: string };
   fields: FactoryField[];
@@ -103,6 +107,17 @@ const NOTES: FactoryField = { key: 'notes', label: 'Notes', type: 'text' };
 /** Printed on challans and bills. */
 const HSN: FactoryField = { key: 'hsn', label: 'HSN code', type: 'text' };
 const GST_RATE: FactoryField = { key: 'gst_rate', label: 'GST %', type: 'number' };
+/** Printed on the box. The software keeps them, the factory answers for them. */
+const BOX_LABEL: FactoryField[] = [
+  { key: 'mrp', label: 'MRP with GST', type: 'number', hint: 'Printed on the box label' },
+  { key: 'bis_standard', label: 'BIS standard', type: 'text', hint: 'IS number, if the product needs one' },
+  { key: 'bis_licence', label: 'BIS licence no.', type: 'text', hint: 'As on your BIS licence' },
+];
+const VEHICLE: FactoryField = { key: 'vehicle_no', label: 'Vehicle no.', type: 'text', canComeLater: true };
+const EWAY_BILL: FactoryField[] = [
+  { key: 'eway_no', label: 'E-way bill no.', type: 'text', format: 'eway_no', hint: '12 numbers, from the e-way bill portal', canComeLater: true },
+  { key: 'eway_till', label: 'E-way bill valid until', type: 'date', canComeLater: true },
+];
 const SUPPLIER_BILL = { type: 'purchase_invoice', label: 'Supplier bill' } as const;
 
 export const MASTER_KINDS = {
@@ -130,10 +145,10 @@ export const MASTER_KINDS = {
     plural: 'Products',
     codePrefix: 'P',
     permission: 'orders',
-    icon: 'fa-solid fa-shoe-prints',
+    icon: 'fa-solid fa-cubes',
     hasStock: false,
     moneyPermission: 'orders',
-    fields: [{ key: 'sizes', label: 'Sizes', type: 'select', optionsFrom: 'size_sets', hint: 'Leave empty if it has no sizes' }, HSN, { ...GST_RATE, hint: 'Leave empty to use the rate in Settings' }, NOTES],
+    fields: [{ key: 'sizes', label: 'Sizes', type: 'select', optionsFrom: 'size_sets', hint: 'Leave empty if it has no sizes' }, HSN, { ...GST_RATE, hint: 'Leave empty to use the rate in Settings' }, ...BOX_LABEL, NOTES],
   },
   stage: {
     label: 'Stage',
@@ -253,6 +268,7 @@ export const DOCUMENT_KINDS = {
     hasPlace: true,
     isOrder: false,
     facts: [{ key: 'articles', label: 'Products' }],
+    labels: ['piece'],
     lineColumns: ['size', 'counted', 'rate'],
     rateLabel: 'Cost of one',
     amountLabel: 'Cost',
@@ -289,6 +305,7 @@ export const DOCUMENT_KINDS = {
     isOrder: true,
     progressLabel: 'Finished',
     facts: [{ key: 'articles', label: 'Product' }],
+    labels: ['piece'],
     lineColumns: ['size', 'qty'],
     fields: [NOTES],
   },
@@ -336,7 +353,7 @@ export const DOCUMENT_KINDS = {
     rateLabel: 'Job charge',
     amountLabel: 'Job charges',
     takesStock: true,
-    fields: [{ key: 'vehicle_no', label: 'Vehicle no.', type: 'text' }, NOTES],
+    fields: [VEHICLE, ...EWAY_BILL, NOTES],
   },
   jobwork_in: {
     label: 'Job work receipt',
@@ -373,12 +390,14 @@ export const DOCUMENT_KINDS = {
     facts: [{ key: 'articles', label: 'Products' }, { key: 'order_no', label: 'Order' }],
     lineColumns: ['size', 'qty', 'rate'],
     takesStock: true,
+    labels: ['carton', 'piece'],
     bill: { type: 'sales_invoice', label: 'Bill' },
     fields: [
       { key: 'cartons', label: 'Cartons', type: 'number' },
-      { key: 'transporter', label: 'Transporter', type: 'text' },
-      { key: 'vehicle_no', label: 'Vehicle no.', type: 'text' },
-      { key: 'lr_no', label: 'LR no.', type: 'text', hint: 'Transport receipt' },
+      { key: 'transporter', label: 'Transporter', type: 'text', canComeLater: true },
+      VEHICLE,
+      { key: 'lr_no', label: 'LR no.', type: 'text', hint: 'Transport receipt', canComeLater: true },
+      ...EWAY_BILL,
       { key: 'ship_to', label: 'Deliver to', type: 'text', hint: 'Only if not the address of the customer' },
       NOTES,
     ],

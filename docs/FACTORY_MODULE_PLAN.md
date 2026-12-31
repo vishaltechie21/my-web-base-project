@@ -1,6 +1,6 @@
 # Factory module plan
 
-Status: **Phases 1 to 4 are built: stock and buying, production, job work and wages, dispatch and GST bills.** They are tested on a local database and in a browser, not yet on hosted Supabase or in a real factory. No CA has checked the bills yet. Phase 5 is still a plan. Last updated 31 December 2026.
+Status: **Phases 1 to 5 are built: stock and buying, production, job work and wages, dispatch and GST bills, and then factory types, labels, e-way bill details, entries without internet and WhatsApp.** They are tested on a local database and in a browser, not yet on hosted Supabase or in a real factory. No CA has checked the bills yet. What needs an outside account (e-way bill portal, WhatsApp Business) is listed under Phase 5. Last updated 31 December 2026.
 
 What each phase contains, and where it differs from the first plan, is in [section 10](#what-phase-1-contains).
 
@@ -204,6 +204,7 @@ All under `/api/factory`. Every answer is `{ success, data }`, or `{ success, er
 | `GET /documents/:kind` · `POST` | Any paper: list and save |
 | `GET /documents/:kind/:id` · `PUT` | Open; edit details that do not affect stock, close or reopen an order |
 | `POST /documents/:kind/:id/cancel` | Cancel |
+| `GET /documents/:kind/:id/labels` | MRP and BIS details of its products, for the stickers |
 | `GET /stock?kind=article` | The same for finished products, with what is being made |
 | `GET /stock` · `/stock/:id` · `/stock/place/:id` | Balance by material; one material's lots and ledger; everything in one store, `?kind=article` for products |
 | `GET /wages?to=` | Wages that are not closed yet: every worker, the work behind it, and the accounts to pay from |
@@ -235,7 +236,7 @@ How this stays true:
 
 ### Safe saving
 
-- Each form makes one `request_key`. A double click or a retry on bad internet saves once.
+- Each form makes one `request_key`. A double click or a retry on bad internet saves once, also when it is the entry that closed its order.
 - `PUT` sends the `version` it opened. If someone else saved first, the user is told and nothing is overwritten.
 - Stock and the invoice are two steps. If the invoice fails, the dispatch shows "Bill pending" with a retry button. Accounts already refuses a second voucher for the same source.
 - A dispatch with a live invoice cannot be cancelled until the invoice is cancelled.
@@ -262,11 +263,17 @@ Client/src/modules/factory/
     SalesReturnForm.tsx         good and damaged pieces that came back
     BillDialog.tsx, BillSheet.tsx    shows, makes, prints and cancels a bill
     GstSettingsSection.tsx      GST scheme and dated rates
+    PaperTools.tsx              WhatsApp, labels and transport of a saved paper
+    TransportForm.tsx           vehicle and e-way bill, with the details for the portal
+    LabelDialog.tsx, LabelStickers.tsx   stickers for pieces and cartons
+    OutboxBanner.tsx            entries that wait for the internet
     StageChoice.tsx, EntryRows.tsx   shared by the forms for work and returns
     WorkOrderProgress.tsx       where every piece is
   workOrder.ts                  works out where the pieces are; no React
   jobWork.ts, wageSheet.ts      sums for those forms; no React
   billTypes.ts, billSums.ts     bills and reports; no React
+  factoryOutbox.ts              keeps and sends entries made without internet; no React
+  ewayBill.ts, labels.ts, paperMessage.ts   what the portal, the stickers and WhatsApp get; no React
   documentDraft.ts              what the form sends; no React, easy to test
   materialSheet.ts              reads the material Excel sheet
   factoryQueries.ts             every fetch and save hook
@@ -293,7 +300,7 @@ Server/src/
   services/factoryMoney.ts              leaves out rates and amounts for people who may not see them
   services/factoryRecipe.ts             checks sizes, colours, stages and materials of a product
   config/factoryKinds.ts                definition of every kind
-  config/factoryTemplates.ts            shoe, dye, toy and other starting settings
+  config/factoryTemplates.ts            starting settings of each type of factory
   config/gstStates.ts                   GST state codes
 
 Server/supabase/migrations/107_factory_core.sql     tables, saving, cancelling
@@ -393,16 +400,18 @@ Cost, wage and price values are removed **on the server** for people without per
 
 ## 9. Other factories, same tables
 
-| | Shoes | Dye | Small toys |
-|---|---|---|---|
-| Item | Style and colour | Shade | Toy model |
-| `size` holds | 8, 9, 10 | 1 kg, 25 kg pack | Usually empty |
-| `lot` holds | Work order or leather lot | Batch number | Moulding batch |
-| Recipe | Per pair | Percent of batch | Per piece |
-| Stages | Cutting, stitching, lasting | Mixing, drying, grinding, packing | Moulding, painting, assembly, packing |
-| Extra need | Size grid | Expiry (`expires_on` exists), lab test | Safety certificate details |
+The owner chooses the type once, on the first screen. It fills in stages, units, categories, sizes, reasons for rejecting and suggested GST. It is only a start: stages are changed under Stages, the rest under Factory Settings, and each product keeps only the stages it needs. All types are entries in `factoryTemplates.ts`; none has code or tables of its own.
 
-Build and sell shoes first. Dye and toys start as a template file, then a visit to a real factory.
+| | Shoes | Garments | Furniture | Electronics | Dye | Small toys |
+|---|---|---|---|---|---|---|
+| Stages | Cutting, stitching, lasting, finishing, packing | Cutting, sewing, washing, packing | Cutting, assembly, polishing, packing | PCB assembly, testing, packaging | Mixing, drying, grinding, packing | Moulding, painting, assembly, packing |
+| Item | Style and colour | Style and colour | Model and finish | Model | Shade | Toy model |
+| `size` holds | 8, 9, 10 | S, M, L or 28, 30, 32 | Queen, King, or empty | Empty | 1 kg, 25 kg pack | Usually empty |
+| Recipe | Per pair | Per piece, fabric in metres | Per piece, board in sheets | Per piece, one line for each part | Percent of batch | Per piece |
+| Suggested GST | 5% to ₹2,500, then 18% | 5% to ₹2,500, then 18% | 18% (bamboo and cane differ) | 18% | 18% | 5% |
+| Not there yet | | Bundle tickets, fabric roll by shade | Cutting plan, made-to-measure sizes | Serial number of each piece, test readings, warranty | Expiry (`expires_on` exists), lab test | Safety certificate details |
+
+The first four were each tested from set-up to GST bill, with the stages above. Shoes, garments and furniture fit best. Electronics fits simple goods, such as chargers and lights; a product that needs a serial number for each piece has to wait. Build and sell shoes first, and visit a real factory of each other type before selling to it.
 
 ## 10. Build phases
 
@@ -413,7 +422,7 @@ Build and sell shoes first. Dye and toys start as a template file, then a visit 
 | **2. Production** (built, waiting for a real factory) | Migration 109, styles, sales orders, work orders, production entry on phone, rejects and rework, board | One real order is followed from cutting to finished goods, and every pair is accounted for |
 | **3. Job work and wages** (built, waiting for a real factory) | Migrations 110 and 111, challans, return reminders, wage sheet, link to salary | One real week of wages matches the factory's own notebook |
 | **4. Dispatch and bill** (built, waiting for a CA) | Migrations 112 and 113, packing, dispatch, GST bill, returns, cost per pair, Tally export | A CA checks one month of bills and the export |
-| **5. When customers ask** | E-way bill, BIS label details, offline entry, WhatsApp updates through the official API | A paying customer needs it |
+| **5. When customers ask** (built, without outside accounts) | No migration. More factory types, e-way bill details, box and carton labels with BIS details, entries without internet, WhatsApp by hand | A paying customer uses each part. The official WhatsApp and e-way bill connections are built when one needs them |
 
 **Start charging after phase 2.** Phases 1 and 2 already answer the first two daily questions.
 
@@ -510,10 +519,29 @@ Dispatch from a customer order or without one, with cartons, transporter and veh
 - **A CA has to check it.** The rules were read in search results, not on the government pages.
 - **Try the Tally files in a test company first.** They were not loaded into a real Tally. Import the ledgers first, then the bills. Cancelled bills are only in the bill list.
 - No freight or other charge on a bill. Put it in the rate.
-- No e-invoice, e-way bill, TDS or TCS.
+- No e-invoice, TDS or TCS. The e-way bill is made on the portal (Phase 5).
 - A damaged piece that comes back is a loss; it is not kept as "second quality".
 - Profit counts material, piece wages and job work. Rent, electricity, daily wages and salaries are not in it.
 - The suggested 18% for dyes was not confirmed anywhere.
+
+### What Phase 5 contains
+
+No new table and no migration: everything is a setting, or a field in `data`.
+
+- **Factory types:** garments, furniture and electronics, see section 9.
+- **E-way bill:** a dispatch whose bill is above the limit (₹50,000, changed in Settings) reminds about it, and so does a job work challan to another state. "Transport and e-way bill" shows what the portal asks, ready to copy, and keeps the number, which is printed on the bill. Transporter, vehicle, LR and e-way bill number can be added after the bill is made; goods and money cannot.
+- **Labels:** one for each piece from a work order, product count or dispatch, or one for each carton. Name, size, MRP, month, batch, barcode, maker, customer care, and BIS standard and licence number if they are on the product. Three roll sizes and A4.
+- **No internet:** a production entry that gets no answer in 20 seconds is kept in the browser of that person, and sent by itself later, oldest first. Its key makes sure it is saved once, also when only the answer was lost. If the server refuses it, the reason is shown and nothing is thrown away.
+- **WhatsApp:** "Send on WhatsApp" opens the person's own WhatsApp with the text typed in, for purchase orders, customer orders, dispatches and job work challans. A job worker never reads who the customer is. It does not use the unofficial connection.
+
+**Limits of Phase 5**
+
+- **The e-way bill is not made by the software.** The portal's file format could not be read from here, and a wrong file would be refused. A direct connection needs the factory's own API access.
+- **The page has to be open already when the internet goes.** Only production entries are kept, for work orders opened on that phone in the last 12 hours. Clearing the browser deletes what still waits.
+- **Labels do not promise compliance.** What the law wants differs by product. The BIS mark itself is not printed.
+- The barcode is the product code and size. Scanning it to fill a dispatch is not built.
+- WhatsApp does not send by itself. That needs a WhatsApp Business account, approved texts, and a price for each message.
+- The GST rates for garments, furniture and electronics are from search results. A CA has to confirm them.
 
 ### Tests for every phase
 
@@ -583,6 +611,9 @@ If the three factories disagree on something, make it a setting. If they agree, 
 
 GST: [what a bill must show (CBIC, Rule 46)](https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter6/rule46_v1.00.html), [credit notes](https://tallysolutions.com/gst/credit-note-under-gst/), [toys](https://busy.in/gst-rates/toys/), [footwear rates](https://tapandbill.in/guides/gst-on-footwear/), [footwear guide](https://ezzyerp.in/blog/gst-on-footwear-2026), [November 2026 changes](https://www.gstpress.com/news/cmvskc4gw1e33i35fmy7f1qmc/cbic-notifies-sweeping-gst-rate-changes-exemptions-and-reverse-charge-updates-effective-november-1-2026), [job work rates](https://hisabkitab.co/hsn-code/9988), [job work rules](https://www.gstcouncil.gov.in/sites/default/files/e-version-gst-flyers/Job_Work.pdf), [e-invoice](https://tallysolutions.com/business-guides/what-changed-in-e-invoicing-compliance-in-2026/)
 · Tally: [sample XML](https://help.tallysolutions.com/sample-xml/)
+· GST on [garments](https://pib.gov.in/PressReleasePage.aspx?PRID=2163905), [furniture](https://razorpay.com/learn/gst-rate-on-furniture/), [electronics](https://tallysolutions.com/gst/hsn-code-8504-product-classification-gst-rate-business-filing-guide/)
+· E-way bill: [limit](https://www.taxmann.com/post/blog/e-way-bill-limit), [rules](https://www.taxmann.com/post/blog/e-way-bill-rules)
+· Labels: [footwear boxes](https://taxguru.in/corporate-law/legal-metrology-faqs-footwear-measurement-rules.html)
 · BIS: [quality orders](https://leatherindia.org/wp-content/uploads/2025/09/QCOs-for-Footwear-Sector.pdf), [date extension](https://bwretailworld.com/manufacturing-2/govt-extends-qco-deadline-for-non-leather-footwear-mses-till-july-2027)
 · PF: [wage limit](https://www.keka.com/pf-wage-ceiling-raised-to-25000)
 · Leather use: [per pair](https://ora.it.com/footwear-materials/how-much-leather-is-used-in-a-shoe)

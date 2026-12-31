@@ -1,5 +1,5 @@
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
-import { fetchWithRetry } from '@core/http/fetchWithRetry';
+import { NoReplyError, fetchWithRetry } from '@core/http/fetchWithRetry';
 
 /**
  * What every module's API answers. Hospital lists send their paging next to
@@ -49,6 +49,8 @@ export function createApiClient(modulePath: string) {
       payload = null;
     }
 
+    // A gateway answered because the server behind it did not.
+    if (response.status >= 502 && !payload) throw new NoReplyError('The server is not answering. Try again in a minute.');
     if (!response.ok || !payload?.success) {
       throw new Error(payload?.error || `Request failed (${response.status} ${response.statusText})`);
     }
@@ -59,8 +61,8 @@ export function createApiClient(modulePath: string) {
     return (await requestEnvelope<T>(path, init)).data as T;
   }
 
-  const send = <T>(method: 'POST' | 'PUT', path: string, body: unknown) =>
-    request<T>(path, { method, body: JSON.stringify(body) });
+  const send = <T>(method: 'POST' | 'PUT', path: string, body: unknown, signal?: AbortSignal) =>
+    request<T>(path, { method, body: JSON.stringify(body), signal });
 
   return { requestEnvelope, request, send };
 }

@@ -69,6 +69,7 @@ export const FactoryController = {
   listDocuments: answer((scope, req) => paperFor(req, Factory.listDocuments(scope, paper(req), query(req)))),
   getDocument: answer((scope, req, id) => paperFor(req, Factory.getDocument(scope, paper(req), id))),
   createDocument: answer((scope, req) => (paper(req) === 'wage_sheet' ? Wages.close(scope, body(req)) : paperFor(req, Factory.createDocument(scope, paper(req), body(req)))), 201),
+  labelDetails: answer((scope, req, id) => Factory.labelDetails(scope, paper(req), id)),
   updateDocument: answer((scope, req, id) => paperFor(req, Factory.updateDocument(scope, paper(req), id, body(req)))),
   previewBill: answer((scope, req, id) => Bills.preview(scope, paper(req), id, query(req))),
   postBill: answer((scope, req, id) => Bills.post(scope, paper(req), id, body(req)), 201),

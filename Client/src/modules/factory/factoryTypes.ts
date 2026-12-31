@@ -11,6 +11,8 @@ export type SettingList = 'units' | 'categories' | 'reject_reasons' | 'size_sets
 export type LineColumn = 'size' | 'lot' | 'qty' | 'rejected' | 'reject_reason' | 'rate' | 'counted';
 export type FactoryPermission = 'view' | 'store' | 'produce' | 'orders' | 'dispatch' | 'wages' | 'workers' | 'buying' | 'selling' | 'manage';
 
+export type LabelKind = 'piece' | 'carton';
+
 export interface FactoryField {
   key: string;
   label: string;
@@ -21,6 +23,8 @@ export interface FactoryField {
   hint?: string;
   /** Only for people with this permission. */
   permission?: FactoryPermission;
+  /** Can be filled in after the paper is saved. */
+  canComeLater?: boolean;
 }
 
 export interface MasterKind {
@@ -57,6 +61,8 @@ export interface DocumentKind {
   /** What the total is called, when it is not a price before GST. */
   amountLabel?: string;
   takesStock?: boolean;
+  /** Stickers that can be printed for it. */
+  labels?: LabelKind[];
   /** The bill made from it in Accounts. */
   bill?: { type: BillType; label: string };
   fields: FactoryField[];
@@ -385,4 +391,11 @@ export interface ImportResult {
   created: number;
   updated: number;
   document_id: string | null;
+}
+
+/** What a box label says besides the name and size. */
+export interface LabelDetails {
+  mrp: number | null;
+  bis_standard: string | null;
+  bis_licence: string | null;
 }

@@ -8,7 +8,7 @@ import {
   type FactoryField,
   type MasterKind,
 } from '../config/factoryKinds.js';
-import type { FactorySettings, GstRule, GstSettings } from '../config/factoryTemplates.js';
+import { EWAY_LIMIT, type FactorySettings, type GstRule, type GstSettings } from '../config/factoryTemplates.js';
 import { GST_STATES } from '../config/gstStates.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -93,6 +93,9 @@ export function fieldValues(fields: FactoryField[], input: unknown): Record<stri
       values[field.key] = date(value, field.label);
     } else if (field.type === 'employee') {
       values[field.key] = uuid(value, `${field.label}: choose from the list`);
+    } else if (field.format === 'eway_no') {
+      const number = value.replace(/[\s-]/g, '');
+      values[field.key] = /^\d{12}$/.test(number) ? number : fail('An e-way bill number has 12 numbers');
     } else if (field.format === 'gstin') {
       values[field.key] = gstinFrom(value);
     } else {
@@ -216,7 +219,8 @@ export function gstSettings(input: unknown): GstSettings {
   if (list.length > MAX_GST_RULES) fail(`Use at most ${MAX_GST_RULES} GST rates`);
   const rules = list.map(gstRule).sort((a, b) => b.from.localeCompare(a.from));
   if (new Set(rules.map(({ from }) => from)).size < rules.length) fail('Two GST rates start on the same day');
-  return { scheme, gstin, state_code: gstin.slice(0, 2), rules };
+  const limit = text(source['eway_limit']) === '' ? EWAY_LIMIT : amount(source['eway_limit'], 'The e-way bill limit', 0);
+  return { scheme, gstin, state_code: gstin.slice(0, 2), rules, eway_limit: limit };
 }
 
 /** The settings a factory may save. Anything it leaves out keeps its value. */

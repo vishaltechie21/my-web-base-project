@@ -40,6 +40,7 @@ router.post('/documents/:kind', documentGuard.known, documentGuard.maySave, Fact
 router.get('/documents/:kind/:id', documentGuard.known, documentGuard.mayView, FactoryController.getDocument);
 router.put('/documents/:kind/:id', documentGuard.known, documentGuard.maySave, FactoryController.updateDocument);
 router.post('/documents/:kind/:id/cancel', documentGuard.known, manage, FactoryController.cancelDocument);
+router.get('/documents/:kind/:id/labels', documentGuard.known, documentGuard.mayView, FactoryController.labelDetails);
 // A bill is a step after the goods have moved, with a permission of its own.
 router.get('/documents/:kind/:id/bill', documentGuard.known, dispatch, FactoryController.previewBill);
 router.post('/documents/:kind/:id/bill', documentGuard.known, dispatch, FactoryController.postBill);

@@ -6,7 +6,7 @@ import { gstSettings } from './factoryInput.js';
 import { tallyFiles, type TradeVoucher } from './factoryTallyExport.js';
 
 const RULES = [{ from: '2025-09-22', rate: 5, upto: 2500, rate_above: 18 }];
-const GST: GstSettings = { scheme: 'regular', gstin: '09ABCDE1234F1ZY', state_code: '09', rules: RULES };
+const GST: GstSettings = { scheme: 'regular', gstin: '09ABCDE1234F1ZY', state_code: '09', rules: RULES, eway_limit: 50000 };
 const AGRA = { id: 'c1', name: 'Agra Shoes & Sons', gstin: '09AAACA1111A1ZQ', state_code: '09' };
 const DELHI = { id: 'c2', name: 'Delhi Mart', gstin: '07AAACA1111A1ZU', state_code: '07' };
 const paper = (over: Partial<BillPaper> = {}): BillPaper => ({
@@ -136,7 +136,7 @@ test('GST that cannot be claimed is part of the cost', () => {
 test('GST settings are checked and kept with the newest rate first', () => {
   const rules = [{ from: '2025-09-22', rate: '5', upto: '2500', rate_above: '18' }, { from: '2027-04-01', rate: '0', upto: '' }];
   assert.deepEqual(gstSettings({ scheme: 'regular', gstin: ' 09abcde1234f1zy', rules }), {
-    scheme: 'regular', gstin: '09ABCDE1234F1ZY', state_code: '09', rules: [{ from: '2027-04-01', rate: 0 }, { from: '2025-09-22', rate: 5, upto: 2500, rate_above: 18 }],
+    scheme: 'regular', gstin: '09ABCDE1234F1ZY', state_code: '09', rules: [{ from: '2027-04-01', rate: 0 }, { from: '2025-09-22', rate: 5, upto: 2500, rate_above: 18 }], eway_limit: 50000,
   });
   assert.throws(() => gstSettings({ scheme: 'regular' }), /Enter the GSTIN/);
   assert.throws(() => gstSettings({ scheme: 'regular', gstin: '99ABCDE1234F1Z5' }), /not valid/);

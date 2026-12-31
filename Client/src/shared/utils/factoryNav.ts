@@ -63,7 +63,7 @@ export const FACTORY_NAV: FactoryNavSection[] = [
     icon: 'fa-solid fa-file-invoice',
     items: [
       { to: '/factory/customer-orders', label: 'Customer Orders', icon: 'fa-solid fa-file-signature', end: true, permissions: VIEW, keywords: 'sales order so buyer' },
-      { to: '/factory/dispatches', label: 'Dispatches and Bills', icon: 'fa-solid fa-truck', end: true, permissions: VIEW, keywords: 'send goods gst invoice tax bill delivery challan packing carton' },
+      { to: '/factory/dispatches', label: 'Dispatches and Bills', icon: 'fa-solid fa-truck', end: true, permissions: VIEW, keywords: 'send goods gst invoice tax bill delivery challan packing carton label eway e-way transport' },
       { to: '/factory/sales-returns', label: 'Sales Returns', icon: 'fa-solid fa-rotate-left', end: true, permissions: VIEW, keywords: 'credit note came back damaged' },
       { to: '/factory/reports', label: 'Factory Reports', icon: 'fa-solid fa-chart-column', end: true, permissions: DISPATCH, keywords: 'tally export gst hsn gstr ca cost per pair profit' },
     ],
@@ -86,7 +86,7 @@ export const FACTORY_NAV: FactoryNavSection[] = [
     icon: 'fa-solid fa-sliders',
     items: [
       { to: '/factory/materials', label: 'Materials', icon: 'fa-solid fa-layer-group', end: true, permissions: VIEW, keywords: 'items leather sole import excel' },
-      { to: '/factory/products', label: 'Products', icon: 'fa-solid fa-shoe-prints', end: true, permissions: VIEW, keywords: 'style article colour size recipe bom' },
+      { to: '/factory/products', label: 'Products', icon: 'fa-solid fa-cubes', end: true, permissions: VIEW, keywords: 'style article colour size recipe bom' },
       { to: '/factory/workers', label: 'Workers', icon: 'fa-solid fa-user-gear', end: true, permissions: VIEW, keywords: 'karigar labour' },
       { to: '/factory/job-workers', label: 'Job Workers', icon: 'fa-solid fa-people-carry-box', end: true, permissions: VIEW, keywords: 'contractor outside fabricator' },
       { to: '/factory/stages', label: 'Stages', icon: 'fa-solid fa-diagram-next', end: true, permissions: VIEW, keywords: 'process department route' },

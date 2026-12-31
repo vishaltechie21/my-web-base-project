@@ -32,7 +32,7 @@ const CHIPS = [
 /** Only an order can be open or late, and only some papers have a bill. */
 const chipsOf = ({ isOrder, bill }: DocumentKind) => CHIPS.filter(({ key }) => (key === 'open' || key === 'late' ? isOrder : key === 'unbilled' ? bill : true));
 
-const HIDDEN_FIELDS = new Set(['vehicle_no', 'lr_no', 'ship_to', 'transporter']);
+const HIDDEN_FIELDS = new Set(['vehicle_no', 'lr_no', 'ship_to', 'transporter', 'eway_no', 'eway_till']);
 
 interface FormProps {
   source: FactoryDocument | null;

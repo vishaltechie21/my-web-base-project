@@ -1,4 +1,4 @@
-/** Choices and extra fields of this factory. This is how one app fits shoes, dyes and toys. */
+/** Choices and extra fields of this factory. This is how one app fits every kind of factory. */
 import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
@@ -40,6 +40,7 @@ const draftFields = (settings: FactorySettings) =>
 const draftGst = ({ gst }: FactorySettings): DraftGst => ({
   scheme: gst.scheme ?? '',
   gstin: gst.gstin,
+  eway_limit: String(gst.eway_limit),
   rules: gst.rules.map(({ from, rate, upto, rate_above }) => ({ from, rate: String(rate), upto: String(upto ?? ''), rate_above: String(rate_above ?? '') })),
 });
 

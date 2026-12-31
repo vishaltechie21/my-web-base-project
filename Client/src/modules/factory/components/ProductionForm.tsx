@@ -4,13 +4,16 @@
  */
 import { useId, useState, type FormEvent } from 'react';
 import { toast } from 'react-toastify';
+import { useAuth } from '@core/auth/auth-context';
+import { NoReplyError } from '@core/http/fetchWithRetry';
 import { Alert, Button, Form, FormField, FormGrid, Input, Modal, Select } from '@shared/components/ui';
 import { FormActions } from '@shared/components/ui/FormActions';
 import { factoryApi } from '@shared/api/factoryApi';
 import { errorMessage } from '@shared/utils/errorMessage';
 import { formatCount, todayInputValue, toNumber } from '@shared/utils/formatters';
+import { keepForLater } from '../factoryOutbox';
 import type { FactoryDocument, FieldValues } from '../factoryTypes';
-import { useChosenPaper, useDocumentAction, useFactorySetup, useKindFields } from '../factoryQueries';
+import { SAVE_TIMEOUT_MS, useChosenPaper, useDocumentAction, useFactorySetup, useKindFields } from '../factoryQueries';
 import { firstReadyStage, readyFor, recipeOf, totalOf } from '../workOrder';
 import EntryRows, { type Entries } from './EntryRows';
 import FactoryFields from './FactoryFields';
@@ -29,6 +32,7 @@ export default function ProductionForm({
   onSaved: (saved: FactoryDocument) => void;
 }) {
   const formId = useId();
+  const userId = useAuth().user?.id ?? '';
   const { workers } = useFactorySetup();
   const fields = useKindFields('production');
   const [stageId, setStageId] = useState(() => firstReadyStage(source));
@@ -40,7 +44,7 @@ export default function ProductionForm({
   const [problem, setProblem] = useState<string | null>(null);
   // The same key on a retry, so a slow save is never entered twice.
   const [requestKey] = useState(() => crypto.randomUUID());
-  const save = useDocumentAction('production', (body: object) => factoryApi.createDocument('production', body));
+  const save = useDocumentAction('production', (body: object) => factoryApi.createDocument('production', body, AbortSignal.timeout(SAVE_TIMEOUT_MS)));
 
   const chooseStage = (id: string) => {
     setStageId(id);
@@ -64,23 +68,34 @@ export default function ProductionForm({
     const wrong = !order ? 'Choose the work order' : good + rejected + sum('rework') === 0 ? 'Enter how many were done' : null;
     setProblem(wrong);
     if (wrong) return;
+    const body = {
+      request_key: requestKey,
+      parent_id: order?.id,
+      stage_id: stageId,
+      worker_id: workerId || undefined,
+      doc_date: docDate,
+      data,
+      lines: Object.entries(entries).map(([line, entry]) => ({ parent_line: Number(line), ...entry })),
+      materials: Object.entries(used).map(([item_id, qty]) => ({ item_id, qty })),
+    };
     save.mutate(
-      {
-        request_key: requestKey,
-        parent_id: order?.id,
-        stage_id: stageId,
-        worker_id: workerId || undefined,
-        doc_date: docDate,
-        data,
-        lines: Object.entries(entries).map(([line, entry]) => ({ parent_line: Number(line), ...entry })),
-        materials: Object.entries(used).map(([item_id, qty]) => ({ item_id, qty })),
-      },
+      body,
       {
         onSuccess: (saved) => {
           toast.success(`${saved.data.stage}: ${formatCount(good)} good saved`);
           onSaved(saved);
         },
-        onError: (error) => setProblem(errorMessage(error)),
+        onError: (error) => {
+          if (!(error instanceof NoReplyError)) return setProblem(errorMessage(error));
+          try {
+            const stage = recipe?.route.find(({ stage_id }) => stage_id === stageId)?.name;
+            keepForLater(userId, { id: requestKey, label: `${order?.doc_no}, ${stage}, ${formatCount(good)} good`, body });
+          } catch {
+            return setProblem('There is no internet, and this browser cannot keep the entry. Leave this form open and save again later.');
+          }
+          toast.info('No internet. The entry is kept on this phone and sent later.');
+          onClose();
+        },
       },
     );
   };

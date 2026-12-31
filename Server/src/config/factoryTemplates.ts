@@ -16,6 +16,8 @@ export interface GstSettings {
   /** From the GSTIN. */
   state_code: string;
   rules: GstRule[];
+  /** Asks for an e-way bill when a bill is above this. States may set another limit for goods that stay inside. */
+  eway_limit: number;
 }
 
 /** What a factory can change for itself. One JSON row in `fac_masters`, kind `setting`. */
@@ -31,7 +33,7 @@ export interface FactorySettings {
   /** Extra fields, by list or paper. */
   fields: Record<string, FactoryField[]>;
   /** Missing in settings saved before bills existed. */
-  gst?: GstSettings;
+  gst?: Omit<GstSettings, 'eway_limit'> & { eway_limit?: number };
 }
 
 export interface FactoryTemplate {
@@ -43,8 +45,10 @@ export interface FactoryTemplate {
   gst: GstRule[];
 }
 
-/** Starting settings for a type of factory. Everything can be changed afterwards. */
 const NEW_RATES = '2025-09-22';
+export const EWAY_LIMIT = 50_000;
+
+/** Starting settings for a type of factory. Everything can be changed afterwards. */
 export const FACTORY_TEMPLATES: Record<string, FactoryTemplate> = {
   shoes: {
     label: 'Shoes and footwear',
@@ -60,6 +64,61 @@ export const FACTORY_TEMPLATES: Record<string, FactoryTemplate> = {
         material: [
           { key: 'thickness', label: 'Thickness (mm)', type: 'text' },
           { key: 'colour', label: 'Colour', type: 'text' },
+        ],
+      },
+    },
+  },
+  garments: {
+    label: 'Garments',
+    gst: [{ from: NEW_RATES, rate: 5, upto: 2500, rate_above: 18 }],
+    stages: ['Cutting', 'Sewing', 'Washing', 'Packing'],
+    settings: {
+      units: ['metre', 'pcs', 'kg', 'cone', 'roll', 'set', 'dozen', 'box'],
+      categories: ['Fabric', 'Lining', 'Thread', 'Buttons and zips', 'Elastic and tape', 'Labels', 'Washing chemicals', 'Packing', 'Other'],
+      reject_reasons: ['Stain', 'Hole or tear', 'Open seam', 'Shade difference', 'Wrong size', 'Shrinkage', 'Other'],
+      size_sets: ['S, M, L, XL, XXL', '28, 30, 32, 34, 36, 38', '38, 40, 42, 44', '2-3Y, 4-5Y, 6-7Y, 8-9Y'],
+      receive_tolerance: 0,
+      fields: {
+        material: [
+          { key: 'colour', label: 'Colour', type: 'text' },
+          { key: 'gsm', label: 'GSM', type: 'number' },
+          { key: 'width', label: 'Width (inch)', type: 'number' },
+        ],
+      },
+    },
+  },
+  furniture: {
+    label: 'Furniture',
+    gst: [{ from: NEW_RATES, rate: 18 }],
+    stages: ['Cutting', 'Assembly', 'Polishing', 'Packing'],
+    settings: {
+      units: ['sheet', 'sq ft', 'cu ft', 'running ft', 'pcs', 'kg', 'litre', 'metre', 'set', 'box'],
+      categories: ['Wood', 'Plywood and board', 'Laminate and veneer', 'Metal', 'Hardware', 'Adhesive', 'Polish and paint', 'Foam and fabric', 'Packing', 'Other'],
+      reject_reasons: ['Crack', 'Warped', 'Scratch', 'Wrong measure', 'Polish defect', 'Loose joint', 'Other'],
+      size_sets: ['Single, Double, Queen, King', '2 seater, 3 seater, 5 seater'],
+      receive_tolerance: 0,
+      fields: {
+        material: [
+          { key: 'thickness', label: 'Thickness (mm)', type: 'number' },
+          { key: 'grade', label: 'Grade or finish', type: 'text' },
+        ],
+      },
+    },
+  },
+  electronics: {
+    label: 'Electronics',
+    gst: [{ from: NEW_RATES, rate: 18 }],
+    stages: ['PCB Assembly', 'Testing', 'Packaging'],
+    settings: {
+      units: ['pcs', 'reel', 'metre', 'gram', 'kg', 'set', 'box'],
+      categories: ['PCB', 'IC and semiconductor', 'Resistor and capacitor', 'Connector and cable', 'Battery and power', 'Housing', 'Solder and flux', 'Packing', 'Other'],
+      reject_reasons: ['Dead', 'Dry solder', 'Short circuit', 'Wrong component', 'Failed test', 'Damaged', 'Other'],
+      receive_tolerance: 0,
+      fields: {
+        material: [
+          { key: 'part_no', label: 'Part no.', type: 'text' },
+          { key: 'value', label: 'Value or rating', type: 'text' },
+          { key: 'make', label: 'Make', type: 'text' },
         ],
       },
     },
@@ -105,4 +164,4 @@ export const FACTORY_TEMPLATES: Record<string, FactoryTemplate> = {
 
 /** The GST settings, or the suggestion for this type of factory. */
 export const gstOf = ({ gst, factory_type }: FactorySettings): GstSettings =>
-  gst ?? { scheme: null, gstin: '', state_code: '', rules: FACTORY_TEMPLATES[factory_type]?.gst ?? [] };
+  ({ eway_limit: EWAY_LIMIT, ...(gst ?? { scheme: null, gstin: '', state_code: '', rules: FACTORY_TEMPLATES[factory_type]?.gst ?? [] }) });

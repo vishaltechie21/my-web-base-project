@@ -13,6 +13,7 @@ const SCHEMES = [
 export interface DraftGst {
   scheme: string;
   gstin: string;
+  eway_limit: string;
   rules: Array<{ from: string; rate: string; upto: string; rate_above: string }>;
 }
 type Rule = DraftGst['rules'][number];
@@ -35,6 +36,11 @@ export default function GstSettingsSection({ value, onChange }: { value: DraftGs
         {scheme !== '' && scheme !== 'none' && (
           <FormField label="GSTIN of the factory" required hint={states.find(({ code }) => code === gstin.slice(0, 2))?.name}>
             <Input maxLength={15} className="uppercase" value={gstin} onChange={(event) => onChange({ ...value, gstin: event.target.value })} />
+          </FormField>
+        )}
+        {scheme !== '' && scheme !== 'none' && (
+          <FormField label="Remind about an e-way bill above" hint="₹50,000 with GST. Some states have another limit inside the state.">
+            <Input type="number" min={0} step={1} inputMode="numeric" value={value.eway_limit} onChange={(event) => onChange({ ...value, eway_limit: event.target.value })} />
           </FormField>
         )}
       </FormGrid>

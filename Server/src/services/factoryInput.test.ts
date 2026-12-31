@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FACTORY_TEMPLATES, type FactorySettings } from '../config/factoryTemplates.js';
-import { MASTER_KINDS, isDocumentKind, masterKind } from '../config/factoryKinds.js';
-import { fieldsOf, importRows, masterRow, settingsFrom, partyRow } from './factoryInput.js';
+import { FACTORY_TEMPLATES, gstOf, type FactorySettings } from '../config/factoryTemplates.js';
+import { MASTER_KINDS, documentKind, isDocumentKind, masterKind } from '../config/factoryKinds.js';
+import { fieldValues, fieldsOf, importRows, masterRow, settingsFrom, partyRow } from './factoryInput.js';
 
 const settings: FactorySettings = { factory_type: 'shoes', ...FACTORY_TEMPLATES['shoes']!.settings };
 const fields = fieldsOf('material', masterKind('material').fields, settings);
@@ -59,4 +59,25 @@ test('a supplier GSTIN is checked', () => {
 test('inherited names are not kinds', () => {
   assert.equal(isDocumentKind('constructor'), false);
   assert.equal(isDocumentKind('purchase_order'), true);
+});
+
+test('each type of factory starts with its own stages', () => {
+  const stages = Object.fromEntries(Object.entries(FACTORY_TEMPLATES).map(([type, template]) => [type, template.stages.join(' > ')]));
+  assert.equal(stages['shoes'], 'Cutting > Stitching > Lasting > Finishing > Packing');
+  assert.equal(stages['garments'], 'Cutting > Sewing > Washing > Packing');
+  assert.equal(stages['furniture'], 'Cutting > Assembly > Polishing > Packing');
+  assert.equal(stages['electronics'], 'PCB Assembly > Testing > Packaging');
+});
+
+test('an e-way bill number has 12 numbers', () => {
+  const later = documentKind('dispatch').fields.filter(({ canComeLater }) => canComeLater);
+  assert.deepEqual(later.map(({ key }) => key), ['transporter', 'vehicle_no', 'lr_no', 'eway_no', 'eway_till']);
+  assert.equal(fieldValues(later, { eway_no: '1234 5678 9012' })['eway_no'], '123456789012');
+  assert.throws(() => fieldValues(later, { eway_no: '12345' }), /12 numbers/);
+});
+
+test('GST settings saved before the e-way bill limit existed get the usual one', () => {
+  const gst = { scheme: 'regular' as const, gstin: '09ABCDE1234F1ZY', state_code: '09', rules: [] };
+  assert.equal(gstOf({ ...settings, gst }).eway_limit, 50000);
+  assert.equal(gstOf({ ...settings, gst: { ...gst, eway_limit: 100000 } }).eway_limit, 100000);
 });

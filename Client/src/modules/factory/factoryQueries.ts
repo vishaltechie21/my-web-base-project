@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { hashKey, keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePermissions } from '@core/auth/permissions-context';
+import { queryClient } from '@core/http/queryClient';
 import { factoryApi } from '@shared/api/factoryApi';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { errorMessage } from '@shared/utils/errorMessage';
@@ -10,12 +11,18 @@ import type { FactoryReports } from './billTypes';
 import type { DocumentKindKey, FactoryDocument, FactoryField, FactoryPermission, FactoryQuery, FactorySetup, ItemKind, MasterKindKey } from './factoryTypes';
 
 const SETUP_KEY = ['factory', 'setup'] as const;
+/** How long a form waits for the server before the entry is kept on the phone. */
+export const SAVE_TIMEOUT_MS = 20_000;
+/** Work orders stay readable for a shift, also when the internet goes. */
+const KEEP_WORK_ORDERS_MS = 12 * 60 * 60 * 1000;
 /** Lists, papers and stock. One save can change all of them, so they refresh together. */
 const DATA_KEY = ['factory', 'data'] as const;
 
 /** Kinds, stores, suppliers and settings: asked for once, and kept until one of them changes. */
 export const useSetupQuery = () =>
   useQuery({ queryKey: SETUP_KEY, queryFn: factoryApi.setup, staleTime: Infinity });
+
+queryClient.setQueryDefaults([...DATA_KEY, 'work_order'], { gcTime: KEEP_WORK_ORDERS_MS });
 
 /** The same, for screens inside `FactorySetupGate`, which waits until it is there. */
 export function useFactorySetup(): FactorySetup {
@@ -146,6 +153,9 @@ export const useDocument = (kind: DocumentKindKey, id: string | null) =>
     enabled: id !== null,
   });
 
+export const useLabelDetails = (kind: DocumentKindKey, id: string) =>
+  useQuery({ queryKey: [...DATA_KEY, kind, 'labels', id], queryFn: () => factoryApi.labelDetails(kind, id) });
+
 export const useBillPreview = (kind: DocumentKindKey, id: string, query: FactoryQuery, enabled: boolean) =>
   useQuery({
     queryKey: [...DATA_KEY, kind, 'bill', id, query],
@@ -163,10 +173,12 @@ export const useReport = <Name extends keyof FactoryReports>(name: Name, period:
   });
 
 /** Saves, changes or cancels a paper. The answer is shown at once and the lists refresh behind it. */
-export function useDocumentAction<Input>(kind: DocumentKindKey, action: (input: Input) => Promise<FactoryDocument>) {
+export function useDocumentAction<Input = void>(kind: DocumentKindKey, action: (input: Input) => Promise<FactoryDocument>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: action,
+    // Without internet it fails at once, instead of waiting on the screen.
+    networkMode: 'always',
     onSuccess: (saved) => {
       const key = documentKey(kind, saved.id);
       client.setQueryData(key, saved);
@@ -185,6 +197,7 @@ export function useDocumentAction<Input>(kind: DocumentKindKey, action: (input: 
 export function useChosenPaper(kind: DocumentKindKey, source: FactoryDocument | null, onChosen: (paper: FactoryDocument | null) => void) {
   const [paper, setPaper] = useState(source);
   const [isLoading, setIsLoading] = useState(false);
+  const client = useQueryClient();
   const { isOrder } = useFactorySetup().documents[kind];
   const open = useDocuments(kind, { status: isOrder ? 'open' : 'done', limit: 100 }, source === null);
   const listed = source ? [source] : (open.data?.data ?? []);
@@ -195,7 +208,9 @@ export function useChosenPaper(kind: DocumentKindKey, source: FactoryDocument | 
     if (!id) return;
     setIsLoading(true);
     try {
-      const chosen = await factoryApi.document(kind, id);
+      const known = client.getQueryData<FactoryDocument>(documentKey(kind, id));
+      const chosen = !navigator.onLine && known ? known : await factoryApi.document(kind, id);
+      if (chosen !== known) client.setQueryData(documentKey(kind, id), chosen);
       setPaper(chosen);
       onChosen(chosen);
     } catch (error) {

@@ -17,7 +17,9 @@ import BillDialog from './BillDialog';
 import CancelForm from './CancelForm';
 import { documentLink, documentStatus, nextLink } from './documentLinks';
 import JobWorkTables from './JobWorkTables';
+import LabelDialog from './LabelDialog';
 import MaterialLines from './MaterialLines';
+import PaperTools from './PaperTools';
 import WageSheetTable from './WageSheetTable';
 import WorkOrderProgress from './WorkOrderProgress';
 
@@ -45,7 +47,7 @@ export default function FactoryDocumentDetail({
   const query = useDocument(kind, id);
   const document = query.data;
   const [isCancelling, setIsCancelling] = useState(false);
-  const [isBillOpen, setIsBillOpen] = useState(false);
+  const [screen, setScreen] = useState<'paper' | 'bill' | 'labels'>('paper');
   const [dueDate, setDueDate] = useState<string | null>(null);
 
   const update = useDocumentAction(kind, (body: object) => factoryApi.updateDocument(kind, id, { ...body, version: document?.version }));
@@ -84,7 +86,8 @@ export default function FactoryDocumentDetail({
     });
 
   // Instead of the paper, not over it: only one of them can be printed.
-  if (document && isBillOpen) return <BillDialog document={document} onClose={() => setIsBillOpen(false)} />;
+  if (document && screen === 'bill') return <BillDialog document={document} onClose={() => setScreen('paper')} />;
+  if (document && screen === 'labels') return <LabelDialog document={document} onClose={() => setScreen('paper')} />;
 
   return (
     <Modal
@@ -104,7 +107,7 @@ export default function FactoryDocumentDetail({
             {maySave && isOpenOrder && !definition.closesItself && <Button variant="secondary" size="sm" loading={update.isPending} onClick={() => change({ status: 'done' }, 'Order closed')}>Close order</Button>}
             {maySave && isClosedShort && <Button variant="secondary" size="sm" loading={update.isPending} onClick={() => change({ status: 'open' }, 'Order opened again')}>Open again</Button>}
             {hasBill && (document.bill || access.dispatch) && (
-              <Button size="sm" variant={document.bill ? 'secondary' : 'primary'} icon="fa-solid fa-file-invoice" onClick={() => setIsBillOpen(true)}>{document.bill ? `Open ${billLabel}` : `Make ${billLabel}`}</Button>
+              <Button size="sm" variant={document.bill ? 'secondary' : 'primary'} icon="fa-solid fa-file-invoice" onClick={() => setScreen('bill')}>{document.bill ? `Open ${billLabel}` : `Make ${billLabel}`}</Button>
             )}
             {(isOpenOrder || canComeBack) && next.filter((key) => access.may(documents[key].permission)).map((key) => (
               <Button key={key} size="sm" onClick={() => navigate(nextLink(key, id))}>{documents[key].fromParentLabel}</Button>
@@ -124,6 +127,7 @@ export default function FactoryDocumentDetail({
           onCancel={(reason) => cancel.mutate(reason, { onSuccess: () => { toast.success(`${document.doc_no} cancelled`); setIsCancelling(false); } })}
         />
       )}
+      {document && !isCancelling && <PaperTools document={document} onLabels={() => setScreen('labels')} />}
       {document && (
         <PrintSheet format={format} title={PRINT_TITLES[kind] ?? definition.label} reference={<>{document.doc_no}<br />{formatDate(document.doc_date)}</>} screen="content">
           <dl className="mb-3 grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4 [&_dd]:font-semibold [&_dd]:text-neutral-900 [&_dt]:text-neutral-500">

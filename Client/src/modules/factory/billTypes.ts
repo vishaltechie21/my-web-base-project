@@ -16,6 +16,8 @@ export interface GstSettings {
   gstin: string;
   state_code: string;
   rules: GstRule[];
+  /** Asks for an e-way bill when a bill is above this. */
+  eway_limit: number;
 }
 
 export interface BillLine {

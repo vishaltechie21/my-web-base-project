@@ -7,9 +7,13 @@ import { factoryApi } from '@shared/api/factoryApi';
 import { errorMessage } from '@shared/utils/errorMessage';
 import type { FactorySetup } from '../factoryTypes';
 import { useFactoryAccess, useSetupQuery, useSetupUpdate } from '../factoryQueries';
+import OutboxBanner from './OutboxBanner';
 
 const TYPE_ICONS: Record<string, string> = {
   shoes: 'fa-solid fa-shoe-prints',
+  garments: 'fa-solid fa-shirt',
+  furniture: 'fa-solid fa-couch',
+  electronics: 'fa-solid fa-microchip',
   dye: 'fa-solid fa-flask',
   toys: 'fa-solid fa-puzzle-piece',
 };
@@ -45,7 +49,7 @@ export default function FactorySetupGate({ children }: { children: ReactNode }) 
   if (!query.data) {
     return <Alert className="m-4" action={<Button variant="secondary" size="xs" onClick={() => void query.refetch()}>Try again</Button>}>{errorMessage(query.error)}</Alert>;
   }
-  if (query.data.settings) return <>{children}</>;
+  if (query.data.settings) return <><OutboxBanner />{children}</>;
   if (manage) return <ChooseFactoryType setup={query.data} />;
   return <EmptyState icon="fa-industry" title="The factory is not set up yet" description="Ask the owner to open Factory once and choose what you make." />;
 }

@@ -11,8 +11,8 @@ import { documentKind, type DocumentKindKey } from '../config/factoryKinds.js';
 import type { OrganizationScope } from '../utils/requestScope.js';
 import { ServiceError, paginate, sanitizeSearch } from '../utils/serviceHelpers.js';
 import { byId, call, databaseProblem, mastersById, namesById, organizationOf, pageOf, readSetup } from './factoryDatabase.js';
-import { asRow, fail, fieldsOf, isUuid, text, uuid, type Row } from './factoryInput.js';
-import { dueDateOf, itemIdsOf, planDocument, type PlanItem, type PlanParent } from './factoryMovementPlanner.js';
+import { asRow, fail, fieldValues, fieldsOf, isUuid, text, uuid, type Row } from './factoryInput.js';
+import { dueDateOf, itemIdsOf, planDocument, type PlanContext, type PlanItem, type PlanParent } from './factoryMovementPlanner.js';
 import { sizesOf, type Recipe } from './factoryRecipe.js';
 
 /** They move pieces of a work order, so they are checked against it. */
@@ -74,7 +74,7 @@ export class FactoryRecordService {
     const styles = byId(await mastersById(org, 'style', [...new Set(items.map((item) => item['parent_id']).filter(isUuid))]));
     const styleOf = (item: Row) => asRow(styles.get(String(item['parent_id']))?.['data']);
     const settings = setup.settings!.data;
-    const plan = planDocument(kind, input, {
+    const context: PlanContext = {
       items: new Map(items.map((item) => [item.id, { ...(item as unknown as PlanItem), sizes: sizesOf(styleOf(item)['sizes']) }])),
       recipes: new Map(items.map((item) => [item.id, { route: styleOf(item)['route'] ?? [], bom: styleOf(item)['bom'] ?? [] } as Recipe])),
       placeIds: new Set(setup.places.map(({ id }) => id)),
@@ -85,7 +85,16 @@ export class FactoryRecordService {
       parent: parent.data as PlanParent | null,
       fields: fieldsOf(kind, definition.fields, settings),
       tolerance: settings.receive_tolerance ?? 0,
-    });
+    };
+    let plan: ReturnType<typeof planDocument>;
+    try {
+      plan = planDocument(kind, input, context);
+    } catch (error) {
+      // A phone that lost the reply sends the same paper again. It may be the one that closed its order.
+      const saved = await this.savedBefore(org, kind, input['request_key']);
+      if (saved) return this.getDocument(scope, kind, saved);
+      throw error;
+    }
     const saved = await call<{ id: string }>(WORK_PAPERS.has(kind) ? 'fn_fac_post_production' : 'fn_fac_post_document', {
       p_org: org,
       p_actor: scope.actorId,
@@ -95,7 +104,15 @@ export class FactoryRecordService {
     return this.getDocument(scope, kind, saved.id);
   }
 
-  /** Changes the promised date, or closes and reopens an order. Never stock. */
+  /** The paper an earlier try with the same key has saved. */
+  private static async savedBefore(org: string, kind: DocumentKindKey, key: unknown): Promise<string | null> {
+    if (!isUuid(key)) return null;
+    const { data, error } = await supabase.from('fac_documents').select('id').eq('organization_id', org).eq('kind', kind).eq('request_key', key).maybeSingle();
+    if (error) throw databaseProblem(error);
+    return data?.id ?? null;
+  }
+
+  /** Changes the promised date or transport details, or closes and reopens an order. Never stock. */
   static async updateDocument(scope: OrganizationScope, kind: DocumentKindKey, id: string, input: Row) {
     const org = organizationOf(scope);
     const definition = documentKind(kind);
@@ -103,9 +120,24 @@ export class FactoryRecordService {
     const patch: Row = {};
     if (definition.dueLabel && input['due_date'] !== undefined) patch['due_date'] = dueDateOf(definition, input['due_date'], String(document['doc_date']));
     if (definition.isOrder && !definition.closesItself && (input['status'] === 'open' || input['status'] === 'done')) patch['status'] = input['status'];
+    const typed = asRow(input['data']);
+    const later = definition.fields.filter(({ key, canComeLater }) => canComeLater && typed[key] !== undefined);
+    if (later.length > 0) patch['data'] = fieldValues(later, typed);
     if (Object.keys(patch).length === 0) fail('There is nothing to change');
     await call('fn_fac_update_document', { p_org: org, p_actor: scope.actorId, p_id: id, p_version: Number(input['version']), p_patch: patch });
     return this.getDocument(scope, kind, id);
+  }
+
+  /** What the box label of each product on a paper says besides its name and size. */
+  static async labelDetails(scope: OrganizationScope, kind: DocumentKindKey, id: string) {
+    const org = organizationOf(scope);
+    const document = await this.getDocument(scope, kind, id);
+    const items = await mastersById(org, 'article', [...new Set((document['lines'] as Array<{ item_id: string }>).map(({ item_id }) => item_id))]);
+    const styles = byId(await mastersById(org, 'style', [...new Set(items.map((item) => item['parent_id']).filter(isUuid))]));
+    return Object.fromEntries(items.map((item) => {
+      const { mrp = null, bis_standard = null, bis_licence = null } = asRow(styles.get(String(item['parent_id']))?.['data']);
+      return [item.id, { mrp, bis_standard, bis_licence }];
+    }));
   }
 
   static async cancelDocument(scope: OrganizationScope, kind: DocumentKindKey, id: string, reason: unknown) {

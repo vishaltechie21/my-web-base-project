@@ -11,6 +11,7 @@ import type {
   FactoryStockPage,
   ImportResult,
   ItemKind,
+  LabelDetails,
   MasterKindKey,
   OpenWages,
   Party,
@@ -47,9 +48,10 @@ export const factoryApi = {
   documents: (kind: DocumentKindKey, query: FactoryQuery) =>
     request<FactoryDocumentPage>(`/documents/${kind}${toQueryString(query)}`),
   document: (kind: DocumentKindKey, id: string) => request<FactoryDocument>(`/documents/${kind}/${id}`),
-  createDocument: (kind: DocumentKindKey, body: object) => send<FactoryDocument>('POST', `/documents/${kind}`, body),
+  createDocument: (kind: DocumentKindKey, body: object, signal?: AbortSignal) => send<FactoryDocument>('POST', `/documents/${kind}`, body, signal),
   updateDocument: (kind: DocumentKindKey, id: string, body: object) =>
     send<FactoryDocument>('PUT', `/documents/${kind}/${id}`, body),
+  labelDetails: (kind: DocumentKindKey, id: string) => request<Record<string, LabelDetails>>(`/documents/${kind}/${id}/labels`),
   cancelDocument: (kind: DocumentKindKey, id: string, reason: string) =>
     send<FactoryDocument>('POST', `/documents/${kind}/${id}/cancel`, { reason }),
 

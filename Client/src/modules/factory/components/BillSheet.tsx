@@ -12,7 +12,7 @@ const textCell = 'px-1.5 py-1 text-left align-top';
 const cell = 'px-1.5 py-1 text-right align-top tabular-nums';
 const textHead = 'px-1.5 py-1 text-left font-semibold';
 const head = 'px-1.5 py-1 text-right font-semibold';
-const DISPATCH_FACTS = [['cartons', 'Cartons'], ['transporter', 'Transporter'], ['vehicle_no', 'Vehicle no.'], ['lr_no', 'LR no.'], ['order_no', 'Order']] as const;
+const DISPATCH_FACTS = [['cartons', 'Cartons'], ['transporter', 'Transporter'], ['vehicle_no', 'Vehicle no.'], ['lr_no', 'LR no.'], ['eway_no', 'E-way bill no.'], ['order_no', 'Order']] as const;
 
 function Side({ title, name, children }: { title: string; name?: string; children: ReactNode }) {
   return (
