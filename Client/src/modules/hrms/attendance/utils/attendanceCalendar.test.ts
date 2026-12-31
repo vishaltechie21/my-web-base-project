@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Holiday } from '@hrms/types'
-import { isOutsideEmployment, makeHolidayLookup, toDateKey } from './attendanceCalendar'
+import { computeEmployeeMonthlyAttendance } from '@hrms/payroll/engine/attendanceAggregator'
+import { holidaysOfMonth, isOutsideEmployment, makeHolidayLookup, toDateKey } from './attendanceCalendar'
 
 const holiday = (name: string, date: string, is_recurring = false) => ({ name, date, is_recurring }) as Holiday
 
@@ -22,6 +23,37 @@ describe('makeHolidayLookup', () => {
   it('knows the national holidays, and prefers the company name for the day', () => {
     expect(makeHolidayLookup([])('2026-08-15')).toBe('Independence Day')
     expect(lookup('2026-01-26')).toBe('Republic Day (half team)')
+  })
+})
+
+describe('holidaysOfMonth', () => {
+  it('lists a national holiday once, also when the company added it too', () => {
+    expect(holidaysOfMonth([], 1, 2026)).toEqual([{ date: '2026-01-26', name: 'Republic Day' }])
+    expect(holidaysOfMonth([holiday('Republic Day', '2025-01-26', true)], 1, 2026)).toHaveLength(1)
+    expect(holidaysOfMonth([], 3, 2026)).toEqual([])
+  })
+
+  it('makes payroll pay the national holidays without attendance', () => {
+    // Present on every working day of the month except the national holiday.
+    const month = (holidays: { date: string; name: string }[], year: number, m: number, off: string) =>
+      computeEmployeeMonthlyAttendance({
+        month: m,
+        year,
+        employee: { id: 'e1' },
+        attendanceRecords: Array.from({ length: new Date(year, m, 0).getDate() }, (_, i) => toDateKey(new Date(year, m - 1, i + 1)))
+          .filter((date) => date !== off)
+          .map((date) => ({ user_id: 'e1', date, status: 'present' })),
+        approvedLeaves: [],
+        leaveTypesMap: new Map(),
+        holidays,
+        workingDayPlan: null,
+        settings: { include_weekly_off_as_paid: true, lop_from_attendance: true },
+        todayDateStr: '2027-06-01',
+      })
+    for (const [m, off] of [[1, '2026-01-26'], [8, '2026-08-15'], [10, '2026-10-02']] as const) {
+      expect(month([], 2026, m, off).lopDays).toBe(1)
+      expect(month(holidaysOfMonth([], m, 2026), 2026, m, off).lopDays).toBe(0)
+    }
   })
 })
 

@@ -1,3 +1,4 @@
+import { holidaysOfMonth } from '@hrms/attendance/utils/attendanceCalendar';
 import { supabase } from '@core/supabase/client';
 import type {
   PayrollRun,
@@ -110,12 +111,15 @@ export function findAssignmentForPeriod(
   return anyInPeriod || null;
 }
 
-function holidayFallsInMonth(h: HolidayInput, month: number, year: number): boolean {
-  const dateStr = (h.date || '').slice(0, 10);
-  if (!dateStr) return false;
-  const mm = String(month).padStart(2, '0');
-  if (dateStr.startsWith(`${year}-${mm}-`)) return true;
-  return Boolean(h.is_recurring && dateStr.slice(5, 7) === mm);
+/** The paid holidays of one month: the company's own and the national ones. */
+async function fetchMonthHolidays(organizationId: string, month: number, year: number): Promise<HolidayInput[]> {
+  const { data, error } = await supabase
+    .from('holidays')
+    .select('name, date, is_recurring')
+    .eq('organization_id', organizationId);
+  // Going on without the holidays would cut a day's pay from everybody.
+  if (error) throw new Error(`Could not load the holidays: ${error.message}`);
+  return holidaysOfMonth(data || [], month, year);
 }
 
 function normalizeRunLines(rawLines: unknown, runEmployeeId: string): PayrollRunLine[] {
@@ -347,14 +351,7 @@ export class PayrollRunService {
       }
     }
 
-    const { data: holidays } = await supabase
-      .from('holidays')
-      .select('id, date, is_recurring')
-      .eq('organization_id', organizationId);
-
-    const monthHolidays = ((holidays || []) as HolidayInput[]).filter((h) =>
-      holidayFallsInMonth(h, month, year)
-    );
+    const monthHolidays = await fetchMonthHolidays(organizationId, month, year);
 
     if (monthHolidays.length === 0) {
       warnings.push({
@@ -449,13 +446,13 @@ export class PayrollRunService {
 
     onProgress?.(18, 'Batch-loading employees, salary assignments, attendance, leaves & holidays...');
 
-    const [employees, assignments, adjustments, loans, holidaysRes, leaveTypesRes, plansRes] =
+    const [employees, assignments, adjustments, loans, holidays, leaveTypesRes, plansRes] =
       await Promise.all([
         fetchHrmsRosterEmployees(organizationId),
         SalaryAssignmentService.getAssignments(organizationId),
         PayrollAdjustmentService.getAdjustments(organizationId, run.month, run.year),
         LoanService.getLoans(organizationId),
-        supabase.from('holidays').select('id, name, date, is_recurring').eq('organization_id', organizationId),
+        fetchMonthHolidays(organizationId, run.month, run.year),
         supabase.from('leave_types').select('id, name, is_paid, is_short_leave').eq('organization_id', organizationId),
         supabase.from('working_day_plans').select('id, working_days').eq('organization_id', organizationId),
       ]);
@@ -517,9 +514,6 @@ export class PayrollRunService {
     for (const p of (plansRes.data || []) as WorkingDayPlanInput[]) {
       if (p.id) plansMap.set(p.id, p);
     }
-
-    const holidays = (holidaysRes.data || []) as HolidayInput[];
-    const monthHolidaysCount = holidays.filter((h) => holidayFallsInMonth(h, run.month, run.year)).length;
 
     onProgress?.(32, 'Clearing prior draft calculation lines...');
     await supabase.from('payroll_run_employees').delete().eq('run_id', runId);
@@ -734,7 +728,7 @@ export class PayrollRunService {
           calculated_at: new Date().toISOString(),
           unapproved_assignment_count: unapprovedAssignmentCount,
           skipped_no_assignment_count: skippedNoAssignment,
-          holiday_count: monthHolidaysCount,
+          holiday_count: holidays.length,
         },
         updated_at: new Date().toISOString(),
       })
@@ -1274,12 +1268,12 @@ export class PayrollRunService {
     if (!organizationId) return [];
     const { monthStart, monthEnd } = getMonthBounds(month, year);
 
-    const [settings, employees, assignments, holidaysRes, leaveTypesRes, plansRes] =
+    const [settings, employees, assignments, holidays, leaveTypesRes, plansRes] =
       await Promise.all([
         PayrollSettingsService.getSettings(organizationId),
         fetchHrmsRosterEmployees(organizationId),
         SalaryAssignmentService.getAssignments(organizationId),
-        supabase.from('holidays').select('id, name, date, is_recurring').eq('organization_id', organizationId),
+        fetchMonthHolidays(organizationId, month, year),
         supabase.from('leave_types').select('id, name, is_paid, is_short_leave').eq('organization_id', organizationId),
         supabase.from('working_day_plans').select('id, working_days').eq('organization_id', organizationId),
       ]);
@@ -1355,8 +1349,6 @@ export class PayrollRunService {
     for (const p of (plansRes.data || []) as WorkingDayPlanInput[]) {
       if (p.id) plansMap.set(p.id, p);
     }
-
-    const holidays = (holidaysRes.data || []) as HolidayInput[];
 
     return assignedEntries.map(({ employee: emp, empAssignment }) => ({
       employee: emp,

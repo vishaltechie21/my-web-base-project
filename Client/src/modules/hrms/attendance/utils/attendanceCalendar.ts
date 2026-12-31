@@ -13,8 +13,10 @@ export interface EmploymentDates {
 export const toDateKey = (date: Date): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
+type HolidayDay = Pick<Holiday, 'name' | 'date'> & { is_recurring?: boolean | null }
+
 /** The company's holidays plus the fixed national ones. A yearly holiday counts in every year. */
-export function makeHolidayLookup(companyHolidays: Holiday[]): HolidayLookup {
+export function makeHolidayLookup(companyHolidays: HolidayDay[]): HolidayLookup {
   const exact = new Map<string, string>()
   const yearly = new Map<string, string>()
   for (const holiday of [...HolidayService.buildFixedHolidaysForYear(2000, ''), ...companyHolidays]) {
@@ -23,6 +25,14 @@ export function makeHolidayLookup(companyHolidays: Holiday[]): HolidayLookup {
     else exact.set(date, holiday.name)
   }
   return (date) => exact.get(date) ?? yearly.get(date.slice(5))
+}
+
+/** Every holiday of one month, each day once. Attendance and payroll must count the same days. */
+export function holidaysOfMonth(companyHolidays: HolidayDay[], month: number, year: number): { date: string; name: string }[] {
+  const holidayOn = makeHolidayLookup(companyHolidays)
+  return Array.from({ length: new Date(year, month, 0).getDate() }, (_, i) => toDateKey(new Date(year, month - 1, i + 1)))
+    .map((date) => ({ date, name: holidayOn(date) ?? '' }))
+    .filter((holiday) => holiday.name)
 }
 
 /** True before the joining date and after the last working day: such a day is never an absence. */

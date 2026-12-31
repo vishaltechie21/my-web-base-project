@@ -773,6 +773,25 @@ describe('Payroll 9-Table Consolidated JSONB Schema Services', () => {
     expect(mockState.db.queriedTables).not.toContain('employee_loan_repayments');
   });
 
+  it('pays a national holiday the company never entered, and only that day', async () => {
+    Object.assign(mockState.db.payroll_runs[0], { month: 10 });
+    const absentOn = async (day: number) => {
+      mockState.db.payroll_run_employees = [];
+      mockState.db.attendance = Array.from({ length: 31 }, (_, i) => ({
+        user_id: EMP_ID,
+        date: `2026-10-${String(i + 1).padStart(2, '0')}`,
+        status: i + 1 === day ? 'absent' : 'present',
+        total_work_hours: 8,
+      }));
+      return (await PayrollRunService.calculateRun(ORG_ID, RUN_ID)).employees[0];
+    };
+    const holiday = await absentOn(2); // Gandhi Jayanti
+    const workingDay = await absentOn(5);
+    expect(holiday.holidays).toBe(1);
+    expect([holiday.lop_days, workingDay.lop_days]).toEqual([0, 1]);
+    expect(holiday.net_pay).toBeGreaterThan(workingDay.net_pay);
+  });
+
   it('SalaryComponentService.seedDefaults fallback populates embedded structure & template cleanly', async () => {
     mockState.db.salary_components = [];
     mockState.db.salary_structures = [];
