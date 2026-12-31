@@ -4,6 +4,8 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { usePortalSettings } from '@hrms/portal/hooks/usePortalSettings'
 import { AttendanceService } from '@hrms/attendance/api/attendanceService'
 import { LeaveService } from '@hrms/leaves/api/leaveService'
+import { useHolidayLookup } from '@hrms/attendance/hooks/useHolidayLookup'
+import { isOutsideEmployment } from '@hrms/attendance/utils/attendanceCalendar'
 import MonthlyAttendanceSpreadsheet from '@hrms/attendance/pages/MonthlyAttendanceSpreadsheet'
 import { EssService } from '../api/essService'
 import { StatCardRow } from '@shared/components/StatCards'
@@ -27,6 +29,7 @@ function getBrowserLocation(): Promise<{ latitude: number; longitude: number; ac
 
 export default function MyAttendance() {
   const { data: profile } = useProfile()
+  const { holidayOn } = useHolidayLookup()
   const { data: portalSettings } = usePortalSettings()
   const queryClient = useQueryClient()
 
@@ -166,7 +169,10 @@ export default function MyAttendance() {
 
   const presentCount = attendanceRecords.filter((r) => r.status === 'present').length
   const halfDayCount = attendanceRecords.filter((r) => r.status === 'half_day').length
-  const absentCount = attendanceRecords.filter((r) => r.status === 'absent').length
+  const absentCount = attendanceRecords.filter((r) => {
+    const date = String(r.date).slice(0, 10)
+    return r.status === 'absent' && !holidayOn(date) && !isOutsideEmployment(profile, date)
+  }).length
   const totalHours = attendanceRecords.reduce((acc, r) => acc + (Number(r.total_work_hours) || 0), 0)
 
   return (

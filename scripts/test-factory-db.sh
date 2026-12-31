@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the Factory database checks on a throwaway local Postgres.
+# Runs the Factory database checks, and the HRMS departments one, on a throwaway local Postgres.
 # It never touches Supabase. Needs the Postgres server programs (15 or newer).
 #
 #   npm run test:factory-db
@@ -28,6 +28,12 @@ for file in 090 095 096 099 107 108 109 110 111 112 113 107 108 109 110 111 112 
 "${SQL[@]}" -f "$ROOT/Server/supabase/tests/factory_scenarios.sql" -f "$ROOT/Server/supabase/tests/factory_production.sql" \
   -f "$ROOT/Server/supabase/tests/factory_job_work.sql" -f "$ROOT/Server/supabase/tests/factory_wages.sql" \
   -f "$ROOT/Server/supabase/tests/factory_dispatch.sql" 2>&1 | sed 's/^psql:.*NOTICE:  //' | grep -E '^(ok|FAIL)|ERROR'
+[ "${PIPESTATUS[0]}" = 0 ] || exit 1
+
+# HRMS departments: an old database, the migration twice, then what it must look like.
+MIGRATION="$(ls "$MIGRATIONS"/114_*.sql)"
+"${SQL[@]}" -f "$ROOT/Server/supabase/tests/hrms_departments_old.sql" -f "$MIGRATION" -f "$MIGRATION" \
+  -f "$ROOT/Server/supabase/tests/hrms_departments.sql" 2>&1 | sed 's/^psql:.*NOTICE:  //' | grep -E '^(ok|FAIL)|ERROR'
 [ "${PIPESTATUS[0]}" = 0 ] || exit 1
 
 # Twenty people take 2 sq ft each from 25 at the same moment: 12 can, 8 cannot.

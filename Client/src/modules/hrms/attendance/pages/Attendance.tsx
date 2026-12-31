@@ -35,6 +35,8 @@ import MyAttendanceView from './MyAttendanceView'
 import { type AttendanceDisplayRecord } from './AttendanceRecordsTable'
 import MonthlyAttendanceSpreadsheet from './MonthlyAttendanceSpreadsheet'
 import EmployeeMonthlyAttendanceView from './EmployeeMonthlyAttendanceView'
+import { useHolidayLookup } from '@hrms/attendance/hooks/useHolidayLookup'
+import { isOutsideEmployment, toDateKey } from '@hrms/attendance/utils/attendanceCalendar'
 import { Button, FormField, Input, Modal } from '@shared/components/ui'
 
 // Debounce hook
@@ -58,6 +60,7 @@ export default function Attendance() {
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
+  const { holidayOn, holidaysLoaded } = useHolidayLookup()
   const { hasPermission } = usePermissions()
   const [employeeShift, setEmployeeShift] = useState<WorkingShift | null>(null)
   const [activeTab, setActiveTab] = useState<'my' | 'team'>('my')
@@ -303,15 +306,17 @@ export default function Attendance() {
     if (!isEmployee || isTeamOnlyHrms) return false
     if (!employeeShift) return false
     if (todayAttendance) return false
-    if (!leaveDataLoaded) return false
+    if (!leaveDataLoaded || !holidaysLoaded) return false
     if (todayOnLeaveIds.has(profile?.id || '')) return false
 
     const now = new Date()
+    const today = toDateKey(now)
+    if (holidayOn(today) || isOutsideEmployment(profile, today)) return false
     const [endHour, endMinute] = employeeShift.end_time.split(':').map(Number)
     const shiftEndToday = new Date(now)
     shiftEndToday.setHours(endHour, endMinute, 0, 0)
     return now >= shiftEndToday
-  }, [isEmployee, isTeamOnlyHrms, employeeShift, todayAttendance, todayOnLeaveIds, profile?.id, leaveDataLoaded])
+  }, [isEmployee, isTeamOnlyHrms, employeeShift, todayAttendance, todayOnLeaveIds, profile, leaveDataLoaded, holidaysLoaded, holidayOn])
 
   // Parse active date range from filters
   const activeDateRange = useMemo(() => {
@@ -862,7 +867,7 @@ export default function Attendance() {
       if (!profile) return
       try {
         const now = new Date()
-        const dateStr = now.toISOString().split('T')[0]
+        const dateStr = toDateKey(now)
 
         const { data: newRecord, error } = await supabase
           .from('attendance')
@@ -906,13 +911,15 @@ export default function Attendance() {
     if (profileLoading || !profile || isEmployeeView) return
     if (!employees || employees.length === 0) return
     if (profile.role === 'administrator' && !organizationId) return
+    // Nobody is absent on a holiday, so wait until the holidays are known.
+    if (!holidaysLoaded || holidayOn(toDateKey(new Date()))) return
 
     const autoMarkAbsent = async () => {
       const now = new Date()
-      const todayStr = now.toISOString().split('T')[0]
+      const todayStr = toDateKey(now)
 
       for (const emp of employees) {
-        if (todayOnLeaveIds.has(emp.id)) continue
+        if (todayOnLeaveIds.has(emp.id) || isOutsideEmployment(emp, todayStr)) continue
 
         if (emp.shift_id) {
           const existingRecord = employeeTodayAttendance.get(emp.id)
@@ -961,7 +968,7 @@ export default function Attendance() {
 
     const timer = setTimeout(autoMarkAbsent, 2000)
     return () => clearTimeout(timer)
-  }, [profile, isEmployeeView, employees, organizationId, profileLoading, employeeTodayAttendance, todayOnLeaveIds])
+  }, [profile, isEmployeeView, employees, organizationId, profileLoading, employeeTodayAttendance, todayOnLeaveIds, holidaysLoaded, holidayOn])
 
   // Fetch available shifts for organization (non-employee roles)
   useEffect(() => {
@@ -1260,22 +1267,18 @@ export default function Attendance() {
     const m = parseInt(mStr, 10) || new Date().getMonth() + 1
     const daysInSelectedMonth = new Date(y, m, 0).getDate()
 
-    let workingDays = 0
-    const today = new Date()
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-
-    let daysPassedWorking = 0
+    // The days each person had to work so far: not a Sunday, not a holiday, and employed on that day.
+    const todayStr = toDateKey(new Date())
+    const workDates: string[] = []
     for (let d = 1; d <= daysInSelectedMonth; d++) {
-      const dt = new Date(y, m - 1, d)
-      const isSun = dt.getDay() === 0
-      if (!isSun) {
-        workingDays++
-        const dStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-        if (dStr <= todayStr) {
-          daysPassedWorking++
-        }
-      }
+      const day = new Date(y, m - 1, d)
+      const date = toDateKey(day)
+      if (date <= todayStr && day.getDay() !== 0 && !holidayOn(date)) workDates.push(date)
     }
+    const potentialManDays = employees.reduce(
+      (sum, emp) => sum + workDates.filter((date) => !isOutsideEmployment(emp, date)).length,
+      0
+    )
 
     const monthPrefix = `${y}-${String(m).padStart(2, '0')}`
     const recordsInMonth = attendanceRecords.filter((r) => r.date && r.date.startsWith(monthPrefix))
@@ -1303,7 +1306,7 @@ export default function Attendance() {
         const end = new Date(l.end_date)
         while (cur <= end) {
           const s = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`
-          if (s === monthPrefix && cur.getDay() !== 0) {
+          if (s === monthPrefix && cur.getDay() !== 0 && !holidayOn(toDateKey(cur))) {
             monthlyLeaveDays++
           }
           cur.setDate(cur.getDate() + 1)
@@ -1311,8 +1314,6 @@ export default function Attendance() {
       }
     }
 
-    const totalActiveEmp = employees.length || uniqueEmployeesCount || 1
-    const potentialManDays = totalActiveEmp * (daysPassedWorking || workingDays || 1)
     const attendanceRate = potentialManDays > 0
       ? Math.min(100, Math.round(((monthlyPresentDays + monthlyLeaveDays) / potentialManDays) * 100))
       : 0
@@ -1328,7 +1329,7 @@ export default function Attendance() {
       monthlyLateDays,
       attendanceRate: isNaN(attendanceRate) ? 0 : attendanceRate,
     }
-  }, [selectedMonth, attendanceRecords, allApprovedLeaves, employees, uniqueEmployeesCount])
+  }, [selectedMonth, attendanceRecords, allApprovedLeaves, employees, uniqueEmployeesCount, holidayOn])
 
   // Pagination
   const startIndex = (currentPage - 1) * itemsPerPage

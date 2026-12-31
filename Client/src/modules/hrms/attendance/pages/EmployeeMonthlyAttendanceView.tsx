@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { AttendanceRecord, WorkingShift, LeaveRequest } from '@hrms/types'
 import Swal from 'sweetalert2'
+import { useHolidayLookup } from '@hrms/attendance/hooks/useHolidayLookup'
+import { isOutsideEmployment } from '@hrms/attendance/utils/attendanceCalendar'
 
 interface EmployeeMonthlyAttendanceViewProps {
   employees: CrmUserProfile[]
@@ -21,7 +23,7 @@ interface CalendarDayData {
   dayNum: number
   dateStr: string
   dayOfWeek: number // 0 = Sun, 6 = Sat
-  status: 'present' | 'late' | 'half_day' | 'absent' | 'leave' | 'wfh' | 'holiday' | 'weekly_off' | 'upcoming'
+  status: 'present' | 'late' | 'half_day' | 'absent' | 'leave' | 'wfh' | 'holiday' | 'weekly_off' | 'upcoming' | 'not_employed'
   statusLabel: string
   badgeText: string
   checkIn: string | null
@@ -46,6 +48,8 @@ export default function EmployeeMonthlyAttendanceView({
   viewMode,
   onViewModeChange,
 }: EmployeeMonthlyAttendanceViewProps) {
+  const { holidayOn } = useHolidayLookup()
+
   // Current active employee
   const currentEmpId = selectedEmployeeId || (employees.length > 0 ? employees[0].id : '')
   const currentEmployee = useMemo(() => {
@@ -127,7 +131,11 @@ export default function EmployeeMonthlyAttendanceView({
       const isToday = dateStr === todayStr
       const isFuture = dateStr > todayStr
 
-      const record = employeeRecordMap.get(dateStr)
+      const holiday = holidayOn(dateStr)
+      const notEmployed = isOutsideEmployment(currentEmployee, dateStr)
+      // An "absent" on a holiday or before joining was put there by the auto-marking: it is no absence.
+      const saved = employeeRecordMap.get(dateStr)
+      const record = saved?.status === 'absent' && (holiday || notEmployed) ? undefined : saved
       const leave = employeeLeaveMap.get(dateStr)
 
       let status: CalendarDayData['status'] = 'upcoming'
@@ -137,7 +145,7 @@ export default function EmployeeMonthlyAttendanceView({
       let checkOut: string | null = null
       let totalHours: number | null = null
       let remarks: string | null = null
-      let workMode = 'Office'
+      const workMode = 'Office'
 
       if (record) {
         checkIn = record.check_in_time
@@ -184,11 +192,19 @@ export default function EmployeeMonthlyAttendanceView({
           statusLabel = 'Absent'
           badgeText = 'A'
         }
+      } else if (notEmployed) {
+        status = 'not_employed'
+        statusLabel = 'Not employed'
+      } else if (holiday) {
+        status = 'holiday'
+        statusLabel = 'Holiday'
+        badgeText = 'H'
+        remarks = holiday
       } else if (leave) {
         status = 'leave'
         statusLabel = 'Approved Leave'
         badgeText = 'L'
-        remarks = (leave as any).reason || 'Approved Leave'
+        remarks = leave.reason || 'Approved Leave'
       } else if (isSunday) {
         status = 'weekly_off'
         statusLabel = 'Weekly Off'
@@ -223,7 +239,7 @@ export default function EmployeeMonthlyAttendanceView({
     }
 
     return list
-  }, [year, month, daysInMonth, todayStr, employeeRecordMap, employeeLeaveMap])
+  }, [year, month, daysInMonth, todayStr, employeeRecordMap, employeeLeaveMap, currentEmployee, holidayOn])
 
   // Selected Day state (defaults to today or 1st day of month)
   const [selectedDateStr, setSelectedDateStr] = useState<string>(() => {
@@ -249,7 +265,7 @@ export default function EmployeeMonthlyAttendanceView({
     let daysWithHours = 0
 
     for (const d of calendarDays) {
-      if (!d.isSunday && d.status !== 'holiday') {
+      if (!d.isSunday && d.status !== 'holiday' && d.status !== 'not_employed') {
         workingDaysCount++
       }
 
@@ -393,10 +409,10 @@ export default function EmployeeMonthlyAttendanceView({
 
   const displayEmpId = currentEmployee?.employee_id || (currentEmployee?.id ? currentEmployee.id.slice(0, 7).toUpperCase() : 'MG-001')
   const empRole = currentEmployee?.role || 'Staff'
-  const empDept = (currentEmployee as any)?.department_name || currentEmployee?.department || 'Operations'
-  const dateOfJoining = (currentEmployee as any)?.date_of_joining
-    ? new Date((currentEmployee as any).date_of_joining).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-    : '12 Jun 2024'
+  const empDept = currentEmployee?.department || 'No department'
+  const dateOfJoining = currentEmployee?.date_of_joining
+    ? new Date(currentEmployee.date_of_joining).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    : 'date not set'
 
   return (
     <div className="flex flex-col gap-4 w-full">
@@ -631,7 +647,7 @@ export default function EmployeeMonthlyAttendanceView({
                     ) : day.status === 'leave' ? (
                       <span className="text-purple-600 font-medium block truncate">Leave</span>
                     ) : day.status === 'holiday' ? (
-                      <span className="text-teal-600 font-medium block truncate">Holiday</span>
+                      <span className="text-teal-600 font-medium block truncate">{day.remarks || 'Holiday'}</span>
                     ) : day.status === 'absent' && !day.isFuture ? (
                       <span className="text-rose-500 font-semibold block truncate">Absent</span>
                     ) : (
