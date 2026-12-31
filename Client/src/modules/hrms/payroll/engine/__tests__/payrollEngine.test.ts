@@ -512,10 +512,10 @@ describe('Monthly Attendance, Leave, Holiday & Weekly Off Aggregator', () => {
         include_weekly_off_as_paid: true,
         lop_from_attendance: true,
       },
-      todayDateStr: '2026-11-30',
+      todayDateStr: '2026-12-01',
     });
 
-    // Explicit records exist -> working days <= today missing punch count as absent under lop_from_attendance=true
+    // Explicit records exist -> working days before today missing punch count as absent under lop_from_attendance=true
     // Working days marked: Nov 2 (P), 3 (P), 4 (PaidL), 5 (PaidL), 6 (UnpaidL), 9 (HD -> 0.5P + 0.5A), 10 (A), 11 (Holiday).
     // Remaining past working days Nov 12,13,16,17,18,19,20,23,24,25,26,27,30 = 13 unmarked -> counted as absent since emp has logs!
     expect(agg.holidays).toBe(1);
@@ -555,5 +555,30 @@ describe('Monthly Attendance, Leave, Holiday & Weekly Off Aggregator', () => {
     // Nov 10..30 upcoming days are NOT marked absent LOP during mid-month run
     expect(agg.lopDays).toBeLessThan(10);
     expect(agg.paidDays + agg.lopDays).toBe(30);
+  });
+
+  it('counts today as absent only when the day is over, or when somebody marked it', () => {
+    const on = (todayDateStr: string, today?: string) =>
+      computeEmployeeMonthlyAttendance({
+        month: 11,
+        year: 2026,
+        employee: { id: 'emp-1' },
+        workingDayPlan: null,
+        holidays: [],
+        leaveTypesMap: new Map(),
+        approvedLeaves: [],
+        attendanceRecords: [
+          { date: '2026-11-02', status: 'present' },
+          { date: '2026-11-03', status: 'present' },
+          ...(today ? [{ date: '2026-11-04', status: today }] : []),
+        ],
+        settings: { include_weekly_off_as_paid: true, lop_from_attendance: true },
+        todayDateStr,
+      });
+
+    expect(on('2026-11-04')).toMatchObject({ lopDays: 0, paidDays: 30 });
+    expect(on('2026-11-05')).toMatchObject({ lopDays: 1, paidDays: 29 });
+    expect(on('2026-11-04', 'absent')).toMatchObject({ lopDays: 1, paidDays: 29 });
+    expect(on('2026-11-04', 'present')).toMatchObject({ lopDays: 0, paidDays: 30 });
   });
 });

@@ -270,10 +270,11 @@ export function computeEmployeeMonthlyAttendance(
       continue;
     }
 
-    const isFutureDay = dateStr > todayDateStr;
-    if (isFutureDay) {
+    // Today is not over: somebody without a check-in yet may still come, or work a later shift.
+    const isDayOver = dateStr < todayDateStr;
+    if (!isDayOver) {
       upcomingDays += 1;
-      // Upcoming scheduled working days in current/future month count as payable baseline unless absent is later recorded
+      // Today and later working days count as payable unless an absence is recorded
       presentDays += 1;
       continue;
     }
