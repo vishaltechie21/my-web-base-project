@@ -77,6 +77,8 @@ export class AttendanceService {
       location?: string
       biometric_device_id?: string
       remarks?: string
+      /** The working day, when it is not the date of the check-in (night shift). */
+      date?: string
     }
   ): Promise<AttendanceRecord> {
     try {

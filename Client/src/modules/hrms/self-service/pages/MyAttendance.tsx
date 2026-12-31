@@ -5,6 +5,7 @@ import { usePortalSettings } from '@hrms/portal/hooks/usePortalSettings'
 import { AttendanceService } from '@hrms/attendance/api/attendanceService'
 import { LeaveService } from '@hrms/leaves/api/leaveService'
 import { useWorkCalendar } from '@hrms/attendance/hooks/useWorkCalendar'
+import { toDateKey } from '@hrms/attendance/utils/attendanceCalendar'
 import MonthlyAttendanceSpreadsheet from '@hrms/attendance/pages/MonthlyAttendanceSpreadsheet'
 import { punchState } from '@hrms/self-service/utils/punchState'
 import { EssService } from '../api/essService'
@@ -43,7 +44,7 @@ export default function MyAttendance() {
   // Regularisation modal state
   const [regOpen, setRegOpen] = useState(false)
   const [regForm, setRegForm] = useState({
-    date: new Date().toISOString().slice(0, 10),
+    date: toDateKey(new Date()),
     kind: 'MISSED_PUNCH' as 'MISSED_PUNCH' | 'STATUS' | 'ON_DUTY',
     requested_in: '09:30',
     requested_out: '18:30',
@@ -106,8 +107,14 @@ export default function MyAttendance() {
     enabled: Boolean(profile?.id && tab === 'roster'),
   })
 
-  const todayStr = new Date().toISOString().slice(0, 10)
-  const todayRecord = attendanceRecords.find((r) => String(r.date).slice(0, 10) === todayStr)
+  // Same request as the portal home. The server knows whether last night's shift is still running.
+  const { data: home } = useQuery({
+    queryKey: ['ess-home', profile?.id],
+    queryFn: () => EssService.getHome(),
+    enabled: Boolean(profile?.id),
+  })
+  const todayStr = toDateKey(new Date())
+  const todayRecord = home?.today
   const { isClockedIn, isCompleted, isMarkedAbsent, clockInLabel, clockOutLabel } = punchState(todayRecord)
 
   const submitPunch = async (coords?: { latitude: number; longitude: number; accuracy: number } | null, reason?: string) => {

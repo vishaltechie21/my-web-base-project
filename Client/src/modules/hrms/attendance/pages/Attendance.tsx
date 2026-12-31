@@ -37,6 +37,7 @@ import MonthlyAttendanceSpreadsheet from './MonthlyAttendanceSpreadsheet'
 import EmployeeMonthlyAttendanceView from './EmployeeMonthlyAttendanceView'
 import { useWorkCalendar } from '@hrms/attendance/hooks/useWorkCalendar'
 import { toDateKey } from '@hrms/attendance/utils/attendanceCalendar'
+import { currentRecord, hasShiftEndedToday, workDate } from '@hrms/attendance/utils/shiftTime'
 import { Button, FormField, Input, Modal } from '@shared/components/ui'
 
 // Debounce hook
@@ -312,10 +313,7 @@ export default function Attendance() {
     const now = new Date()
     const today = toDateKey(now)
     if (isDayOff(profile, today)) return false
-    const [endHour, endMinute] = employeeShift.end_time.split(':').map(Number)
-    const shiftEndToday = new Date(now)
-    shiftEndToday.setHours(endHour, endMinute, 0, 0)
-    return now >= shiftEndToday
+    return hasShiftEndedToday(employeeShift, now)
   }, [isEmployee, isTeamOnlyHrms, employeeShift, todayAttendance, todayOnLeaveIds, profile, leaveDataLoaded, calendarLoaded, isDayOff])
 
   // Parse active date range from filters
@@ -391,6 +389,8 @@ export default function Attendance() {
 
         const today = new Date()
         today.setHours(0, 0, 0, 0)
+        const dayBefore = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
+        const dayAfter = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
 
         const [yearStr, monthStr] = selectedMonth.split('-')
         const year = parseInt(yearStr, 10)
@@ -435,12 +435,21 @@ export default function Attendance() {
           setEmployees([profile])
           setTotalEmployees(1)
 
+          // The shift comes first: it decides whether last night's record is still the current one.
+          let ownShift: WorkingShift | null = null
+          try {
+            if (profile.shift_id) ownShift = await new ShiftService(profile).getShiftById(profile.shift_id)
+          } catch (error) {
+            console.error('Error loading employee shift:', error)
+          }
+          setEmployeeShift(ownShift)
+
           let todayRecords: AttendanceRecord[] = []
 
           try {
-            todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
-            if (todayRecords.length > 0) {
-              const todayRecord = todayRecords[0]
+            const todayRecord = currentRecord(await attendanceService.getAttendanceRecords(profile.id, dayBefore, dayAfter), new Date(), ownShift)
+            todayRecords = todayRecord ? [todayRecord] : []
+            if (todayRecord) {
               setTodayAttendance(todayRecord)
               const todayAttendanceMap = new Map<string, AttendanceRecord>()
               todayAttendanceMap.set(profile.id, todayRecord)
@@ -464,18 +473,6 @@ export default function Attendance() {
             setAttendanceSummary(summary)
           } catch (error) {
             console.error('Error loading attendance summary:', error)
-          }
-
-          try {
-            if (profile.shift_id) {
-              const shiftService = new ShiftService(profile)
-              const shiftData = await shiftService.getShiftById(profile.shift_id)
-              setEmployeeShift(shiftData)
-            } else {
-              setEmployeeShift(null)
-            }
-          } catch (error) {
-            console.error('Error loading employee shift:', error)
           }
 
           try {
@@ -530,9 +527,18 @@ export default function Attendance() {
           allEmpIds = empIds
 
           if (!isTeamOnlyHrms) {
+            // The shift comes first: it decides whether last night's record is still the current one.
+            let ownShift: WorkingShift | null = null
             try {
-              const todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
-              setTodayAttendance(todayRecords.length > 0 ? todayRecords[0] : null)
+              if (profile.shift_id) ownShift = await new ShiftService(profile).getShiftById(profile.shift_id)
+            } catch (error) {
+              console.error('Error loading employee shift:', error)
+            }
+            setEmployeeShift(ownShift)
+
+            try {
+              const ownRecords = await attendanceService.getAttendanceRecords(profile.id, dayBefore, dayAfter)
+              setTodayAttendance(currentRecord(ownRecords, new Date(), ownShift))
             } catch (error) {
               console.error('Error loading today attendance:', error)
               setTodayAttendance(null)
@@ -549,17 +555,6 @@ export default function Attendance() {
               console.error('Error loading attendance summary:', error)
             }
 
-            try {
-              if (profile.shift_id) {
-                const shiftService = new ShiftService(profile)
-                const shiftData = await shiftService.getShiftById(profile.shift_id)
-                setEmployeeShift(shiftData)
-              } else {
-                setEmployeeShift(null)
-              }
-            } catch (error) {
-              console.error('Error loading employee shift:', error)
-            }
           } else {
             setTodayAttendance(null)
             setAttendanceSummary(null)
@@ -592,11 +587,6 @@ export default function Attendance() {
               setTodayPresent(presentCount)
               setTodayAbsent(absentCount)
               setEmployeeTodayAttendance(todayAttendanceMap)
-
-              if (!isTeamOnlyHrms) {
-                const ownRecord = todayAttendanceMap.get(profile.id)
-                if (ownRecord) setTodayAttendance(ownRecord)
-              }
             } catch (error) {
               console.error('Error loading bulk today attendance:', error)
             }
@@ -930,11 +920,7 @@ export default function Attendance() {
             const shift = await shiftService.getShiftById(emp.shift_id)
             if (!shift) continue
 
-            const [endHour, endMinute] = shift.end_time.split(':').map(Number)
-            const shiftEndToday = new Date(now)
-            shiftEndToday.setHours(endHour, endMinute, 0, 0)
-
-            if (now >= shiftEndToday) {
+            if (hasShiftEndedToday(shift, now)) {
               const { data: newRecord, error } = await supabase
                 .from('attendance')
                 .insert({
@@ -1268,11 +1254,13 @@ export default function Attendance() {
     const daysInSelectedMonth = new Date(y, m, 0).getDate()
 
     // The days each person had to work so far: not a weekly off, not a holiday, and employed on that day.
+    // Today counts once there is a record: before that the shift may not have started.
     const todayStr = toDateKey(new Date())
     const pastDates = Array.from({ length: daysInSelectedMonth }, (_, i) => toDateKey(new Date(y, m - 1, i + 1)))
       .filter((date) => date <= todayStr)
     const potentialManDays = employees.reduce(
-      (sum, emp) => sum + pastDates.filter((date) => !isDayOff(emp, date)).length,
+      (sum, emp) =>
+        sum + pastDates.filter((date) => !isDayOff(emp, date) && (date < todayStr || employeeTodayAttendance.has(emp.id))).length,
       0
     )
     const employeeById = new Map(employees.map((emp) => [emp.id, emp]))
@@ -1326,7 +1314,7 @@ export default function Attendance() {
       monthlyLateDays,
       attendanceRate: isNaN(attendanceRate) ? 0 : attendanceRate,
     }
-  }, [selectedMonth, attendanceRecords, allApprovedLeaves, employees, uniqueEmployeesCount, isDayOff])
+  }, [selectedMonth, attendanceRecords, allApprovedLeaves, employees, employeeTodayAttendance, uniqueEmployeesCount, isDayOff])
 
   // Pagination
   const startIndex = (currentPage - 1) * itemsPerPage
@@ -1390,13 +1378,9 @@ export default function Attendance() {
       const attendanceService = new AttendanceService(profile)
       const now = new Date()
 
-      let autoRemarks: string = ''
-      if (employeeShift) {
-        autoRemarks = ShiftService.computeShiftRemark(now, employeeShift)
-      }
-
+      // The server writes early, on time or late from the shift.
       const newRecord = await attendanceService.markAttendance(profile.id, now, 'manual', {
-        remarks: autoRemarks,
+        date: workDate(now, employeeShift),
       })
 
       setTodayAttendance(newRecord)

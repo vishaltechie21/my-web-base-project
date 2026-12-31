@@ -1,4 +1,5 @@
 import { attendanceDay } from '../utils/attendanceDay.js';
+import { minutesAfterStart } from '../utils/shiftDay.js';
 import { supabase } from '../config/database.js';
 
 export class AttendanceService {
@@ -275,30 +276,9 @@ export class AttendanceService {
    */
   static calculateAttendanceRemark(checkInTime: string | Date, shift: { start_time: string; grace_minutes: number }): string {
     try {
-      const checkInDate = typeof checkInTime === 'string' ? new Date(checkInTime) : checkInTime;
-      
-      // Format to HH:mm in IST (Asia/Kolkata) - standard for Indian operations
-      const timeInIST = checkInDate.toLocaleTimeString('en-US', {
-        hour12: false,
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'Asia/Kolkata'
-      });
-
-      const [checkInHours = 0, checkInMinutes = 0] = timeInIST.split(':').map(Number);
-      const checkInTotalMinutes = checkInHours * 60 + checkInMinutes;
-
-      const [shiftStartHours = 0, shiftStartMinutes = 0] = shift.start_time.split(':').map(Number);
-      const shiftStartTotalMinutes = shiftStartHours * 60 + shiftStartMinutes;
-      const graceTotalMinutes = shiftStartTotalMinutes + (shift.grace_minutes || 0);
-
-      if (checkInTotalMinutes < shiftStartTotalMinutes) {
-        return 'Arrived Early';
-      } else if (checkInTotalMinutes <= graceTotalMinutes) {
-        return 'Arrived On Time';
-      } else {
-        return 'Arrived Late';
-      }
+      const late = minutesAfterStart(new Date(checkInTime), shift.start_time);
+      if (late < 0) return 'Arrived Early';
+      return late <= (shift.grace_minutes || 0) ? 'Arrived On Time' : 'Arrived Late';
     } catch (err) {
       console.error('Error calculating attendance remark:', err);
       return '';

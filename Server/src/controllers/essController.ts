@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword } from '../utils/passwordHash.js'
 import { getClientIp } from '../utils/sessionUtils.js'
 import { getOrgPortalSetting } from './portalSettingsController.js'
 import { holidaysBetween } from '../utils/holidayCalendar.js'
+import { addDays, clockOutInstant, currentRecord, indiaClock, indiaInstant, type ShiftHours, workDate } from '../utils/shiftDay.js'
 
 const SENSITIVE_USER_COLUMNS = new Set([
   'password_hash',
@@ -66,8 +67,34 @@ function resolveOrgId(req: CustomRequest): string | null {
   return req.organizationId || (req.userRole === 'organization' ? req.userId || null : null)
 }
 
+interface AttendanceRow {
+  id: string
+  date: string
+  check_in_time: string | null
+  check_out_time: string | null
+  status: string
+  remarks: string | null
+  location?: string | null
+  break_duration_minutes?: number | null
+}
+
 function todayDateStr(): string {
-  return new Date().toISOString().slice(0, 10)
+  return indiaClock(new Date()).date
+}
+
+/** The shift of a person and the record a punch now belongs to. For a night shift that can be yesterday's. */
+async function getPunchDay(userId: string, now: Date, columns: string) {
+  const { date } = indiaClock(now)
+  const [{ data: user, error: userError }, { data: records, error }] = await Promise.all([
+    supabase.from('users').select('working_shifts:shift_id (start_time, end_time)').eq('id', userId).single(),
+    supabase.from('attendance').select(columns).eq('user_id', userId).in('date', [addDays(date, -1), date, addDays(date, 1)]),
+  ])
+  if (userError || error) throw userError || error
+  const shift = [user?.working_shifts].flat()[0] as ShiftHours | null | undefined
+  return {
+    date: workDate(now, shift),
+    record: currentRecord((records || []) as unknown as AttendanceRow[], now, shift),
+  }
 }
 
 function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -276,12 +303,7 @@ export class EssController {
         myTasksRes,
         orgUsersBdayRes,
       ] = await Promise.all([
-        supabase
-          .from('attendance')
-          .select('id, date, check_in_time, check_out_time, total_work_hours, status, attendance_source, remarks')
-          .eq('user_id', userId)
-          .eq('date', today)
-          .maybeSingle(),
+        getPunchDay(userId, now, 'id, date, check_in_time, check_out_time, total_work_hours, status, attendance_source, remarks'),
         supabase
           .from('attendance')
           .select('status, total_work_hours')
@@ -520,7 +542,7 @@ export class EssController {
       res.json({
         success: true,
         data: {
-          today: todayAttRes.data || null,
+          today: todayAttRes.record,
           month_summary: monthSummary,
           leave_balances: balancesRes.data || [],
           recent_leaves: recentLeavesRes.data || [],
@@ -566,7 +588,6 @@ export class EssController {
       const { action, latitude, longitude, accuracy, outside_reason } = req.body || {}
       const now = new Date()
       const nowIso = now.toISOString()
-      const today = todayDateStr()
 
       // Check geofence config
       const fence = await getOrgPortalSetting<{
@@ -629,12 +650,7 @@ export class EssController {
         }
       }
 
-      const { data: existing } = await supabase
-        .from('attendance')
-        .select('*')
-        .eq('user_id', userId)
-        .eq('date', today)
-        .maybeSingle()
+      const { date: punchDate, record: existing } = await getPunchDay(userId, now, '*')
 
       const effectiveAction =
         action === 'out' || (!action && existing?.check_in_time && !existing.check_out_time) ? 'out' : 'in'
@@ -661,7 +677,7 @@ export class EssController {
         ].filter(Boolean).join(' | ')
         const entry = {
           user_id: userId,
-          date: today,
+          date: punchDate,
           check_in_time: nowIso,
           status: 'present' as const,
           attendance_source: 'manual' as const,
@@ -2042,8 +2058,10 @@ export class EssController {
 
         if (kind === 'regularisation' && meta.date) {
           const regDate = String(meta.date)
-          const checkInIso = meta.requested_in ? `${regDate}T${String(meta.requested_in).slice(0, 5)}:00Z` : `${regDate}T09:30:00Z`
-          const checkOutIso = meta.requested_out ? `${regDate}T${String(meta.requested_out).slice(0, 5)}:00Z` : null
+          // The person types Indian times. A clock-out not later than the clock-in is the next morning.
+          const checkIn = indiaInstant(regDate, String(meta.requested_in || '09:30'))
+          const checkInIso = checkIn.toISOString()
+          const checkOutIso = meta.requested_out ? clockOutInstant(regDate, checkIn, String(meta.requested_out)).toISOString() : null
           const worked = checkOutIso ? countWorkedHours(checkInIso, checkOutIso) : null
           await supabase
             .from('attendance')

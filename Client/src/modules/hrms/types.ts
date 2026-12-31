@@ -40,7 +40,6 @@ export interface AttendanceSummary {
 }
 
 // Working Shifts
-export type ShiftRemarkType = 'Arrived Early' | 'Arrived On Time' | 'Arrived Late'
 
 export interface WorkingShift {
   id: string

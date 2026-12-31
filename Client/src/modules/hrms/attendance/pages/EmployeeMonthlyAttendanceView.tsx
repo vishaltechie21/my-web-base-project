@@ -213,6 +213,11 @@ export default function EmployeeMonthlyAttendanceView({
         status = 'upcoming'
         statusLabel = 'Upcoming'
         badgeText = '-'
+      } else if (isToday) {
+        // The shift may still start: a night shift begins late in the evening.
+        status = 'upcoming'
+        statusLabel = 'No check-in yet'
+        badgeText = '-'
       } else {
         // Past working day without punch
         status = 'absent'

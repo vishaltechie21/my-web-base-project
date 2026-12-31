@@ -250,6 +250,11 @@ export default function MonthlyAttendanceSpreadsheet({
       }
     }
 
+    // The shift may still start: a night shift begins late in the evening.
+    if (dateStr === todayStr) {
+      return { badge: '-', tooltip: 'No check-in yet today' }
+    }
+
     // Past working day without check-in or leave
     return {
       badge: 'A',

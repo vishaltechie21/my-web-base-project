@@ -3,6 +3,7 @@ import { parseStringPromise } from 'xml2js';
 import { supabase } from '../config/database.js';
 import cron from 'node-cron';
 import { AttendanceService } from './attendanceService.js';
+import { shiftWindow, workDate } from '../utils/shiftDay.js';
 
 export interface BiometricDevice {
     id: string;
@@ -616,29 +617,13 @@ export class SoapBiometricService {
     public static async updateAttendanceSummary(logs: RawLog[], device: BiometricDevice, report?: ProcessingReportItem[]): Promise<number> {
         let successfulUpdates = 0;
 
-        // 1. Group by Employee + Date (Correctly determined in IST)
-        const grouped = new Map<string, Date[]>();
-        const istDateFormatter = new Intl.DateTimeFormat('en-CA', { // en-CA gives YYYY-MM-DD
-            timeZone: 'Asia/Kolkata',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit'
-        });
+        if (logs.length === 0) return 0;
 
+        // 1. Every spelling of the employee ids, to fetch the people at once
         const empIdsSet = new Set<string>();
-        const uniqueDatesSet = new Set<string>();
-
         for (const log of logs) {
-            const dateStr = istDateFormatter.format(log.punch_datetime);
             const normEmpId = normalizeId(log.employee_id);
-            const key = `${normEmpId}|${dateStr}`;
-            
-            if (!grouped.has(key)) grouped.set(key, []);
-            grouped.get(key)?.push(log.punch_datetime);
-            
             empIdsSet.add(normEmpId);
-            uniqueDatesSet.add(dateStr);
-            
             // Add fallback numeric variants to empIdsSet to batch fetch them
             if (/^\d+$/.test(normEmpId)) {
                 empIdsSet.add(`MG${normEmpId}`);
@@ -647,8 +632,6 @@ export class SoapBiometricService {
                 }
             }
         }
-
-        if (grouped.size === 0) return 0;
 
         // 2. BULK FETCH: Users (Strict + Fallback variations)
         const { data: allUsers } = await supabase
@@ -695,6 +678,23 @@ export class SoapBiometricService {
             }
         }
 
+        // Find User from pre-fetched map, trying the fallback numeric variants if not found directly
+        const findUser = (empId: string): UserData | undefined =>
+            userMap.get(empId) ||
+            (/^\d+$/.test(empId) ? userMap.get(`MG${empId}`) || userMap.get(`MG${empId.padStart(2, '0')}`) : undefined);
+        const shiftOf = (user: UserData | undefined) => (user?.shift_id ? shiftMap.get(user.shift_id) ?? null : null);
+
+        // Group by employee and working day: the morning punch of a night shift belongs to the evening before
+        const grouped = new Map<string, Date[]>();
+        const uniqueDatesSet = new Set<string>();
+        for (const log of logs) {
+            const normEmpId = normalizeId(log.employee_id);
+            const dateStr = workDate(log.punch_datetime, shiftOf(findUser(normEmpId)));
+            const key = `${normEmpId}|${dateStr}`;
+            grouped.set(key, [...(grouped.get(key) ?? []), log.punch_datetime]);
+            uniqueDatesSet.add(dateStr);
+        }
+
         // 4. BULK FETCH: Existing Attendance
         interface ExistingAttendance {
             id: string;
@@ -726,17 +726,7 @@ export class SoapBiometricService {
             const [empId, dateStr] = key.split('|');
             if (!empId || !dateStr || punches.length === 0) continue;
 
-            punches.sort((a, b) => a.getTime() - b.getTime());
-            const earliestPunch = punches[0];
-            if (!earliestPunch) continue;
-
-            // Find User from pre-fetched map
-            let userData = userMap.get(empId);
-            
-            // Try fallback numeric variants if not found directly
-            if (!userData && /^\d+$/.test(empId)) {
-                userData = userMap.get(`MG${empId}`) || userMap.get(`MG${empId.padStart(2, '0')}`);
-            }
+            const userData = findUser(empId);
 
             if (!userData) {
                 if (report) report.push({ employee_id: empId, date: dateStr, user_found: false, action: 'skip', reason: 'Employee ID not found' });
@@ -744,7 +734,7 @@ export class SoapBiometricService {
             }
 
             const userId = userData.id;
-            const shiftInfo = userData.shift_id ? shiftMap.get(userData.shift_id) : null;
+            const shiftInfo = shiftOf(userData);
             const existing = existingAttendanceMap.get(`${userId}|${dateStr}`);
 
             // Skip if manually entered/non-biometric record already exists, unless it is an 'absent' record (which we should overwrite with actual punches)
@@ -753,15 +743,18 @@ export class SoapBiometricService {
                 continue;
             }
 
-            // Calculation logic (same as before but using local data)
+            // A sync brings only the newest punches, so the ones already saved for this day count too
+            if (existing?.attendance_source === 'biometric') {
+                for (const time of [existing.check_in_time, existing.check_out_time]) if (time) punches.push(new Date(time));
+            }
+            punches.sort((a, b) => a.getTime() - b.getTime());
+            const earliestPunch = punches[0];
+            if (!earliestPunch) continue;
+
             let shiftMidpoint: Date | null = null;
             if (shiftInfo) {
-                const sP = shiftInfo.start_time.split(':');
-                const eP = shiftInfo.end_time.split(':');
-                const sS = new Date(earliestPunch); sS.setHours(parseInt(sP[0] || '0'), parseInt(sP[1] || '0'), 0, 0);
-                const sE = new Date(earliestPunch); sE.setHours(parseInt(eP[0] || '0'), parseInt(eP[1] || '0'), 0, 0);
-                if (sE <= sS) sE.setDate(sE.getDate() + 1);
-                shiftMidpoint = new Date((sS.getTime() + sE.getTime()) / 2);
+                const { start, end } = shiftWindow(dateStr, shiftInfo);
+                shiftMidpoint = new Date((start.getTime() + end.getTime()) / 2);
             }
 
             const isAfterMidpoint = shiftMidpoint ? earliestPunch.getTime() > shiftMidpoint.getTime() : false;
