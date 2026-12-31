@@ -31,7 +31,7 @@ export default function OffboardingChecklists() {
   const organizationId = profile?.organization_id || profile?.id || ''
 
   useEffect(() => {
-    if (!profile || !['administrator', 'organization'].includes(profile.role)) {
+    if (!profile || !['administrator', 'organization', 'hr'].includes(profile.role)) {
       return
     }
 

@@ -86,6 +86,7 @@ export class AttendanceService {
         body: JSON.stringify({
           userId,
           checkInTime: checkInTime.toISOString(),
+          date: checkInTime.toLocaleDateString('en-CA'),
           source,
           ...options
         })

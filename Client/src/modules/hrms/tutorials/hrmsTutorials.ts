@@ -15,8 +15,8 @@ const EMPLOYEE_PORTAL: Tutorial = {
     'Managers approve requests in Approvals Inbox.',
   ],
   videos: [
-    { label: 'On a laptop', file: '11-employee-portal', seconds: 0 },
-    { label: 'On a phone', file: '11-employee-portal-phone', seconds: 0, portrait: true },
+    { label: 'On a laptop', file: '11-employee-portal', seconds: 74 },
+    { label: 'On a phone', file: '11-employee-portal-phone', seconds: 32, portrait: true },
   ],
   screens: ['/hrms/me', '/hrms/me/leaves', '/hrms/me/attendance'],
 };
@@ -42,7 +42,7 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
         'Assets: who has which laptop or phone.',
         'Each employee has their own login for attendance, leave and payslips.',
       ],
-      videos: [{ label: 'Introduction', file: '00-hrms-at-a-glance', seconds: 0 }],
+      videos: [{ label: 'Introduction', file: '00-hrms-at-a-glance', seconds: 57 }],
       screens: ['/hrms'],
     },
     {
@@ -57,7 +57,7 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
         'Type the start time, the end time and the grace minutes, then save.',
         'Open Working Days and choose the days of the week people work.',
       ],
-      videos: [{ label: 'Step by step', file: '01-departments-and-shifts', seconds: 0 }],
+      videos: [{ label: 'Step by step', file: '01-departments-and-shifts', seconds: 72 }],
       screens: ['/hrms/department', '/hrms/shifts'],
     },
     {
@@ -72,7 +72,7 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
         'Open Employees to see or edit the profile and set the shift.',
         'Open Assign HR and choose the HR person. HR sees only the people given to them.',
       ],
-      videos: [{ label: 'Step by step', file: '02-add-an-employee', seconds: 0 }],
+      videos: [{ label: 'Step by step', file: '02-add-an-employee', seconds: 104 }],
       screens: ['/hrms/onboarding', '/hrms/employees', '/org/hr/assign'],
     },
     {
@@ -86,8 +86,9 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
         'Change the month at the top, or download the sheet in Excel.',
         'Open Manual Attendance to mark the time for someone yourself.',
         'For absent, half day or leave, use Mark Leave/Status.',
+        'Today’s Summary shows the days worked and the leave of each person.',
       ],
-      videos: [{ label: 'Step by step', file: '03-attendance', seconds: 0 }],
+      videos: [{ label: 'Step by step', file: '03-attendance', seconds: 61 }],
       screens: ['/hrms/attendance', '/hrms/attendance/manual'],
     },
     {
@@ -102,7 +103,7 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
         'Open Team Requests and click Approve or Reject. The balance is cut on its own.',
         'Leave Balance shows the days left, and Leave Calendar shows who is away.',
       ],
-      videos: [{ label: 'Step by step', file: '04-leave-and-holidays', seconds: 0 }],
+      videos: [{ label: 'Step by step', file: '04-leave-and-holidays', seconds: 67 }],
       screens: ['/hrms/leaves/types', '/hrms/leaves/holidays', '/hrms/leaves/team'],
     },
     {
@@ -118,7 +119,7 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
         'Do the same for everyone, or use Bulk Assign.',
         'Ask your CA to check the first salaries before you pay.',
       ],
-      videos: [{ label: 'Step by step', file: '05-salary-set-up', seconds: 0 }],
+      videos: [{ label: 'Step by step', file: '05-salary-set-up', seconds: 70 }],
       screens: ['/hrms/payroll/masters/salary-setup', '/hrms/payroll/employee-salary'],
     },
     {
@@ -134,7 +135,7 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
         'Download the bank file and pay from your bank.',
         'Open Payslips to see or download each payslip.',
       ],
-      videos: [{ label: 'Step by step', file: '06-monthly-payroll', seconds: 0 }],
+      videos: [{ label: 'Step by step', file: '06-monthly-payroll', seconds: 79 }],
       screens: ['/hrms/payroll/monthly-run', '/hrms/payroll/payslips', '/hrms/payroll/reports'],
     },
     {
@@ -149,7 +150,7 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
         'When a stage is over, click Complete, give marks and save.',
         'At the end, add the person in Onboarding.',
       ],
-      videos: [{ label: 'Step by step', file: '07-hiring', seconds: 0 }],
+      videos: [{ label: 'Step by step', file: '07-hiring', seconds: 70 }],
       screens: ['/hrms/recruitment/create-application', '/hrms/job-applications', '/hrms/recruitment'],
     },
     {
@@ -163,7 +164,7 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
         'In the HR login, open Dashboard, then Manage Notices, and click Add Notice.',
         'Write the notice, set the last date and click Publish Notice.',
       ],
-      videos: [{ label: 'Step by step', file: '08-documents-and-notices', seconds: 0 }],
+      videos: [{ label: 'Step by step', file: '08-documents-and-notices', seconds: 63 }],
       screens: ['/hrms/ManageDocuments', '/hr/notices'],
     },
     {
@@ -173,11 +174,11 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
       summary: 'Give work with a last date, see how each person is doing, and do the appraisal.',
       steps: [
         'Open Tasks and click Create Task. Choose the person and the last date.',
-        'The employee clicks Complete when the work is done.',
+        'When the work is done, the employee clicks Complete and writes a short note.',
         'In the HR login, open Performance, then Team Performance, to see the scores.',
         'Open Appraisal Center, click Start Appraisal, and give the stars and the increase.',
       ],
-      videos: [{ label: 'Step by step', file: '09-tasks-and-appraisal', seconds: 0 }],
+      videos: [{ label: 'Step by step', file: '09-tasks-and-appraisal', seconds: 81 }],
       screens: ['/hrms/tasks', '/hrms/team-performance', '/hrms/appraisal'],
     },
     {
@@ -191,7 +192,7 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
         'The employee opens My Assets and confirms.',
         'When it comes back, click Return on the same row.',
       ],
-      videos: [{ label: 'Step by step', file: '10-assets', seconds: 0 }],
+      videos: [{ label: 'Step by step', file: '10-assets', seconds: 60 }],
       screens: ['/hrms/assets', '/hrms/assets/list'],
     },
     EMPLOYEE_PORTAL,
@@ -206,7 +207,7 @@ export const HRMS_TUTORIALS: TutorialLibrary = {
         'Choose the person, the last day and the checklist, then start it.',
         'Tick each job when it is done.',
       ],
-      videos: [{ label: 'Step by step', file: '12-when-someone-leaves', seconds: 0 }],
+      videos: [{ label: 'Step by step', file: '12-when-someone-leaves', seconds: 68 }],
       screens: ['/hrms/offboarding', '/hrms/offboarding/checklists'],
     },
   ],
