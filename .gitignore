@@ -45,3 +45,6 @@ coverage
 
 # UI test shots
 docs/ui-shots/
+
+# What npm run test:entries found
+/test-results/
