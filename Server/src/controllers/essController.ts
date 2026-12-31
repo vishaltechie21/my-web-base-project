@@ -289,7 +289,7 @@ export class EssController {
           .lte('date', monthEnd),
         supabase
           .from('leave_balances')
-          .select('id, year, allocated_days, used_days, carried_forward_days, available_days, leave_types (id, name, code)')
+          .select('id, year, allocated_days, used_days, carried_forward_days, available_days, leave_types (id, name)')
           .eq('user_id', userId)
           .eq('year', year),
         supabase
@@ -300,7 +300,7 @@ export class EssController {
           .limit(5),
         supabase
           .from('holidays')
-          .select('id, name, date, is_optional')
+          .select('id, name, date')
           .eq('organization_id', organizationId)
           .gte('date', today)
           .order('date', { ascending: true })
@@ -338,8 +338,7 @@ export class EssController {
             paid_days,
             lop_days,
             status,
-            payroll_runs!inner (id, month, year, status),
-            payslips (id, generated_at)
+            payroll_runs!inner (id, month, year, status)
           `)
           .eq('employee_id', userId)
           .in('payroll_runs.status', ['approved', 'locked', 'paid'])
@@ -468,10 +467,9 @@ export class EssController {
       if (latestPayslipRes.data) {
         const lp = latestPayslipRes.data as Record<string, unknown>
         const runObj = Array.isArray(lp.payroll_runs) ? lp.payroll_runs[0] : lp.payroll_runs
-        const slipObj = Array.isArray(lp.payslips) ? lp.payslips[0] : lp.payslips
         if (runObj) {
           latestPayslip = {
-            id: (slipObj as { id?: string } | null)?.id || lp.id,
+            id: lp.id,
             run_employee_id: lp.id,
             month: (runObj as { month: number }).month,
             year: (runObj as { year: number }).year,
@@ -1349,12 +1347,12 @@ export class EssController {
       const [{ data: me }, { data: holidays }, { data: leaves }] = await Promise.all([
         supabase
           .from('users')
-          .select('shift_id, working_day_plan_id, working_shifts:shift_id (name, start_time, end_time), working_day_plans:working_day_plan_id (plan_name, working_days)')
+          .select('shift_id, working_day_plan_id, working_shifts:shift_id (shift_name, start_time, end_time), working_day_plans:working_day_plan_id (plan_name, working_days)')
           .eq('id', userId)
           .single(),
         supabase
           .from('holidays')
-          .select('date, name, is_optional')
+          .select('date, name')
           .eq('organization_id', organizationId)
           .gte('date', startStr)
           .lte('date', endStr),
@@ -1373,9 +1371,9 @@ export class EssController {
         ? ((plan as { working_days: number[] }).working_days)
         : [1, 2, 3, 4, 5, 6]
 
-      const holidayMap = new Map<string, { name: string; is_optional: boolean }>()
+      const holidayMap = new Map<string, { name: string }>()
       for (const h of holidays || []) {
-        holidayMap.set(h.date, { name: h.name, is_optional: Boolean(h.is_optional) })
+        holidayMap.set(h.date, { name: h.name })
       }
 
       const days: Array<{
@@ -1400,12 +1398,12 @@ export class EssController {
         } else if (!workingDays.includes(wd)) {
           days.push({ date: ds, weekday: wd, kind: 'WEEKLY_OFF', label: 'Weekly Off' })
         } else {
-          const shiftObj = shift as { name?: string; start_time?: string; end_time?: string } | null
+          const shiftObj = shift as { shift_name?: string; start_time?: string; end_time?: string } | null
           const entry: { date: string; weekday: number; kind: 'SHIFT'; label: string; shift_time?: string } = {
             date: ds,
             weekday: wd,
             kind: 'SHIFT',
-            label: shiftObj?.name || 'General Shift',
+            label: shiftObj?.shift_name || 'General Shift',
           }
           if (shiftObj?.start_time && shiftObj?.end_time) {
             entry.shift_time = `${shiftObj.start_time.slice(0, 5)} – ${shiftObj.end_time.slice(0, 5)}`

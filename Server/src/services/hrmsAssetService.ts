@@ -96,12 +96,12 @@ export class HrmsAssetService {
   private static async getConfig(orgId: string): Promise<Json> {
     const { data } = await supabase
       .from('portal_settings')
-      .select('setting_value')
+      .select('value')
       .eq('organization_id', orgId)
-      .eq('setting_key', 'asset_config')
+      .eq('key', 'asset_config')
       .maybeSingle();
     const defaults = (DEFAULT_PORTAL_SETTINGS['asset_config'] ?? {}) as Json;
-    return { ...defaults, ...((data?.setting_value as Json | null) ?? {}) };
+    return { ...defaults, ...((data?.value as Json | null) ?? {}) };
   }
 
   private static async nextAssetTag(orgId: string, prefixRaw: string | null): Promise<string> {
