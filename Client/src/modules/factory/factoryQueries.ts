@@ -5,7 +5,9 @@ import { usePermissions } from '@core/auth/permissions-context';
 import { factoryApi } from '@shared/api/factoryApi';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { errorMessage } from '@shared/utils/errorMessage';
-import type { DocumentKindKey, FactoryDocument, FactoryField, FactoryPermission, FactoryQuery, FactorySetup, MasterKindKey } from './factoryTypes';
+import type { DateRange } from '@shared/components/ui/DateRangeFilter';
+import type { FactoryReports } from './billTypes';
+import type { DocumentKindKey, FactoryDocument, FactoryField, FactoryPermission, FactoryQuery, FactorySetup, ItemKind, MasterKindKey } from './factoryTypes';
 
 const SETUP_KEY = ['factory', 'setup'] as const;
 /** Lists, papers and stock. One save can change all of them, so they refresh together. */
@@ -29,8 +31,10 @@ export function useFactoryAccess() {
   const orders = manage || hasPermission('manage_factory_orders');
   const produce = orders || hasPermission('manage_factory_production');
   const wages = manage || hasPermission('manage_factory_wages');
-  const may = (permission: FactoryPermission) => ({ view: true, store, orders, produce, wages, workers: orders || wages, manage })[permission];
-  return { store, manage, may };
+  const dispatch = manage || hasPermission('manage_factory_dispatch');
+  const may = (permission: FactoryPermission) =>
+    ({ view: true, store, orders, produce, dispatch, wages, workers: orders || wages, buying: store || dispatch, selling: orders || dispatch, manage })[permission];
+  return { store, manage, dispatch, may };
 }
 
 /** The built-in fields of a list or paper this person may see, and the factory's own. */
@@ -94,6 +98,14 @@ export const useStock = (query: FactoryQuery, enabled = true) =>
     enabled,
   });
 
+/** What lies in one store, by lot or by size. */
+export const usePlaceStock = (placeId: string, kind: ItemKind, enabled: boolean) =>
+  useQuery({
+    queryKey: [...DATA_KEY, 'place', placeId, kind],
+    queryFn: () => factoryApi.placeStock(placeId, kind),
+    enabled: enabled && placeId !== '',
+  });
+
 export const useStockLedger = (id: string, page: number, limit: number) =>
   useQuery({
     queryKey: [...DATA_KEY, 'ledger', id, page],
@@ -134,6 +146,22 @@ export const useDocument = (kind: DocumentKindKey, id: string | null) =>
     enabled: id !== null,
   });
 
+export const useBillPreview = (kind: DocumentKindKey, id: string, query: FactoryQuery, enabled: boolean) =>
+  useQuery({
+    queryKey: [...DATA_KEY, kind, 'bill', id, query],
+    queryFn: () => factoryApi.previewBill(kind, id, query),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+
+export const useReport = <Name extends keyof FactoryReports>(name: Name, period: DateRange, enabled = true) =>
+  useQuery({
+    queryKey: [...DATA_KEY, 'report', name, period],
+    queryFn: () => factoryApi.report(name, { ...period }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+
 /** Saves, changes or cancels a paper. The answer is shown at once and the lists refresh behind it. */
 export function useDocumentAction<Input>(kind: DocumentKindKey, action: (input: Input) => Promise<FactoryDocument>) {
   const client = useQueryClient();
@@ -157,7 +185,8 @@ export function useDocumentAction<Input>(kind: DocumentKindKey, action: (input: 
 export function useChosenPaper(kind: DocumentKindKey, source: FactoryDocument | null, onChosen: (paper: FactoryDocument | null) => void) {
   const [paper, setPaper] = useState(source);
   const [isLoading, setIsLoading] = useState(false);
-  const open = useDocuments(kind, { status: 'open', limit: 100 }, source === null);
+  const { isOrder } = useFactorySetup().documents[kind];
+  const open = useDocuments(kind, { status: isOrder ? 'open' : 'done', limit: 100 }, source === null);
   const listed = source ? [source] : (open.data?.data ?? []);
 
   const choose = async (id: string) => {
@@ -178,8 +207,8 @@ export function useChosenPaper(kind: DocumentKindKey, source: FactoryDocument | 
 
   /** For the select box, with what to show while nothing is chosen. */
   const options = (empty: string) => [
-    ...(source ? [] : [{ value: '', label: open.data?.total === 0 ? 'None are open' : empty }]),
-    ...listed.map(({ id, doc_no, data }) => ({ value: id, label: [doc_no, data.job_worker, data.articles].filter(Boolean).join(', ') })),
+    ...(source ? [] : [{ value: '', label: open.data?.total === 0 ? (isOrder ? 'None are open' : 'There are none yet') : empty }]),
+    ...listed.map(({ id, doc_no, party, data }) => ({ value: id, label: [doc_no, data.job_worker, isOrder ? null : party, data.articles].filter(Boolean).join(', ') })),
   ];
   return { paper, choose, options, isLoading, isFixed: source !== null };
 }

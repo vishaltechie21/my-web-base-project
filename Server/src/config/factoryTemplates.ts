@@ -1,5 +1,23 @@
 import type { FactoryField } from './factoryKinds.js';
 
+/** GST of what the factory sells, from a day on. The newest one that has started counts. */
+export interface GstRule {
+  from: string;
+  rate: number;
+  /** With a limit, `rate` is for a price up to it for one piece, and `rate_above` for more. */
+  upto?: number;
+  rate_above?: number;
+}
+
+export interface GstSettings {
+  /** `regular` charges GST, `composition` may not, `none` has no GSTIN. Null until it is chosen. */
+  scheme: 'regular' | 'composition' | 'none' | null;
+  gstin: string;
+  /** From the GSTIN. */
+  state_code: string;
+  rules: GstRule[];
+}
+
 /** What a factory can change for itself. One JSON row in `fac_masters`, kind `setting`. */
 export interface FactorySettings {
   factory_type: string;
@@ -12,6 +30,8 @@ export interface FactorySettings {
   receive_tolerance: number;
   /** Extra fields, by list or paper. */
   fields: Record<string, FactoryField[]>;
+  /** Missing in settings saved before bills existed. */
+  gst?: GstSettings;
 }
 
 export interface FactoryTemplate {
@@ -19,12 +39,16 @@ export interface FactoryTemplate {
   /** First list of stages, in the order of the work. */
   stages: string[];
   settings: Omit<FactorySettings, 'factory_type'>;
+  /** A first suggestion. The factory checks it with its CA. */
+  gst: GstRule[];
 }
 
 /** Starting settings for a type of factory. Everything can be changed afterwards. */
+const NEW_RATES = '2025-09-22';
 export const FACTORY_TEMPLATES: Record<string, FactoryTemplate> = {
   shoes: {
     label: 'Shoes and footwear',
+    gst: [{ from: NEW_RATES, rate: 5, upto: 2500, rate_above: 18 }],
     stages: ['Cutting', 'Stitching', 'Lasting', 'Finishing', 'Packing'],
     settings: {
       units: ['sq ft', 'pair', 'pcs', 'metre', 'kg', 'litre', 'cone', 'roll', 'box'],
@@ -42,6 +66,7 @@ export const FACTORY_TEMPLATES: Record<string, FactoryTemplate> = {
   },
   dye: {
     label: 'Dyes and chemicals',
+    gst: [{ from: NEW_RATES, rate: 18 }],
     stages: ['Mixing', 'Drying', 'Grinding', 'Packing'],
     settings: {
       units: ['kg', 'gram', 'litre', 'drum', 'bag', 'pcs'],
@@ -54,6 +79,7 @@ export const FACTORY_TEMPLATES: Record<string, FactoryTemplate> = {
   },
   toys: {
     label: 'Toys and plastic goods',
+    gst: [{ from: NEW_RATES, rate: 5 }],
     stages: ['Moulding', 'Painting', 'Assembly', 'Packing'],
     settings: {
       units: ['kg', 'pcs', 'set', 'litre', 'metre', 'box'],
@@ -65,6 +91,7 @@ export const FACTORY_TEMPLATES: Record<string, FactoryTemplate> = {
   },
   other: {
     label: 'Other factory',
+    gst: [],
     stages: ['Making', 'Finishing', 'Packing'],
     settings: {
       units: ['pcs', 'kg', 'metre', 'litre', 'box'],
@@ -75,3 +102,7 @@ export const FACTORY_TEMPLATES: Record<string, FactoryTemplate> = {
     },
   },
 };
+
+/** The GST settings, or the suggestion for this type of factory. */
+export const gstOf = ({ gst, factory_type }: FactorySettings): GstSettings =>
+  gst ?? { scheme: null, gstin: '', state_code: '', rules: FACTORY_TEMPLATES[factory_type]?.gst ?? [] };

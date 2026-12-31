@@ -227,6 +227,7 @@ export type OrganizationPermission =
   | 'manage_factory_store'
   | 'manage_factory_production'
   | 'manage_factory_orders'
+  | 'manage_factory_dispatch'
   | 'manage_factory_wages'
   | 'manage_factory';
 export type CRMFeature =

@@ -17,6 +17,8 @@ import { sizesOf, type Recipe } from './factoryRecipe.js';
 
 /** They move pieces of a work order, so they are checked against it. */
 const WORK_PAPERS: ReadonlySet<DocumentKindKey> = new Set(['production', 'jobwork_out', 'jobwork_in']);
+/** Nobody picks an item on them: the lines are the ones of the paper before. */
+const LINES_FROM_PARENT: ReadonlySet<DocumentKindKey> = new Set(['production', 'jobwork_in', 'sales_return']);
 
 interface ListAnswer {
   data: unknown[];
@@ -29,7 +31,7 @@ export class FactoryRecordService {
 
   static async listDocuments(scope: OrganizationScope, kind: DocumentKindKey, query: Row) {
     const page = pageOf(query);
-    const status = ['open', 'late', 'done', 'cancelled'].find((entry) => entry === query['status']) ?? null;
+    const status = ['open', 'late', 'unbilled', 'done', 'cancelled'].find((entry) => entry === query['status']) ?? null;
     const answer = await call<ListAnswer>('fn_fac_document_list', {
       p_org: organizationOf(scope),
       p_kind: kind,
@@ -44,7 +46,7 @@ export class FactoryRecordService {
 
   static async getDocument(scope: OrganizationScope, kind: DocumentKindKey, id: string) {
     const document = isUuid(id)
-      ? await call<Row | null>('fn_fac_document_get', { p_org: organizationOf(scope), p_kind: kind, p_id: id })
+      ? await call<Row | null>('fn_fac_document_page', { p_org: organizationOf(scope), p_kind: kind, p_id: id })
       : null;
     if (!document) throw new ServiceError(`${documentKind(kind).label} not found`, 404);
     return document;
@@ -57,16 +59,16 @@ export class FactoryRecordService {
     const [setup, chosen, parent] = await Promise.all([
       readSetup(org),
       // Only products and materials that a person picked. A paper made from another has them on its lines.
-      kind === 'production' || kind === 'jobwork_in' ? [] : mastersById(org, definition.itemKind === 'article' ? 'article' : 'material', itemIdsOf(input)),
+      LINES_FROM_PARENT.has(kind) ? [] : mastersById(org, definition.itemKind === 'article' ? 'article' : 'material', itemIdsOf(input)),
       parentId === null
         ? { data: null, error: null }
-        : supabase.from('fac_documents').select('id, kind, doc_no, status, party_ledger_id, lines, data').eq('organization_id', org).eq('id', parentId).maybeSingle(),
+        : supabase.from('fac_documents').select('id, kind, doc_no, doc_date, status, party_ledger_id, lines, data').eq('organization_id', org).eq('id', parentId).maybeSingle(),
     ]);
     if (parent.error) throw databaseProblem(parent.error);
     if (parentId !== null && !parent.data) throw new ServiceError('The order was not found', 404);
     if (!setup.settings) fail('Set up the factory first, under Settings');
     if (definition.needsParent && !parent.data) fail(`Choose the ${documentKind(definition.parent as DocumentKindKey).label.toLowerCase()}`);
-    const items = kind === 'jobwork_in' ? await mastersById(org, null, [...new Set(((parent.data as PlanParent).lines).map(({ item_id }) => item_id))]) : chosen;
+    const items = kind === 'jobwork_in' || kind === 'sales_return' ? await mastersById(org, null, [...new Set(((parent.data as PlanParent).lines).map(({ item_id }) => item_id))]) : chosen;
 
     // Sizes and recipe are kept once, on the product each colour belongs to.
     const styles = byId(await mastersById(org, 'style', [...new Set(items.map((item) => item['parent_id']).filter(isUuid))]));
@@ -116,7 +118,7 @@ export class FactoryRecordService {
   // --- Stock and dashboard ---------------------------------------------------
 
   static board(scope: OrganizationScope) {
-    return call<Row>('fn_fac_board', { p_org: organizationOf(scope) });
+    return call<Row>('fn_fac_dashboard', { p_org: organizationOf(scope) });
   }
 
   static async listStock(scope: OrganizationScope, query: Row) {
@@ -143,8 +145,8 @@ export class FactoryRecordService {
     return ledger;
   }
 
-  /** What should be in one store: the sheet a stock count starts from. */
-  static placeStock(scope: OrganizationScope, placeId: string) {
-    return call<Row[]>('fn_fac_place_stock', { p_org: organizationOf(scope), p_place: uuid(placeId, 'Choose the store') });
+  /** What should be in one store: the sheet a stock count starts from, and what can be sent. */
+  static placeStock(scope: OrganizationScope, placeId: string, kind: unknown) {
+    return call<Row[]>('fn_fac_place_stock', { p_org: organizationOf(scope), p_place: uuid(placeId, 'Choose the store'), p_kind: kind === 'article' ? 'article' : 'material' });
   }
 }

@@ -15,6 +15,7 @@ export type PrintDocumentKey =
   | 'hospital_list'
   | 'hospital_report'
   | 'factory_document'
+  | 'factory_bill'
   | 'payslip'
   | 'form16'
   | 'accounts_report'
@@ -231,6 +232,19 @@ export const PRINT_DOCUMENTS: PrintDocument[] = [
       { id: 'notes', label: 'Notes and other details' },
     ],
     sampleColumns: ['Material', 'Quantity', 'Rate', 'Amount'],
+  },
+  {
+    key: 'factory_bill',
+    label: 'Factory Bills',
+    group: 'Factory',
+    icon: 'fa-solid fa-file-invoice',
+    description: 'GST bills and credit notes. Write your bank details and terms in the footer.',
+    defaults: { showSignature: true, showTaxId: false },
+    sections: [
+      { id: 'sizes', label: 'Sizes of each product' },
+      { id: 'hsn', label: 'GST by HSN code' },
+    ],
+    sampleColumns: ['Product', 'HSN', 'Quantity', 'Rate', 'Amount'],
   },
   {
     key: 'payslip',

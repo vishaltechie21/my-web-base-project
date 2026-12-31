@@ -11,10 +11,12 @@ import { hasOwn } from '../utils/serviceHelpers.js';
 
 /**
  * `store` buys and counts, `orders` plans what is made, `produce` enters the work
- * done, `wages` sees and closes wages. `workers` is `orders` or `wages`. Everyone
- * with one of them may `view`, and `manage` may do everything.
+ * done, `dispatch` sends goods and makes bills, `wages` sees and closes wages.
+ * `workers` is `orders` or `wages`; `buying` and `selling` see prices: `store` or
+ * `orders`, and `dispatch`. Everyone with one of them may `view`, and `manage` may
+ * do everything.
  */
-export type FactoryPermission = 'view' | 'store' | 'produce' | 'orders' | 'wages' | 'workers' | 'manage';
+export type FactoryPermission = 'view' | 'store' | 'produce' | 'orders' | 'dispatch' | 'wages' | 'workers' | 'buying' | 'selling' | 'manage';
 
 /** Lists a factory edits in its settings, used as choices in forms. */
 export const SETTING_LISTS = ['units', 'categories', 'reject_reasons', 'size_sets'] as const;
@@ -92,12 +94,16 @@ export interface DocumentKind {
   amountLabel?: string;
   /** Its lines take from stock, so what is there is shown beside them. */
   takesStock?: boolean;
+  /** The bill that is made from it in Accounts, as a step of its own. */
+  bill?: { type: 'sales_invoice' | 'credit_note' | 'purchase_invoice'; label: string };
   fields: FactoryField[];
 }
 
 const NOTES: FactoryField = { key: 'notes', label: 'Notes', type: 'text' };
 /** Printed on challans and bills. */
 const HSN: FactoryField = { key: 'hsn', label: 'HSN code', type: 'text' };
+const GST_RATE: FactoryField = { key: 'gst_rate', label: 'GST %', type: 'number' };
+const SUPPLIER_BILL = { type: 'purchase_invoice', label: 'Supplier bill' } as const;
 
 export const MASTER_KINDS = {
   material: {
@@ -107,7 +113,7 @@ export const MASTER_KINDS = {
     permission: 'store',
     icon: 'fa-solid fa-layer-group',
     hasStock: true,
-    fields: [{ key: 'category', label: 'Category', type: 'select', optionsFrom: 'categories' }, HSN],
+    fields: [{ key: 'category', label: 'Category', type: 'select', optionsFrom: 'categories' }, HSN, GST_RATE],
   },
   place: {
     label: 'Store',
@@ -127,7 +133,7 @@ export const MASTER_KINDS = {
     icon: 'fa-solid fa-shoe-prints',
     hasStock: false,
     moneyPermission: 'orders',
-    fields: [{ key: 'sizes', label: 'Sizes', type: 'select', optionsFrom: 'size_sets', hint: 'Leave empty if it has no sizes' }, HSN, NOTES],
+    fields: [{ key: 'sizes', label: 'Sizes', type: 'select', optionsFrom: 'size_sets', hint: 'Leave empty if it has no sizes' }, HSN, { ...GST_RATE, hint: 'Leave empty to use the rate in Settings' }, NOTES],
   },
   stage: {
     label: 'Stage',
@@ -177,7 +183,7 @@ export const DOCUMENT_KINDS = {
     plural: 'Purchase orders',
     prefix: 'PO',
     permission: 'store',
-    moneyPermission: 'store',
+    moneyPermission: 'buying',
     party: 'supplier',
     itemKind: 'material',
     hasPlace: false,
@@ -192,7 +198,7 @@ export const DOCUMENT_KINDS = {
     plural: 'Goods receipts',
     prefix: 'GRN',
     permission: 'store',
-    moneyPermission: 'store',
+    moneyPermission: 'buying',
     party: 'supplier',
     itemKind: 'material',
     parent: 'purchase_order',
@@ -200,6 +206,7 @@ export const DOCUMENT_KINDS = {
     hasPlace: true,
     isOrder: false,
     lineColumns: ['lot', 'qty', 'rejected', 'reject_reason', 'rate'],
+    bill: SUPPLIER_BILL,
     fields: [
       { key: 'bill_no', label: 'Supplier bill or challan no.', type: 'text' },
       { key: 'vehicle_no', label: 'Vehicle no.', type: 'text' },
@@ -235,17 +242,34 @@ export const DOCUMENT_KINDS = {
     lineColumns: ['lot', 'counted'],
     fields: [NOTES],
   },
+  /** The same for finished products. Also how the first stock of products is entered. */
+  product_count: {
+    label: 'Product count',
+    plural: 'Product counts',
+    prefix: 'PC',
+    permission: 'store',
+    moneyPermission: 'store',
+    itemKind: 'article',
+    hasPlace: true,
+    isOrder: false,
+    facts: [{ key: 'articles', label: 'Products' }],
+    lineColumns: ['size', 'counted', 'rate'],
+    rateLabel: 'Cost of one',
+    amountLabel: 'Cost',
+    fields: [NOTES],
+  },
   sales_order: {
     label: 'Customer order',
     plural: 'Customer orders',
     prefix: 'SO',
     permission: 'orders',
-    moneyPermission: 'orders',
+    moneyPermission: 'selling',
     party: 'customer',
     itemKind: 'article',
     hasPlace: false,
     dueLabel: 'Deliver by',
     isOrder: true,
+    progressLabel: 'Sent',
     facts: [{ key: 'articles', label: 'Products' }],
     lineColumns: ['size', 'qty', 'rate'],
     fields: [{ key: 'customer_po', label: 'Customer order no.', type: 'text' }, NOTES],
@@ -319,7 +343,7 @@ export const DOCUMENT_KINDS = {
     plural: 'Job work receipts',
     prefix: 'JI',
     permission: 'store',
-    moneyPermission: 'store',
+    moneyPermission: 'buying',
     itemKind: 'both',
     parent: 'jobwork_out',
     needsParent: true,
@@ -330,7 +354,53 @@ export const DOCUMENT_KINDS = {
     lineColumns: ['rate'],
     rateLabel: 'Job charge',
     amountLabel: 'Job charges',
+    bill: { ...SUPPLIER_BILL, label: 'Job worker bill' },
     fields: [{ key: 'bill_no', label: 'Job worker bill no.', type: 'text' }, NOTES],
+  },
+  dispatch: {
+    label: 'Dispatch',
+    plural: 'Dispatches',
+    prefix: 'DC',
+    permission: 'dispatch',
+    moneyPermission: 'selling',
+    party: 'customer',
+    itemKind: 'article',
+    parent: 'sales_order',
+    fromParentLabel: 'Send goods',
+    hasPlace: true,
+    placeHint: 'Goods are taken from here',
+    isOrder: false,
+    facts: [{ key: 'articles', label: 'Products' }, { key: 'order_no', label: 'Order' }],
+    lineColumns: ['size', 'qty', 'rate'],
+    takesStock: true,
+    bill: { type: 'sales_invoice', label: 'Bill' },
+    fields: [
+      { key: 'cartons', label: 'Cartons', type: 'number' },
+      { key: 'transporter', label: 'Transporter', type: 'text' },
+      { key: 'vehicle_no', label: 'Vehicle no.', type: 'text' },
+      { key: 'lr_no', label: 'LR no.', type: 'text', hint: 'Transport receipt' },
+      { key: 'ship_to', label: 'Deliver to', type: 'text', hint: 'Only if not the address of the customer' },
+      NOTES,
+    ],
+  },
+  sales_return: {
+    label: 'Sales return',
+    plural: 'Sales returns',
+    prefix: 'SR',
+    permission: 'dispatch',
+    moneyPermission: 'selling',
+    party: 'customer',
+    itemKind: 'article',
+    parent: 'dispatch',
+    needsParent: true,
+    fromParentLabel: 'Goods came back',
+    hasPlace: true,
+    placeHint: 'Good pieces go back here',
+    isOrder: false,
+    facts: [{ key: 'sent_no', label: 'Dispatch' }, { key: 'articles', label: 'Products' }, { key: 'rejected', label: 'Damaged', isNumber: true }],
+    lineColumns: ['size', 'qty', 'rejected'],
+    bill: { type: 'credit_note', label: 'Credit note' },
+    fields: [{ key: 'reason', label: 'Why it came back', type: 'text', required: true }, NOTES],
   },
   wage_sheet: {
     label: 'Wage sheet',

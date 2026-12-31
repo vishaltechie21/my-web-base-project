@@ -9,7 +9,7 @@ import { useEntrySearch } from '@shared/hooks/useEntrySearch';
 import { errorMessage } from '@shared/utils/errorMessage';
 import { formatCount, formatDate, formatMoney } from '@shared/utils/formatters';
 import { findFactoryPage } from '@shared/utils/factoryNav';
-import type { DocumentKindKey, FactoryDocument, FactoryDocumentRow } from '../factoryTypes';
+import type { DocumentKind, DocumentKindKey, FactoryDocument, FactoryDocumentRow } from '../factoryTypes';
 import { allRows, useDocument, useDocuments, useFactoryAccess, useFactorySetup, useListState } from '../factoryQueries';
 import ExcelButton from '../components/ExcelButton';
 import FactoryDocumentDetail from '../components/FactoryDocumentDetail';
@@ -17,18 +17,22 @@ import FactoryDocumentForm from '../components/FactoryDocumentForm';
 import JobWorkInForm from '../components/JobWorkInForm';
 import JobWorkOutForm from '../components/JobWorkOutForm';
 import ProductionForm from '../components/ProductionForm';
+import SalesReturnForm from '../components/SalesReturnForm';
 import WageSheetForm from '../components/WageSheetForm';
 import { DOCUMENT_PATHS, documentStatus } from '../components/documentLinks';
 
-const ORDER_CHIPS = [
+const CHIPS = [
   { key: '', label: 'All', dotClass: 'bg-neutral-400' },
   { key: 'open', label: 'Open', dotClass: 'bg-sky-500' },
   { key: 'late', label: 'Late', dotClass: 'bg-rose-500' },
+  { key: 'unbilled', label: 'No bill yet', dotClass: 'bg-amber-500' },
   { key: 'done', label: 'Done', dotClass: 'bg-emerald-500' },
   { key: 'cancelled', label: 'Cancelled', dotClass: 'bg-neutral-300' },
 ];
-/** Only an order can be open or late. */
-const ENTRY_CHIPS = ORDER_CHIPS.filter(({ key }) => key !== 'open' && key !== 'late');
+/** Only an order can be open or late, and only some papers have a bill. */
+const chipsOf = ({ isOrder, bill }: DocumentKind) => CHIPS.filter(({ key }) => (key === 'open' || key === 'late' ? isOrder : key === 'unbilled' ? bill : true));
+
+const HIDDEN_FIELDS = new Set(['vehicle_no', 'lr_no', 'ship_to', 'transporter']);
 
 interface FormProps {
   source: FactoryDocument | null;
@@ -41,6 +45,7 @@ const OWN_FORM: Partial<Record<DocumentKindKey, ComponentType<FormProps>>> = {
   jobwork_out: JobWorkOutForm,
   jobwork_in: JobWorkInForm,
   wage_sheet: WageSheetForm,
+  sales_return: SalesReturnForm,
 };
 
 export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey }) {
@@ -52,7 +57,7 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
   const [openId, setOpenId] = useState(params.get('open'));
   const orderId = definition.parent ? params.get('order') : null;
   const order = useDocument(definition.parent ?? kind, orderId);
-  const list = useListState();
+  const list = useListState(params.get('filter') ?? '');
   const query = { ...list.query, status: list.filter || undefined };
   const { data, isPending, error, refetch } = useDocuments(kind, query, entry.mode === 'search');
   const page = findFactoryPage(DOCUMENT_PATHS[kind]);
@@ -84,7 +89,7 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
       })),
       ...definition.fields
         .filter(({ key }) => key !== 'notes')
-        .map(({ key, label }) => ({ key, header: label, hiddenByDefault: key === 'vehicle_no', cell: (row: FactoryDocumentRow) => row.data[key] ?? '—' })),
+        .map(({ key, label }) => ({ key, header: label, hiddenByDefault: HIDDEN_FIELDS.has(key), cell: (row: FactoryDocumentRow) => row.data[key] ?? '—' })),
       ...(definition.hasPlace ? [{ key: 'place', header: 'Store', cell: (row: FactoryDocumentRow) => placeName(row.data.place_id) }] : []),
       ...(isArticles ? [{ key: 'total_qty', header: kind === 'production' ? 'Good' : 'Quantity', align: 'right' as const, cell: (row: FactoryDocumentRow) => formatCount(row.total_qty) }] : []),
       ...(itemKind === 'material' ? [{ key: 'line_count', header: 'Materials', align: 'right' as const, cell: (row: FactoryDocumentRow) => formatCount(row.line_count) }] : []),
@@ -95,11 +100,12 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
         : []),
       ...(definition.progressLabel ? [{ key: 'progress', header: definition.progressLabel, align: 'right' as const, cell: (row: FactoryDocumentRow) => `${Math.floor(row.progress)}%` }] : []),
       ...(hasRate ? [{ key: 'total_amount', header: amountLabel, align: 'right' as const, cell: (row: FactoryDocumentRow) => formatMoney(row.total_amount) }] : []),
+      ...(definition.bill ? [{ key: 'voucher_no', header: definition.bill.label, cell: (row: FactoryDocumentRow) => row.voucher_no ?? '—' }] : []),
       { key: 'status', header: 'Status', cell: (row) => <StatusDotCell {...documentStatus(row)} /> },
     ];
   }, [definition, facts, isArticles, itemKind, kind, partyLabel, places, hasRate, amountLabel]);
 
-  const chips: CountChip[] = (definition.isOrder ? ORDER_CHIPS : ENTRY_CHIPS).map((chip) => ({ ...chip, count: data?.counts[chip.key || 'all'] }));
+  const chips: CountChip[] = chipsOf(definition).map((chip) => ({ ...chip, count: data?.counts[chip.key || 'all'] }));
 
   const exportRows = async () => {
     const rows = await allRows((paging) => factoryApi.documents(kind, { ...query, ...paging }));
@@ -114,6 +120,7 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
       ...(isArticles && { Quantity: row.total_qty }),
       ...(itemKind === 'material' && { Materials: row.line_count }),
       ...(row.total_amount !== undefined && amountLabel && { [amountLabel]: row.total_amount }),
+      ...(definition.bill && { [definition.bill.label]: row.voucher_no ?? '', ...(row.billed !== undefined && { Billed: row.billed ?? '' }) }),
       Status: documentStatus(row).label,
     }));
   };

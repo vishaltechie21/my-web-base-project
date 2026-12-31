@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import Loader from '@shared/components/Loader';
-import { Alert, Button, FormField, Input, Modal, ModalActions } from '@shared/components/ui';
+import { Alert, Button, Input, Modal, ModalActions } from '@shared/components/ui';
 import { StatusDotCell } from '@shared/components/workbench';
 import { factoryApi } from '@shared/api/factoryApi';
 import { PrintSheet, sectionClass, usePrintFormat } from '@shared/print';
@@ -13,12 +13,15 @@ import type { DocumentKindKey, FactoryDocument } from '../factoryTypes';
 import { lastDueDate } from '../documentDraft';
 import { useDocument, useDocumentAction, useFactoryAccess, useFactorySetup, useKindFields } from '../factoryQueries';
 import ArticleTables from './ArticleTables';
+import BillDialog from './BillDialog';
+import CancelForm from './CancelForm';
 import { documentLink, documentStatus, nextLink } from './documentLinks';
 import JobWorkTables from './JobWorkTables';
 import MaterialLines from './MaterialLines';
 import WageSheetTable from './WageSheetTable';
 import WorkOrderProgress from './WorkOrderProgress';
 
+const PRINT_TITLES: Partial<Record<DocumentKindKey, string>> = { jobwork_out: 'Delivery challan for job work', dispatch: 'Packing list' };
 /** Facts for the lists, which a paper has in its lines or as the paper it is against. */
 const SHOWN_ELSEWHERE = new Set(['articles', 'order_no', 'sent_no']);
 
@@ -41,7 +44,8 @@ export default function FactoryDocumentDetail({
   const definition = documents[kind];
   const query = useDocument(kind, id);
   const document = query.data;
-  const [reason, setReason] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [isBillOpen, setIsBillOpen] = useState(false);
   const [dueDate, setDueDate] = useState<string | null>(null);
 
   const update = useDocumentAction(kind, (body: object) => factoryApi.updateDocument(kind, id, { ...body, version: document?.version }));
@@ -59,13 +63,17 @@ export default function FactoryDocumentDetail({
   // These two are different every time, so they are always filled in afresh.
   const isCopyable = (itemKind === 'material' || itemKind === 'article') && !definition.lineColumns.includes('counted') && !definition.needsParent;
   const jobWorker = document?.job_worker;
+  const billLabel = definition.bill?.label.toLowerCase();
+  const canComeBack = kind === 'dispatch' && document?.status === 'done' && document.progress < 100;
   // What can be made from this order, such as a receipt from a purchase order.
   const next = (Object.keys(documents) as DocumentKindKey[]).filter((key) => documents[key].parent === kind);
   const fields = [
     ...(definition.facts ?? []).filter(({ key, isNumber }) => !isNumber && !SHOWN_ELSEWHERE.has(key) && !(key === 'job_worker' && jobWorker)).map(({ key, label }) => ({ key, label, type: 'text' })),
     ...kindFields,
   ].filter(({ key }) => document?.data[key]);
-  const status = document && documentStatus({ ...document, is_late: isOpenOrder && Boolean(document.due_date && document.due_date < todayInputValue()) });
+  // Left out for people who may not see prices. Free goods have no bill.
+  const hasBill = definition.bill !== undefined && document?.status === 'done' && (Boolean(document.bill) || (document.bill === null && Number(document.total_amount) > 0));
+  const status = document && documentStatus({ ...document, is_late: isOpenOrder && Boolean(document.due_date && document.due_date < todayInputValue()), is_unbilled: hasBill && !document.bill });
 
   const change = (body: object, message: string) =>
     update.mutate(body, {
@@ -75,6 +83,9 @@ export default function FactoryDocumentDetail({
       },
     });
 
+  // Instead of the paper, not over it: only one of them can be printed.
+  if (document && isBillOpen) return <BillDialog document={document} onClose={() => setIsBillOpen(false)} />;
+
   return (
     <Modal
       isOpen
@@ -83,16 +94,19 @@ export default function FactoryDocumentDetail({
       title={document ? `${definition.label} ${document.doc_no}` : definition.label}
       subtitle={status && <StatusDotCell label={status.label} tone={status.tone} />}
       footer={
-        document && reason === null && (
+        document && !isCancelling && (
           <ModalActions>
-            {access.manage && document.status !== 'cancelled' && (
-              <Button variant="danger" size="sm" className="sm:mr-auto" disabled={isBusy} onClick={() => setReason('')}>Cancel this {definition.label.toLowerCase()}</Button>
+            {access.manage && document.status !== 'cancelled' && !document.bill && (
+              <Button variant="danger" size="sm" className="sm:mr-auto" disabled={isBusy} onClick={() => setIsCancelling(true)}>Cancel this {definition.label.toLowerCase()}</Button>
             )}
             <Button variant="secondary" size="sm" icon="fa-solid fa-print" onClick={() => window.print()}>Print</Button>
             {maySave && isCopyable && <Button variant="secondary" size="sm" icon="fa-solid fa-copy" onClick={() => onCopy(document)}>Copy</Button>}
             {maySave && isOpenOrder && !definition.closesItself && <Button variant="secondary" size="sm" loading={update.isPending} onClick={() => change({ status: 'done' }, 'Order closed')}>Close order</Button>}
             {maySave && isClosedShort && <Button variant="secondary" size="sm" loading={update.isPending} onClick={() => change({ status: 'open' }, 'Order opened again')}>Open again</Button>}
-            {isOpenOrder && next.filter((key) => access.may(documents[key].permission)).map((key) => (
+            {hasBill && (document.bill || access.dispatch) && (
+              <Button size="sm" variant={document.bill ? 'secondary' : 'primary'} icon="fa-solid fa-file-invoice" onClick={() => setIsBillOpen(true)}>{document.bill ? `Open ${billLabel}` : `Make ${billLabel}`}</Button>
+            )}
+            {(isOpenOrder || canComeBack) && next.filter((key) => access.may(documents[key].permission)).map((key) => (
               <Button key={key} size="sm" onClick={() => navigate(nextLink(key, id))}>{documents[key].fromParentLabel}</Button>
             ))}
           </ModalActions>
@@ -101,25 +115,17 @@ export default function FactoryDocumentDetail({
     >
       {problem && <Alert className="mb-3">{errorMessage(problem)}</Alert>}
       {query.isPending && <Loader embedded />}
-      {document && reason !== null && (
-        <form
-          className="mb-3 space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            cancel.mutate(reason, { onSuccess: () => { toast.success(`${document.doc_no} cancelled`); setReason(null); } });
-          }}
-        >
-          <FormField label="Why is it cancelled?" required hint={itemKind === 'worker' ? 'The payment and salary entries are taken back, and its days are open again' : definition.isOrder && !definition.closesItself ? undefined : 'Its stock changes are taken back'}>
-            <Input autoFocus required maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} />
-          </FormField>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" disabled={isBusy} onClick={() => setReason(null)}>Keep it</Button>
-            <Button variant="danger" size="sm" type="submit" loading={cancel.isPending}>Cancel {document.doc_no}</Button>
-          </div>
-        </form>
+      {document && isCancelling && (
+        <CancelForm
+          name={document.doc_no}
+          hint={itemKind === 'worker' ? 'The payment and salary entries are taken back, and its days are open again' : definition.isOrder && !definition.closesItself ? undefined : 'Its stock changes are taken back'}
+          isBusy={isBusy}
+          onClose={() => setIsCancelling(false)}
+          onCancel={(reason) => cancel.mutate(reason, { onSuccess: () => { toast.success(`${document.doc_no} cancelled`); setIsCancelling(false); } })}
+        />
       )}
       {document && (
-        <PrintSheet format={format} title={kind === 'jobwork_out' ? 'Delivery challan for job work' : definition.label} reference={<>{document.doc_no}<br />{formatDate(document.doc_date)}</>} screen="content">
+        <PrintSheet format={format} title={PRINT_TITLES[kind] ?? definition.label} reference={<>{document.doc_no}<br />{formatDate(document.doc_date)}</>} screen="content">
           <dl className="mb-3 grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4 [&_dd]:font-semibold [&_dd]:text-neutral-900 [&_dt]:text-neutral-500">
             {/* A job worker must not read who our customer is. */}
             {document.party && itemKind !== 'both' && <div><dt>{definition.party === 'supplier' ? 'Supplier' : 'Customer'}</dt><dd>{document.party}{document.party_gstin && <span className="block font-normal text-neutral-500">GSTIN {document.party_gstin}</span>}</dd></div>}
@@ -151,6 +157,7 @@ export default function FactoryDocumentDetail({
                 </dd>
               </div>
             )}
+            {document.bill && <div className={rateClass}><dt>{definition.bill?.label}</dt><dd>{definition.bill?.type === 'purchase_invoice' ? document.bill.reference_no : document.bill.no}, {formatMoney(document.bill.total)}</dd></div>}
             {document.place && <div><dt>Store</dt><dd>{document.place}</dd></div>}
             {document.parent && <div><dt>Against</dt><dd><Link className="text-primary" to={documentLink(document.parent.kind, document.parent.id)}>{document.parent.doc_no}</Link></dd></div>}
             {fields.map(({ key, label, type }) => (

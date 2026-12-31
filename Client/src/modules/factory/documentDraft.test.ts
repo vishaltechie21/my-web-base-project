@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articleLines, countLines, filledLines, lineProblem, newLine, lineAmount, receivableLines, requestLines, sizesOf, unplannedLines } from './documentDraft';
+import { articleCountLines, articleLines, countLines, filledLines, lineProblem, newLine, lineAmount, receivableLines, requestLines, shelfOf, sizesOf, unplannedLines, unsentLines } from './documentDraft';
 import type { DocumentKind, FactoryDocument } from './factoryTypes';
 
 const kind = (lineColumns: DocumentKind['lineColumns']) => ({ lineColumns }) as DocumentKind;
@@ -20,8 +20,8 @@ describe('document draft', () => {
 
   it('leaves uncounted rows out of a count, but keeps a counted zero', () => {
     const lines = countLines([
-      { item_id: 'a', name: 'Leather', code: 'M-1', unit: 'sq ft', lot: 'L1', qty: 5 },
-      { item_id: 'a', name: 'Leather', code: 'M-1', unit: 'sq ft', lot: 'L2', qty: 7 },
+      { item_id: 'a', name: 'Leather', code: 'M-1', unit: 'sq ft', lot: 'L1', qty: 5, size: '', sizes: null },
+      { item_id: 'a', name: 'Leather', code: 'M-1', unit: 'sq ft', lot: 'L2', qty: 7, size: '', sizes: null },
     ]);
     lines[1].values.counted = '0';
     expect(requestLines(filledLines(lines, kind(['lot', 'counted'])))).toEqual([{ item_id: 'a', parent_line: undefined, lot: 'L2', counted: '0' }]);
@@ -60,5 +60,28 @@ describe('document draft', () => {
     expect(filled).toHaveLength(2);
     expect(lineProblem(filled, kind(['qty']))).toBe('Line 2: choose the material');
     expect(lineProblem([], kind(['qty']))).toBe('Add at least one material');
+  });
+
+  it('sends what is left of an order, and counts products by size', () => {
+    const order = {
+      items: { p: { code: 'D-BLK', name: 'Derby Black', unit: 'pair', sizes: '8, 9' } },
+      lines: [{ line: 1, item_id: 'p', size: '8', qty: 10, done: 10, rate: 500 }, { line: 2, item_id: 'p', size: '9', qty: 10, done: 4, planned: 10, rate: 500 }],
+    } as unknown as FactoryDocument;
+    expect(requestLines(unsentLines(order))).toEqual([{ item_id: 'p', size: '9', qty: '6', rate: '500' }]);
+    const [unsent] = unsentLines(order);
+    unsent.bySize = {};
+    expect(filledLines([unsent], kind(['size', 'qty']), true)).toEqual([]);
+    expect(filledLines([unsent], kind(['size', 'qty']))).toHaveLength(1);
+
+    const row = { item_id: 'p', code: 'D-BLK', name: 'Derby Black', unit: 'pair', lot: '', sizes: '8, 9' };
+    const rows = [{ ...row, size: '8', qty: 4 }, { ...row, size: '9', qty: 2 }];
+    expect(shelfOf(rows)).toEqual({ p: { 8: 4, 9: 2 } });
+    const [line] = articleCountLines(rows);
+    expect(line.item?.sizes).toEqual(['8', '9']);
+    const count = kind(['size', 'counted', 'rate']);
+    expect(filledLines([line], count)).toEqual([]);
+    line.bySize = { 8: '0', 9: '' };
+    expect(lineProblem(filledLines([line], count), count)).toBeNull();
+    expect(requestLines(filledLines([line], count), true)).toEqual([{ item_id: 'p', size: '8', counted: '0', rate: undefined }]);
   });
 });

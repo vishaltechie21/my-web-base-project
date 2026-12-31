@@ -17,7 +17,7 @@ test('every template can be saved as it is', () => {
 test('a material keeps known fields and drops the rest', () => {
   const row = masterRow(MASTER_KINDS.material, fields, { name: ' Nappa ', unit: 'sq ft', data: { colour: 'Black', category: '', hacked: 'x' } }, true);
   assert.equal(row['name'], 'Nappa');
-  assert.deepEqual(row['data'], { category: null, hsn: null, thickness: null, colour: 'Black' });
+  assert.deepEqual(row['data'], { category: null, hsn: null, gst_rate: null, thickness: null, colour: 'Black' });
 });
 
 test('a new material needs a unit, an old one keeps its own', () => {
@@ -50,8 +50,10 @@ test('own fields may not hide a built-in one', () => {
 });
 
 test('a supplier GSTIN is checked', () => {
-  assert.equal(partyRow({ name: 'Agra Leather', gstin: '09abcde1234f1z5' }).gstin, '09ABCDE1234F1Z5');
+  assert.equal(partyRow({ name: 'Agra Leather', gstin: '09abcde1234f1zy' }).gstin, '09ABCDE1234F1ZY');
   assert.throws(() => partyRow({ name: 'Agra Leather', gstin: '123' }), /GSTIN/);
+  // One wrong sign.
+  assert.throws(() => partyRow({ name: 'Agra Leather', gstin: '09ABCDE1243F1ZY' }), /GSTIN/);
 });
 
 test('inherited names are not kinds', () => {

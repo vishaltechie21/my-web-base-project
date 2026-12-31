@@ -8,7 +8,8 @@ import {
   type FactoryField,
   type MasterKind,
 } from '../config/factoryKinds.js';
-import type { FactorySettings } from '../config/factoryTemplates.js';
+import type { FactorySettings, GstRule, GstSettings } from '../config/factoryTemplates.js';
+import { GST_STATES } from '../config/gstStates.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -58,10 +59,20 @@ export function pastDate(value: unknown, now = Date.now()): string {
   return day;
 }
 
+const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+/** The last sign of a GSTIN is worked out from the others, so a typing mistake shows. */
+function gstinCheck(gstin: string): string {
+  const sum = [...gstin.slice(0, 14)].reduce((total, sign, index) => {
+    const value = DIGITS.indexOf(sign) * (1 + (index % 2));
+    return total + Math.floor(value / 36) + (value % 36);
+  }, 0);
+  return DIGITS[(36 - (sum % 36)) % 36]!;
+}
+
 /** Blank, or a GSTIN that can be right. */
 function gstinFrom(value: unknown): string {
-  const gstin = text(value, 15).toUpperCase();
-  return !gstin || GSTIN.test(gstin) ? gstin : fail('The GSTIN is not valid. It has 15 letters and numbers.');
+  const gstin = text(value, 20).toUpperCase().replace(/\s/g, '');
+  return !gstin || (GSTIN.test(gstin) && hasOwn(GST_STATES, gstin.slice(0, 2)) && gstin.endsWith(gstinCheck(gstin))) ? gstin : fail('The GSTIN is not valid. Check its 15 letters and numbers.');
 }
 
 /**
@@ -152,13 +163,16 @@ export function importRows(fields: FactoryField[], input: unknown): Row[] {
   return rows;
 }
 
-/** A supplier or a customer. */
-export function partyRow(input: Row): { name: string; gstin: string; metadata: Row } {
-  const name = text(input['name'], 160) || fail('Enter the name');
+/** What a bill needs to know about a supplier or a customer. The state comes from the GSTIN, if there is one. */
+export function partyDetails(input: Row) {
   const gstin = gstinFrom(input['gstin']);
-  const phone = text(input['phone'], 20);
-  return { name, gstin, metadata: phone ? { phone } : {} };
+  const state = text(input['state_code'], 2);
+  if (!gstin && state && !hasOwn(GST_STATES, state)) fail('Choose the state from the list');
+  return { gstin, state_code: gstin ? gstin.slice(0, 2) : state, address: text(input['address'], 300), phone: text(input['phone'], 20) };
 }
+
+/** A new supplier or customer. */
+export const partyRow = (input: Row) => ({ name: text(input['name'], 160) || fail('Enter the name'), ...partyDetails(input) });
 
 /** Names already used inside `data`, which a factory's own field may not take. */
 const RESERVED_KEYS = new Set([
@@ -166,7 +180,7 @@ const RESERVED_KEYS = new Set([
   'colours', 'bom', 'route', 'recipe', 'article_id', 'articles', 'order_no',
   'stage_id', 'stage', 'worker_id', 'worker', 'materials', 'rejected', 'pay_amount',
   'job_worker_id', 'job_worker', 'sent_no', 'makes', 'is_last', 'to_place_id', 'order_finishes',
-  'after', 'from', 'workers', 'paid_now', 'account',
+  'after', 'from', 'workers', 'paid_now', 'account', 'gst_rate',
 ]);
 const FIELD_TYPES: ReadonlyArray<FactoryField['type']> = ['text', 'number', 'date', 'select'];
 const MAX_CHOICES = 100;
@@ -180,6 +194,31 @@ function choices(value: unknown): string[] {
 const keyFrom = (label: string) =>
   label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30);
 
+const MAX_GST_RULES = 20;
+
+function gstRule(raw: unknown): GstRule {
+  const source = asRow(raw);
+  const from = date(source['from'], 'The first day of a GST rate') ?? fail('Every GST rate needs its first day');
+  const rate = (key: string) => {
+    if (text(source[key]) === '') fail('Enter the GST rate');
+    const value = amount(source[key], 'The GST rate', 2);
+    return value <= 100 ? value : fail('A GST rate is at most 100%');
+  };
+  const upto = amount(source['upto'], 'The price limit', 2);
+  return { from, rate: rate('rate'), ...(upto > 0 ? { upto, rate_above: rate('rate_above') } : {}) };
+}
+
+export function gstSettings(input: unknown): GstSettings {
+  const source = asRow(input);
+  const scheme = (['regular', 'composition', 'none'] as const).find((entry) => entry === source['scheme']) ?? fail('Say if the factory charges GST');
+  const gstin = scheme === 'none' ? '' : gstinFrom(source['gstin']) || fail('Enter the GSTIN of the factory');
+  const list = Array.isArray(source['rules']) ? source['rules'] : [];
+  if (list.length > MAX_GST_RULES) fail(`Use at most ${MAX_GST_RULES} GST rates`);
+  const rules = list.map(gstRule).sort((a, b) => b.from.localeCompare(a.from));
+  if (new Set(rules.map(({ from }) => from)).size < rules.length) fail('Two GST rates start on the same day');
+  return { scheme, gstin, state_code: gstin.slice(0, 2), rules };
+}
+
 /** The settings a factory may save. Anything it leaves out keeps its value. */
 export function settingsFrom(input: Row, current: FactorySettings): FactorySettings {
   const next: FactorySettings = { ...current };
@@ -191,6 +230,7 @@ export function settingsFrom(input: Row, current: FactorySettings): FactorySetti
     next.receive_tolerance = amount(input['receive_tolerance'], 'Extra allowed', 1);
     if (next.receive_tolerance > 100) fail('Extra allowed is at most 100%');
   }
+  if (input['gst'] !== undefined) next.gst = gstSettings(input['gst']);
   if (input['fields'] === undefined) return next;
 
   const builtIn: Record<string, { fields: FactoryField[] }> = { ...MASTER_KINDS, ...DOCUMENT_KINDS };

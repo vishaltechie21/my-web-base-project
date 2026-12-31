@@ -7,8 +7,8 @@ import { factoryApi } from '@shared/api/factoryApi';
 import { errorMessage } from '@shared/utils/errorMessage';
 import { formatDate, formatMoney, todayInputValue } from '@shared/utils/formatters';
 import type { DocumentKindKey, FactoryDocument, FieldValues } from '../factoryTypes';
-import { useDocumentAction, useDocuments, useFactorySetup, useKindFields, useSetupUpdate } from '../factoryQueries';
-import { articleLines, copiedLines, countLines, filledLines, lineAmount, lineProblem, newLine, receivableLines, requestLines, unplannedLines, type DraftLine } from '../documentDraft';
+import { useDocumentAction, useDocuments, useFactorySetup, usePlaceStock, useKindFields, useSetupUpdate } from '../factoryQueries';
+import { articleCountLines, articleLines, copiedLines, countLines, filledLines, lineAmount, lineProblem, newLine, receivableLines, requestLines, shelfOf, unplannedLines, unsentLines, type DraftLine } from '../documentDraft';
 import ArticleLines from './ArticleLines';
 import DocumentLines from './DocumentLines';
 import FactoryFields from './FactoryFields';
@@ -36,7 +36,7 @@ export default function FactoryDocumentForm({
   const fields = useKindFields(kind);
   const copied = source?.kind === kind ? source : null;
   const blankLine = () => newLine(isArticles ? { bySize: {} } : {});
-  const linesFrom = (parent: FactoryDocument) => (isArticles ? unplannedLines(parent) : receivableLines(parent));
+  const linesFrom = (parent: FactoryDocument) => (isSingle ? unplannedLines(parent) : isArticles ? unsentLines(parent) : receivableLines(parent));
 
   const [order, setOrder] = useState(source && !copied ? source : null);
   const [partyId, setPartyId] = useState(source?.party_ledger_id ?? '');
@@ -54,6 +54,9 @@ export default function FactoryDocumentForm({
   // The same key on a retry, so a slow save is never entered twice.
   const [requestKey] = useState(() => crypto.randomUUID());
   const save = useDocumentAction(kind, (body: object) => factoryApi.createDocument(kind, body));
+
+  // What is in the store is shown under each size, for goods that leave it or are counted.
+  const { data: inStore, isFetching: isShelfLoading, refetch: loadShelf } = usePlaceStock(placeId, isArticles ? 'article' : 'material', isArticles && (isCount || definition.takesStock === true));
 
   const parentKind = definition.parent ?? kind;
   const canChooseOrder = Boolean(definition.parent && (partyId || !definition.party));
@@ -81,7 +84,7 @@ export default function FactoryDocumentForm({
     void load(async () => {
       const chosen = await factoryApi.document(parentKind, id);
       const offered = linesFrom(chosen);
-      if (offered.length === 0) setProblem(`Everything on ${chosen.doc_no} is already ${isArticles ? 'planned' : 'received'}`);
+      if (offered.length === 0) setProblem(`Everything on ${chosen.doc_no} is already ${isSingle ? 'planned' : isArticles ? 'sent' : 'received'}`);
       setOrder(chosen);
       setLines(offered.slice(0, isSingle ? 1 : undefined));
     });
@@ -108,12 +111,12 @@ export default function FactoryDocumentForm({
 
   const loadStore = () =>
     load(async () => {
-      const rows = countLines(await factoryApi.placeStock(placeId));
+      const rows = isArticles ? articleCountLines((await loadShelf({ throwOnError: true })).data ?? []) : countLines(await factoryApi.placeStock(placeId, 'material'));
       if (rows.length === 0) setProblem('This store has no stock on record. Add what you find, line by line.');
       setLines(rows);
     });
 
-  const filled = filledLines(lines, definition);
+  const filled = filledLines(lines, definition, order !== null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const wrong = definition.party && !partyId ? `Choose the ${party}` : lineProblem(filled, definition);
@@ -127,7 +130,7 @@ export default function FactoryDocumentForm({
         doc_date: docDate,
         due_date: dueDate || undefined,
         data: { ...data, ...(definition.hasPlace && { place_id: placeId }) },
-        lines: requestLines(filled),
+        lines: requestLines(filled, isCount),
       },
       {
         onSuccess: (saved) => {
@@ -158,7 +161,7 @@ export default function FactoryDocumentForm({
           summary={
             <span className="tabular-nums">
               {filled.length} {filled.length === 1 ? 'line' : 'lines'}
-              {definition.lineColumns.includes('rate') && <> · <strong className="text-sm text-neutral-900">{formatMoney(total)}</strong> before GST</>}
+              {definition.lineColumns.includes('rate') && !isCount && <> · <strong className="text-sm text-neutral-900">{formatMoney(total)}</strong> before GST</>}
             </span>
           }
         />
@@ -234,14 +237,14 @@ export default function FactoryDocumentForm({
         </FormGrid>
         {isCount && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" icon="fa-solid fa-list-check" loading={isLoading} disabled={!placeId} onClick={() => void loadStore()}>
+            <Button variant="secondary" size="sm" icon="fa-solid fa-list-check" loading={isLoading || (isArticles && isShelfLoading)} disabled={!placeId} onClick={() => void loadStore()}>
               List everything in this store
             </Button>
-            <span className="text-xs text-neutral-500">Lines you leave empty are not changed.</span>
+            <span className="text-xs text-neutral-500">{isArticles ? 'Sizes' : 'Lines'} you leave empty are not changed.</span>
           </div>
         )}
         {isArticles ? (
-          <ArticleLines lines={lines} hasRate={definition.lineColumns.includes('rate')} isSingle={isSingle} fromOrder={order !== null} onChange={setLines} />
+          <ArticleLines lines={lines} hasRate={definition.lineColumns.includes('rate')} rateLabel={definition.rateLabel} isSingle={isSingle} isCount={isCount} fromOrder={order !== null} shelf={inStore && shelfOf(inStore)} onChange={setLines} />
         ) : (
           <DocumentLines
             kind={definition}

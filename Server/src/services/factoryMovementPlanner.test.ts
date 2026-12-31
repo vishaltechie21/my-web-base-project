@@ -81,7 +81,7 @@ test('a count sends what was counted, including zero', () => {
 
 const refused: Array<[string, DocumentKindKey, Record<string, unknown>, Partial<PlanContext>, RegExp]> = [
   ['no lines', 'purchase_order', { lines: [] }, {}, /at least one item/],
-  ['an unknown material', 'purchase_order', { lines: [{ item_id: ORDER, qty: 1 }] }, {}, /Line 1: choose the material/],
+  ['an unknown material', 'purchase_order', { lines: [{ item_id: ORDER, qty: 1 }] }, {}, /Line 1: choose the item/],
   ['a material no longer used', 'purchase_order', { lines: [{ item_id: OLD_ITEM, qty: 1 }] }, {}, /no longer in use/],
   ['a zero quantity', 'purchase_order', { lines: [{ item_id: LEATHER, qty: 0 }] }, {}, /enter the quantity/],
   ['a negative quantity', 'material_issue', { lines: [{ item_id: LEATHER, qty: -5 }] }, {}, /0 or more/],

@@ -6,23 +6,25 @@
  */
 
 import { Router } from 'express';
-import { FactoryController, documentGuard, masterGuard } from '../controllers/factoryController.js';
+import { FactoryController, documentGuard, masterGuard, reportGuard } from '../controllers/factoryController.js';
 import { authenticateJWT } from '../middleware/auth.js';
 import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = Router();
-const { view, store, orders, wages, manage } = authz.factory;
+const { view, store, dispatch, wages, buying, selling, manage } = authz.factory;
 
 router.use(authenticateJWT);
 
 router.get('/setup', view, FactoryController.setup);
 router.put('/settings', manage, FactoryController.saveSettings);
 router.post('/suppliers', store, FactoryController.createSupplier);
-router.post('/customers', orders, FactoryController.createCustomer);
+router.put('/suppliers/:id', buying, FactoryController.updateSupplier);
+router.post('/customers', selling, FactoryController.createCustomer);
+router.put('/customers/:id', selling, FactoryController.updateCustomer);
 
 router.get('/board', view, FactoryController.board);
 router.get('/stock', view, FactoryController.listStock);
-router.get('/stock/place/:id', store, FactoryController.placeStock);
+router.get('/stock/place/:id', view, FactoryController.placeStock);
 router.get('/stock/:id', view, FactoryController.itemLedger);
 
 router.post('/masters/material/import', store, FactoryController.importMaterials);
@@ -31,11 +33,16 @@ router.post('/masters/:kind', masterGuard.known, masterGuard.maySave, FactoryCon
 router.put('/masters/:kind/:id', masterGuard.known, masterGuard.maySave, FactoryController.updateMaster);
 
 router.get('/wages', wages, FactoryController.openWages);
+router.get('/reports/:kind', reportGuard.known, reportGuard.maySave, FactoryController.report);
 
 router.get('/documents/:kind', documentGuard.known, documentGuard.mayView, FactoryController.listDocuments);
 router.post('/documents/:kind', documentGuard.known, documentGuard.maySave, FactoryController.createDocument);
 router.get('/documents/:kind/:id', documentGuard.known, documentGuard.mayView, FactoryController.getDocument);
 router.put('/documents/:kind/:id', documentGuard.known, documentGuard.maySave, FactoryController.updateDocument);
 router.post('/documents/:kind/:id/cancel', documentGuard.known, manage, FactoryController.cancelDocument);
+// A bill is a step after the goods have moved, with a permission of its own.
+router.get('/documents/:kind/:id/bill', documentGuard.known, dispatch, FactoryController.previewBill);
+router.post('/documents/:kind/:id/bill', documentGuard.known, dispatch, FactoryController.postBill);
+router.post('/documents/:kind/:id/bill/cancel', documentGuard.known, manage, FactoryController.cancelBill);
 
 export default router;

@@ -1,6 +1,6 @@
 # Factory module plan
 
-Status: **Phase 1 (stock and buying), Phase 2 (production) and Phase 3 (job work and wages) are built.** They are tested on a local database and in a browser, not yet on hosted Supabase or in a real factory. Phases 4 and 5 are still a plan. Last updated 31 December 2026.
+Status: **Phases 1 to 4 are built: stock and buying, production, job work and wages, dispatch and GST bills.** They are tested on a local database and in a browser, not yet on hosted Supabase or in a real factory. No CA has checked the bills yet. Phase 5 is still a plan. Last updated 31 December 2026.
 
 What each phase contains, and where it differs from the first plan, is in [section 10](#what-phase-1-contains).
 
@@ -24,7 +24,7 @@ One module, sold to small Indian factories, starting with shoe factories. It mus
 - 20 people taking the same leather at the same moment: 12 succeeded, 8 were told "not enough stock", and stock never went below zero.
 - 20 factories, 200,000 documents and 1.6 million stock movements: the slowest of the 6 queries measured took about 7 ms inside the database.
 
-These numbers are for the full plan, including phases that are not built. Phases 1 and 2 have their own checks: see section 10.
+These numbers are for the full plan, including phases that are not built. Every built phase has its own checks: see section 10.
 
 ## 2. Who it is for
 
@@ -88,7 +88,7 @@ For comparison, the Hospital module has 25 tables of its own.
 
 **Why not one or two tables?** Stock and wages are money. They need real number columns, "never below zero" checks and fast totals. JSON gives none of these safely. The balance is a separate table because adding up years of movements on every screen gets slower each month.
 
-The SQL is in migrations 107 to 111.
+The SQL is in migrations 107 to 113.
 
 ### What is a column and what is `data`
 
@@ -158,10 +158,11 @@ The form, list, Excel export and server check all read this one entry.
 | `production` | − previous stage (good and rejected), − materials, + this stage or, after the last one, the store | Work order progress at the last stage; wages |
 | `jobwork_out` | − store or stage, + job worker | Return due date |
 | `jobwork_in` | − job worker, + next stage | Challan progress; job charge joins the cost |
-| `dispatch` | − finished goods | Sales order progress; GST bill |
-| `sales_return` | + finished goods or rejects | Credit note |
+| `dispatch` | − finished goods | Sales order progress; the GST bill is made from it |
+| `sales_return` | + good pieces; damaged ones do not come back into stock | Credit note |
 | `material_issue` | − store | For material that is in no recipe. Production takes recipe material by itself |
 | `stock_count` | + or − the difference | |
+| `product_count` | The same for finished products, by size | |
 | `wage_sheet` | None | Closes the wage period |
 
 The user enters only what they know, for example "work order 12, cutting, size 8, 25 good, 0 rejected, Ramesh". The **server** works out the movements. The client never sends stock movements, so a wrong screen cannot damage stock.
@@ -204,9 +205,12 @@ All under `/api/factory`. Every answer is `{ success, data }`, or `{ success, er
 | `GET /documents/:kind/:id` · `PUT` | Open; edit details that do not affect stock, close or reopen an order |
 | `POST /documents/:kind/:id/cancel` | Cancel |
 | `GET /stock?kind=article` | The same for finished products, with what is being made |
-| `GET /stock` · `/stock/:id` · `/stock/place/:id` | Balance by material; one material's lots and ledger; everything in one store |
+| `GET /stock` · `/stock/:id` · `/stock/place/:id` | Balance by material; one material's lots and ledger; everything in one store, `?kind=article` for products |
 | `GET /wages?to=` | Wages that are not closed yet: every worker, the work behind it, and the accounts to pay from |
-| `GET /reports/:name` | Later: cost per pair, material used against BOM |
+| `PUT /suppliers/:id` · `/customers/:id` | GSTIN, state, address and phone, kept in Accounts |
+| `GET /documents/:kind/:id/bill` | The bill as it would be, and what is missing. Saves nothing |
+| `POST /documents/:kind/:id/bill` · `/bill/cancel` | Make or cancel the bill in Accounts |
+| `GET /reports/bills` · `/tally` · `/costs` | Bills with an HSN summary; two files for Tally; cost and profit. At most a year at once |
 
 ### Call budget
 
@@ -248,16 +252,21 @@ Client/src/modules/factory/
     FactoryMasterPage.tsx       every list
     FactoryStockPage.tsx
     FactorySettingsPage.tsx
+    FactoryReportPage.tsx       bills for the CA, Tally files, cost and profit
   components/                   forms, lines, pickers, Excel import, stock ledger
     ProductForm.tsx             colours, sizes, stages and recipe
     ProductionForm.tsx          work done, made for a phone
     JobWorkOutForm.tsx          sends pieces and material to a job worker
     JobWorkInForm.tsx           what came back, and what became of the rest
     WageSheetForm.tsx           closes the wages of a period
-    StageChoice.tsx, EntryRows.tsx   shared by the three forms for work
+    SalesReturnForm.tsx         good and damaged pieces that came back
+    BillDialog.tsx, BillSheet.tsx    shows, makes, prints and cancels a bill
+    GstSettingsSection.tsx      GST scheme and dated rates
+    StageChoice.tsx, EntryRows.tsx   shared by the forms for work and returns
     WorkOrderProgress.tsx       where every piece is
   workOrder.ts                  works out where the pieces are; no React
   jobWork.ts, wageSheet.ts      sums for those forms; no React
+  billTypes.ts, billSums.ts     bills and reports; no React
   documentDraft.ts              what the form sends; no React, easy to test
   materialSheet.ts              reads the material Excel sheet
   factoryQueries.ts             every fetch and save hook
@@ -276,19 +285,25 @@ Server/src/
   services/factoryProductionPlanner.ts  the same for orders, work orders and production
   services/factoryJobWorkPlanner.ts     the same for job work
   services/factoryWageService.ts        open wages, and closing them
+  services/factoryDispatchPlanner.ts    the same for dispatches, returns and product counts
+  services/factoryBillPlanner.ts        GST, rounding and account entries of a bill; no database
+  services/factoryBillService.ts        shows, makes and cancels bills
+  services/factoryReportService.ts      bill list, HSN summary, costs
+  services/factoryTallyExport.ts        bills as Tally XML
   services/factoryMoney.ts              leaves out rates and amounts for people who may not see them
   services/factoryRecipe.ts             checks sizes, colours, stages and materials of a product
   config/factoryKinds.ts                definition of every kind
   config/factoryTemplates.ts            shoe, dye, toy and other starting settings
+  config/gstStates.ts                   GST state codes
 
 Server/supabase/migrations/107_factory_core.sql     tables, saving, cancelling
 Server/supabase/migrations/108_factory_reads.sql    lists, stock and dashboard
 Server/supabase/migrations/109_factory_production.sql   products, work orders, production
 Server/supabase/migrations/110_factory_job_work.sql     challans and receipts
 Server/supabase/migrations/111_factory_wages.sql        wage sheets, salary and vouchers
+Server/supabase/migrations/112_factory_dispatch.sql     dispatches, returns and bills
+Server/supabase/migrations/113_factory_reports.sql      bill list and costs
 ```
-
-Later phases add `FactoryReportPage`.
 
 ### One definition per document
 
@@ -360,13 +375,13 @@ Use the same pattern as Hospital: `authz.factory.<action>` with `alwaysEnforce: 
 | `store` | Purchase order, receipt, stock count, job work | Storekeeper |
 | `produce` | Production entry | Supervisor, quality inspector |
 | `orders` | Products, customer orders, work orders, workers; includes `produce` | Production manager |
-| `dispatch` | Dispatch and bill | Accountant |
+| `dispatch` | Send goods, take returns, make bills, bill report and Tally files | Accountant |
 | `wages` | See and close wages | Accountant, owner |
 | `manage` | Settings, cancel, reports with cost | Owner |
 
-**Built:** `access_factory` is `view`, `manage_factory_store` is `store`, `manage_factory_production` is `produce`, `manage_factory_orders` is `orders`, `manage_factory_wages` is `wages`, and `manage_factory` is `manage`, which includes all. Everyone with one of them may view. `dispatch` comes with its phase.
+**Built:** `access_factory` is `view`, `manage_factory_store` is `store`, `manage_factory_production` is `produce`, `manage_factory_orders` is `orders`, `manage_factory_dispatch` is `dispatch`, `manage_factory_wages` is `wages`, and `manage_factory` is `manage`, which includes all. Everyone with one of them may view.
 
-A storekeeper sees buying rates but not selling prices or piece rates. A planner sees selling prices and piece rates but not buying rates or stock value. A supervisor who enters work sees no money at all. Wage sheets, daily wages and the login of a worker are only sent to people with `wages`.
+A storekeeper sees buying rates but not selling prices or piece rates. A planner sees selling prices and piece rates but not buying rates or stock value. A person with `dispatch` sees buying and selling prices, because they make both kinds of bill, but not costs, stock value or wages. A supervisor who enters work sees no money at all. Wage sheets, daily wages and the login of a worker are only sent to people with `wages`.
 
 Cost, wage and price values are removed **on the server** for people without permission. Hiding a column on screen is not enough.
 
@@ -397,7 +412,7 @@ Build and sell shoes first. Dye and toys start as a template file, then a visit 
 | **1. Stock and buying** (built, waiting for a real factory) | Migrations 107 and 108, shared clean-up, module registration, masters, purchase order, receipt, stock count, low stock, Excel import | A storekeeper enters a real week of purchases, and stock matches a physical count |
 | **2. Production** (built, waiting for a real factory) | Migration 109, styles, sales orders, work orders, production entry on phone, rejects and rework, board | One real order is followed from cutting to finished goods, and every pair is accounted for |
 | **3. Job work and wages** (built, waiting for a real factory) | Migrations 110 and 111, challans, return reminders, wage sheet, link to salary | One real week of wages matches the factory's own notebook |
-| **4. Dispatch and bill** | Packing, dispatch, GST bill, returns, cost per pair, Tally export | A CA checks one month of bills and the export |
+| **4. Dispatch and bill** (built, waiting for a CA) | Migrations 112 and 113, packing, dispatch, GST bill, returns, cost per pair, Tally export | A CA checks one month of bills and the export |
 | **5. When customers ask** | E-way bill, BIS label details, offline entry, WhatsApp updates through the official API | A paying customer needs it |
 
 **Start charging after phase 2.** Phases 1 and 2 already answer the first two daily questions.
@@ -411,7 +426,7 @@ Materials, stores, suppliers, purchase orders, goods receipts (several lots on o
 **Good to know**
 
 - One paper is for one store.
-- A supplier bill is not posted to Accounts by itself. That comes with Phase 4.
+- A supplier bill is made from the goods receipt with one button (Phase 4).
 - Lots are used oldest first unless the storekeeper chooses one.
 - A closed order must be opened again before more goods can be received on it.
 
@@ -429,7 +444,7 @@ Products with colours, sizes, stages, piece rates and a recipe; customers and cu
 - "Do again" is only counted. The piece waits at the same stage.
 - Recipe material leaves stock when the work is entered. Do not also enter it as a material issue.
 - Piece-rate pay is recorded with each entry that names a worker. The wage sheet of Phase 3 adds it up.
-- Finished goods leave stock only from Phase 4, when dispatch is built. Until then a customer order is closed by hand.
+- Finished goods leave stock with a dispatch (Phase 4), which also closes the customer order.
 - Stock counts and material issues are for materials only.
 - The recipe is the same for all sizes. If a big size needs more leather, enter what was measured.
 - A factory set up before Phase 2 has no stages or size sets. Add them under Stages and Settings.
@@ -460,12 +475,45 @@ Job workers; job work challans for pieces, material or both; receipts for what c
 
 **Limits of Phase 3**
 
-- The job worker's bill and its GST are entered in Accounts by hand until Phase 4.
 - Material that turns into another material outside, such as hide into cut soles, is not supported.
 - Machines and moulds sent out (the 3-year rule) are not tracked.
 - Daily wages are not part of the cost of a pair. Piece wages are.
 - An advance is given in Accounts, under Loans & Advances to Employees. The wage sheet takes it back but does not yet show what is still owed.
 - Attendance does not fill the days by itself.
+
+### What Phase 4 contains
+
+Dispatch from a customer order or without one, with cartons, transporter and vehicle; a packing list; GST bills, credit notes and bills of suppliers and job workers, all posted to Accounts; returns with good and damaged pieces; a count for finished products, which is also their first stock; a bill list with an HSN summary for the CA; two files for Tally; cost of what was made and profit on what was sold.
+
+**To turn it on**
+
+1. Run migrations 112 and 113, after 107 to 111.
+2. Give the new "Send Goods and Make Bills" permission.
+3. In Factory Settings, say if the factory charges GST, and enter its GSTIN. Check the suggested rates with a CA.
+4. Enter the HSN code of every product. The print format "Factory Bills" has room for bank details and terms.
+
+**How bills behave**
+
+- Goods and bill are two steps. Until the bill is made the dispatch says "Bill pending", and the dashboard counts it.
+- The bill is shown before it is made, with everything that is missing in one list.
+- The GST rate comes from the product if it has its own, or else from the dated rates in Settings. For shoes the price of one pair after discount decides between the two rates.
+- Another state than ours means IGST. Without a GSTIN or a state, the customer is taken to be in our state. From ₹50,000 a customer without GSTIN needs an address and state.
+- The bill is kept as it was made. A later change to a product, rate or address does not change it.
+- A credit note uses the rates and discount of the first bill. After 30 November of the next financial year it is made without GST.
+- The bill of a supplier is worked out from what was accepted. If a total is typed and differs by more than ₹5, saving is refused.
+- Under the composition scheme the paper is a bill of supply without tax, and GST on purchases becomes part of the cost.
+- A dispatch with a bill cannot be cancelled before its bill, and a bill not before its credit note. Only the owner cancels bills. The number stays used and stays in the bill list.
+- A GSTIN with a typing mistake is refused, because its last sign is worked out from the others.
+
+**Limits of Phase 4**
+
+- **A CA has to check it.** The rules were read in search results, not on the government pages.
+- **Try the Tally files in a test company first.** They were not loaded into a real Tally. Import the ledgers first, then the bills. Cancelled bills are only in the bill list.
+- No freight or other charge on a bill. Put it in the rate.
+- No e-invoice, e-way bill, TDS or TCS.
+- A damaged piece that comes back is a loss; it is not kept as "second quality".
+- Profit counts material, piece wages and job work. Rent, electricity, daily wages and salaries are not in it.
+- The suggested 18% for dyes was not confirmed anywhere.
 
 ### Tests for every phase
 
@@ -533,7 +581,8 @@ If the three factories disagree on something, make it a setting. If they agree, 
 
 ## Sources
 
-GST: [footwear rates](https://tapandbill.in/guides/gst-on-footwear/), [footwear guide](https://ezzyerp.in/blog/gst-on-footwear-2026), [November 2026 changes](https://www.gstpress.com/news/cmvskc4gw1e33i35fmy7f1qmc/cbic-notifies-sweeping-gst-rate-changes-exemptions-and-reverse-charge-updates-effective-november-1-2026), [job work rates](https://hisabkitab.co/hsn-code/9988), [job work rules](https://www.gstcouncil.gov.in/sites/default/files/e-version-gst-flyers/Job_Work.pdf), [e-invoice](https://tallysolutions.com/business-guides/what-changed-in-e-invoicing-compliance-in-2026/)
+GST: [what a bill must show (CBIC, Rule 46)](https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter6/rule46_v1.00.html), [credit notes](https://tallysolutions.com/gst/credit-note-under-gst/), [toys](https://busy.in/gst-rates/toys/), [footwear rates](https://tapandbill.in/guides/gst-on-footwear/), [footwear guide](https://ezzyerp.in/blog/gst-on-footwear-2026), [November 2026 changes](https://www.gstpress.com/news/cmvskc4gw1e33i35fmy7f1qmc/cbic-notifies-sweeping-gst-rate-changes-exemptions-and-reverse-charge-updates-effective-november-1-2026), [job work rates](https://hisabkitab.co/hsn-code/9988), [job work rules](https://www.gstcouncil.gov.in/sites/default/files/e-version-gst-flyers/Job_Work.pdf), [e-invoice](https://tallysolutions.com/business-guides/what-changed-in-e-invoicing-compliance-in-2026/)
+· Tally: [sample XML](https://help.tallysolutions.com/sample-xml/)
 · BIS: [quality orders](https://leatherindia.org/wp-content/uploads/2025/09/QCOs-for-Footwear-Sector.pdf), [date extension](https://bwretailworld.com/manufacturing-2/govt-extends-qco-deadline-for-non-leather-footwear-mses-till-july-2027)
 · PF: [wage limit](https://www.keka.com/pf-wage-ceiling-raised-to-25000)
 · Leather use: [per pair](https://ora.it.com/footwear-materials/how-much-leather-is-used-in-a-shoe)
@@ -542,4 +591,4 @@ GST: [footwear rates](https://tapandbill.in/guides/gst-on-footwear/), [footwear 
 
 ## SQL
 
-The tables and functions are in `Server/supabase/migrations/107` to `111`. The checks are in `Server/supabase/tests/factory_*.sql`.
+The tables and functions are in `Server/supabase/migrations/107` to `113`. The checks are in `Server/supabase/tests/factory_*.sql`.

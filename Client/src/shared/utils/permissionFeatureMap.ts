@@ -44,6 +44,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   manage_factory_store: 'factory',
   manage_factory_production: 'factory',
   manage_factory_orders: 'factory',
+  manage_factory_dispatch: 'factory',
   manage_factory_wages: 'factory',
   manage_factory: 'factory',
   transfer_agents: 'team_management',

@@ -1022,6 +1022,13 @@ export const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => (checked ? addPerm(perms, 'manage_factory_orders') : removePerm(perms, 'manage_factory_orders')),
     },
     {
+      id: 'factory_dispatch',
+      label: 'Send Goods and Make Bills',
+      icon: 'fa-solid fa-file-invoice',
+      checked: (perms) => perms.includes('manage_factory_dispatch'),
+      toggle: (perms, checked) => (checked ? addPerm(perms, 'manage_factory_dispatch') : removePerm(perms, 'manage_factory_dispatch')),
+    },
+    {
       id: 'factory_wages',
       label: 'Wages',
       icon: 'fa-solid fa-hand-holding-dollar',

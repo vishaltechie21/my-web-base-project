@@ -31,13 +31,22 @@ export default function ArticleTables({ document, hasRate, rateClass }: { docume
     groups.set(key, [...(groups.get(key) ?? []), line]);
   }
   const rows = [...groups].map(([key, group]): SizeRow => {
-    const total = group.reduce((sum, { qty }) => sum + qty, 0);
+    // Damaged goods that came back are given back too.
+    const damaged = kind === 'sales_return' ? group.reduce((sum, { rejected = 0 }) => sum + rejected, 0) : 0;
+    const total = group.reduce((sum, { qty }) => sum + qty, damaged);
+    const done = group.reduce((sum, line) => sum + (line.done ?? 0), 0);
     const planned = group.reduce((sum, line) => sum + (line.planned ?? 0), 0);
     const { rate = 0, item_id } = group[0];
     return {
       key,
       label: items[item_id]?.name,
-      note: kind === 'sales_order' && planned > 0 ? `${formatCount(planned)} on work orders` : items[item_id]?.code,
+      note:
+        [
+          planned > 0 && kind === 'sales_order' && `${formatCount(planned)} on work orders`,
+          done > 0 && kind === 'sales_order' && `${formatCount(done)} sent`,
+          done > 0 && kind === 'dispatch' && `${formatCount(done)} came back`,
+          damaged > 0 && `and ${formatCount(damaged)} damaged`,
+        ].filter(Boolean).join(', ') || items[item_id]?.code,
       bySize: quantityBySize(group, 'qty'),
       extra: hasRate ? [formatMoney(rate), formatMoney(total * rate)] : [],
     };

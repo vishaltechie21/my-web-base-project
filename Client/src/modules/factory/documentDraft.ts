@@ -77,6 +77,9 @@ export function articleLines(source: FactoryDocument, quantityOf = (line: Factor
 /** What a customer ordered that has no work order yet. */
 export const unplannedLines = (order: FactoryDocument) => articleLines(order, ({ qty, planned = 0 }) => qty - planned);
 
+/** What a customer ordered that was not sent yet. */
+export const unsentLines = (order: FactoryDocument) => articleLines(order, ({ qty, done = 0 }) => qty - done);
+
 /** What an order still has to bring, ready to be corrected to what came. */
 export function receivableLines(order: FactoryDocument): DraftLine[] {
   return order.lines.flatMap(({ line, item_id, qty, done = 0, rate }) => {
@@ -100,21 +103,39 @@ export function countLines(rows: PlaceStockRow[]): DraftLine[] {
   );
 }
 
+/** What lies in a store, by product and size. */
+export type Shelf = Record<string, Record<string, number>>;
+export function shelfOf(rows: PlaceStockRow[]): Shelf {
+  const shelf: Shelf = {};
+  for (const { item_id, size, qty } of rows) shelf[item_id] = { ...shelf[item_id], [size]: qty };
+  return shelf;
+}
+
+/** The count sheet of products: one line for each, with every size it has. */
+export function articleCountLines(rows: PlaceStockRow[]): DraftLine[] {
+  const items = new Map(rows.map(({ item_id, name, code, unit, sizes }) => [item_id, { id: item_id, name, code, unit, sizes: sizesOf(sizes) }]));
+  return [...items.values()].map((item) => newLine({ item, bySize: {} }));
+}
+
 const isTyped = (line: DraftLine) =>
   line.item !== null || [...Object.values(line.values), ...Object.values(line.bySize ?? {})].some((value) => value?.trim());
 
 const sizesTyped = ({ bySize = {} }: DraftLine) => Object.entries(bySize).filter(([, qty]) => toNumber(qty) !== 0);
+/** A counted zero says that there are none, so it is kept. */
+const sizesCounted = ({ bySize = {} }: DraftLine) => Object.entries(bySize).filter(([, qty]) => qty.trim());
 
 /** Lines worth sending. On a count sheet, an empty box means "not counted", so it is left out. */
-export function filledLines(lines: DraftLine[], kind: DocumentKind): DraftLine[] {
-  if (kind.lineColumns.includes('counted')) return lines.filter((line) => line.values.counted?.trim());
-  return lines.filter(isTyped);
+export function filledLines(lines: DraftLine[], kind: DocumentKind, isFromOrder = false): DraftLine[] {
+  if (kind.lineColumns.includes('counted')) return lines.filter((line) => (line.bySize ? sizesCounted(line).length > 0 : line.values.counted?.trim()));
+  // A product of an order that is left empty stays for another day.
+  return lines.filter((line) => isTyped(line) && !(isFromOrder && line.bySize && sizesTyped(line).length === 0));
 }
 
-export function requestLines(lines: DraftLine[]): object[] {
+export function requestLines(lines: DraftLine[], isCount = false): object[] {
   return lines.flatMap((line): object[] => {
     const { item, values, parentLine } = line;
     if (!line.bySize) return [{ item_id: item?.id, parent_line: parentLine, ...values }];
+    if (isCount) return sizesCounted(line).map(([size, counted]) => ({ item_id: item?.id, size, counted, rate: values.rate }));
     return sizesTyped(line).map(([size, qty]) => ({ item_id: item?.id, size, qty, rate: values.rate }));
   });
 }
@@ -129,6 +150,7 @@ export function lineProblem(lines: DraftLine[], kind: DocumentKind): string | nu
   if (lines.length === 0) return kind.lineColumns.includes('counted') ? 'Enter at least one counted quantity' : `Add at least one ${what}`;
   const index = lines.findIndex((line) => !line.item);
   if (index >= 0) return `Line ${index + 1}: choose the ${what}`;
+  if (kind.lineColumns.includes('counted')) return null;
   const empty = lines.find((line) => line.bySize && lineQuantity(line) === 0);
   return empty ? `Enter how many of ${empty.item?.name}` : null;
 }

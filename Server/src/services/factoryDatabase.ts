@@ -7,7 +7,7 @@ import type { OrganizationScope } from '../utils/requestScope.js';
 import { ServiceError, resolvePage } from '../utils/serviceHelpers.js';
 import { fail, type Row } from './factoryInput.js';
 
-const MIGRATION = 'the files 107 to 111, in order,';
+const MIGRATION = 'the files 107 to 113, in order,';
 
 export function databaseProblem(error: DatabaseError): unknown {
   if (error.code === 'P0002') return new ServiceError(error.message, 404);
@@ -28,6 +28,8 @@ export function organizationOf(scope: OrganizationScope): string {
 
 export type Named = { id: string; name: string };
 
+export type PartyRow = Named & { gstin?: string; state_code?: string; address?: string; phone?: string };
+
 export interface SetupRow {
   settings: { id: string; version: number; data: FactorySettings } | null;
   places: Named[];
@@ -36,8 +38,8 @@ export interface SetupRow {
   job_workers: Named[];
   /** Logins a worker can be linked to. */
   employees: Named[];
-  suppliers: Named[];
-  customers: Named[];
+  suppliers: PartyRow[];
+  customers: PartyRow[];
 }
 
 export const readSetup = (org: string) => call<SetupRow>('fn_fac_setup', { p_org: org });

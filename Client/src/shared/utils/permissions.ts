@@ -219,6 +219,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   manage_factory_store: 'Buy, receive, issue and count material, send and receive job work, and see its rates',
   manage_factory_production: 'Enter the work done at each stage, without rates',
   manage_factory_orders: 'Manage products, customer orders, work orders and workers, and see their rates',
+  manage_factory_dispatch: 'Send goods, take returns, and make bills and credit notes',
   manage_factory_wages: 'See what each worker earned, and close and pay wages',
   manage_factory: 'Change factory settings, stores and stages, and cancel papers',
 }

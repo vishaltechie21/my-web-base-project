@@ -10,11 +10,14 @@ import type {
   FactorySetup,
   FactoryStockPage,
   ImportResult,
+  ItemKind,
   MasterKindKey,
   OpenWages,
+  Party,
   PartyType,
   PlaceStockRow,
 } from '@factory/factoryTypes';
+import type { BillPreview, FactoryReports } from '@factory/billTypes';
 import { createApiClient, toQueryString } from './apiClient';
 
 const { request, send } = createApiClient('factory');
@@ -24,12 +27,13 @@ export const factoryApi = {
   setup: () => request<FactorySetup>('/setup'),
   saveSettings: (body: object) => send<FactorySetup>('PUT', '/settings', body),
   /** A supplier or a customer. Both are kept in Accounts. */
-  createParty: (type: PartyType, body: { name: string }) => send<{ id: string; name: string }>('POST', `/${type}s`, body),
+  createParty: (type: PartyType, body: { name: string }) => send<Party>('POST', `/${type}s`, body),
+  saveParty: (type: PartyType, id: string, body: object) => send<Party>('PUT', `/${type}s/${id}`, body),
 
   board: () => request<FactoryBoard>('/board'),
   stock: (query: FactoryQuery) => request<FactoryStockPage>(`/stock${toQueryString(query)}`),
   stockLedger: (id: string, query: FactoryQuery) => request<FactoryLedger>(`/stock/${id}${toQueryString(query)}`),
-  placeStock: (placeId: string) => request<PlaceStockRow[]>(`/stock/place/${placeId}`),
+  placeStock: (placeId: string, kind: ItemKind) => request<PlaceStockRow[]>(`/stock/place/${placeId}?kind=${kind}`),
 
   masters: (kind: MasterKindKey, query: FactoryQuery) =>
     request<FactoryPage<FactoryMaster>>(`/masters/${kind}${toQueryString(query)}`),
@@ -48,4 +52,11 @@ export const factoryApi = {
     send<FactoryDocument>('PUT', `/documents/${kind}/${id}`, body),
   cancelDocument: (kind: DocumentKindKey, id: string, reason: string) =>
     send<FactoryDocument>('POST', `/documents/${kind}/${id}/cancel`, { reason }),
+
+  /** The bill as it would be. Nothing is saved. */
+  previewBill: (kind: DocumentKindKey, id: string, query: FactoryQuery) => request<BillPreview>(`/documents/${kind}/${id}/bill${toQueryString(query)}`),
+  postBill: (kind: DocumentKindKey, id: string, body: object) => send<FactoryDocument>('POST', `/documents/${kind}/${id}/bill`, body),
+  cancelBill: (kind: DocumentKindKey, id: string, reason: string) => send<FactoryDocument>('POST', `/documents/${kind}/${id}/bill/cancel`, { reason }),
+
+  report: <Name extends keyof FactoryReports>(name: Name, query: FactoryQuery) => request<FactoryReports[Name]>(`/reports/${name}${toQueryString(query)}`),
 };

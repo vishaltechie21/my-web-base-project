@@ -24,6 +24,13 @@ const ORDERS: DataTableColumn<FactoryDocumentRow>[] = [
   { key: 'status', header: 'Status', cell: (row) => <StatusDotCell {...documentStatus(row)} /> },
 ];
 
+const SALES: DataTableColumn<FactoryDocumentRow>[] = [
+  { key: 'doc_no', header: 'Order', isTitle: true, cell: (row) => <><strong>{row.party}</strong><span className="block text-[11px] text-neutral-500">{row.doc_no}, {row.data.articles}</span></> },
+  { key: 'due_date', header: 'Deliver by', cell: (row) => formatDate(row.due_date) },
+  { key: 'progress', header: 'Sent', align: 'right', cell: (row) => `${Math.floor(row.progress)}%` },
+  { key: 'status', header: 'Status', cell: (row) => <StatusDotCell {...documentStatus(row)} /> },
+];
+
 const JOBS: DataTableColumn<FactoryDocumentRow>[] = [
   { key: 'doc_no', header: 'Challan', isTitle: true, cell: (row) => <><strong>{row.data.job_worker}</strong><span className="block text-[11px] text-neutral-500">{row.doc_no}, {row.data.articles}</span></> },
   { key: 'due_date', header: 'Back by', cell: (row) => formatDate(row.due_date) },
@@ -67,16 +74,19 @@ export default function FactoryBoardPage() {
       {isPending && <Loader embedded />}
       {board && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {board.stock_value !== undefined && <ModuleStatCard label="Stock value" value={formatMoney(board.stock_value)} icon="fa-solid fa-indian-rupee-sign" tone="teal" onClick={() => navigate('/factory/stock')} />}
             <ModuleStatCard label="Low materials" value={formatCount(board.materials.low)} icon="fa-solid fa-triangle-exclamation" tone="amber" onClick={() => navigate('/factory/stock?filter=low')} />
             <ModuleStatCard label="Open purchase orders" value={formatCount(board.orders.open)} icon="fa-solid fa-cart-shopping" tone="blue" onClick={() => navigate(DOCUMENT_PATHS.purchase_order)} />
             <ModuleStatCard label="Late purchase orders" value={formatCount(board.orders.late)} icon="fa-solid fa-clock" tone="rose" onClick={() => navigate(DOCUMENT_PATHS.purchase_order)} />
             <ModuleStatCard label="Open work orders" value={formatCount(board.work.open)} icon="fa-solid fa-clipboard-list" tone="blue" onClick={() => navigate(DOCUMENT_PATHS.work_order)} />
+            <ModuleStatCard label="Late customer orders" value={formatCount(board.sales.late)} icon="fa-solid fa-truck" tone="rose" onClick={() => navigate(`${DOCUMENT_PATHS.sales_order}?filter=late`)} />
+            <ModuleStatCard label="Bills to make" value={formatCount(board.to_bill)} icon="fa-solid fa-file-invoice" tone="amber" onClick={() => navigate(`${DOCUMENT_PATHS.dispatch}?filter=unbilled`)} />
             <ModuleStatCard label="Late work orders" value={formatCount(board.work.late)} icon="fa-solid fa-hourglass-end" tone="rose" onClick={() => navigate(DOCUMENT_PATHS.work_order)} />
           </div>
           <DataTable<Work> title="Work in progress" data={board.open_work} columns={work} onRowClick={(row) => navigate(documentLink('work_order', row.id))} emptyTitle="No open work orders" {...TABLE} />
           <div className="grid gap-4 xl:grid-cols-2">
+            <DataTable<FactoryDocumentRow> title="To send to customers" data={board.open_sales} columns={SALES} onRowClick={(row) => navigate(documentLink('sales_order', row.id))} emptyTitle="No open customer orders" {...TABLE} />
             {/* Only for a factory that sends work out. */}
             {board.jobs.all > 0 && <DataTable<FactoryDocumentRow> title="With job workers" data={board.open_jobs} columns={JOBS} onRowClick={(row) => navigate(documentLink('jobwork_out', row.id))} emptyTitle="Everything is back" {...TABLE} />}
             <DataTable<FactoryStockRow> title="Order soon" data={board.low_stock} columns={LOW} onRowClick={() => navigate('/factory/stock?filter=low')} emptyTitle="Nothing is low" {...TABLE} />

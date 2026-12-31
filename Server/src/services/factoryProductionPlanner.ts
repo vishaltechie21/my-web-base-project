@@ -15,7 +15,7 @@ const round3 = (value: number) => Number(value.toFixed(3));
 const sizeLabel = (size: string) => (size ? ` size ${size}` : '');
 
 /** Lines of products by size. The same size of a product may be there only once. */
-function articleLines(lines: LineInput[], hasRate: boolean): DocumentLine[] {
+export function articleLines(lines: LineInput[], hasRate: boolean, mayBeNone = false): DocumentLine[] {
   const seen = new Set<string>();
   return lines.map(({ number, source, item }) => {
     const size = text(source['size'], 20);
@@ -24,7 +24,7 @@ function articleLines(lines: LineInput[], hasRate: boolean): DocumentLine[] {
     if (seen.has(key)) fail(`${item.name}${sizeLabel(size)} is there twice`);
     seen.add(key);
     const qty = amount(source['qty'], `${item.name}${sizeLabel(size)}: quantity`);
-    if (qty === 0) fail(`${item.name}${sizeLabel(size)}: enter the quantity`);
+    if (qty === 0 && !mayBeNone) fail(`${item.name}${sizeLabel(size)}: enter the quantity`);
     return {
       line: number,
       item_id: item.id,
@@ -35,7 +35,7 @@ function articleLines(lines: LineInput[], hasRate: boolean): DocumentLine[] {
   });
 }
 
-const namesOf = (lines: LineInput[]) => [...new Set(lines.map(({ item }) => item.name))].join(', ').slice(0, 300);
+export const namesOf = (lines: LineInput[]) => [...new Set(lines.map(({ item }) => item.name))].join(', ').slice(0, 300);
 
 export const planSalesOrder = (lines: LineInput[]): Planned => ({
   lines: articleLines(lines, true),

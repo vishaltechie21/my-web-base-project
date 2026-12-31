@@ -1,7 +1,7 @@
 /** Rates and amounts are taken out on the server, so nobody can read them by looking behind the screen. */
 
 /** `user_id` is the login a worker is paid through. */
-const MONEY_KEYS = new Set(['rate', 'value', 'total_amount', 'stock_value', 'pay_amount', 'day_rate', 'user_id']);
+const MONEY_KEYS = new Set(['rate', 'value', 'total_amount', 'stock_value', 'pay_amount', 'day_rate', 'user_id', 'bill', 'against', 'billed']);
 
 /** Leaves out every rate and amount, for people who may see stock but not its cost. */
 function withoutMoney<T>(value: T): T {

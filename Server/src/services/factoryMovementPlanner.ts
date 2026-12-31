@@ -8,7 +8,8 @@
  */
 
 import { round2 } from '../utils/serviceHelpers.js';
-import { documentKind, type DocumentKind, type DocumentKindKey, type FactoryField } from '../config/factoryKinds.js';
+import { documentKind, isDocumentKind, type DocumentKind, type DocumentKindKey, type FactoryField } from '../config/factoryKinds.js';
+import { planDispatch, planProductCount, planSalesReturn } from './factoryDispatchPlanner.js';
 import { planJobWorkIn, planJobWorkOut } from './factoryJobWorkPlanner.js';
 import { planProduction, planSalesOrder, planWorkOrder } from './factoryProductionPlanner.js';
 import type { Recipe } from './factoryRecipe.js';
@@ -31,6 +32,7 @@ export interface PlanParent {
   doc_no: string;
   status: string;
   party_ledger_id: string | null;
+  doc_date?: string;
   lines: Array<{ line: number; item_id: string; qty: number; size?: string; rate?: number; done?: number; lot?: string; parent_line?: number }>;
   data?: Row;
 }
@@ -60,6 +62,8 @@ export interface PlannedMove {
   set_qty?: number;
   /** Take from the oldest lots first. */
   any_lot?: boolean;
+  /** Comes back from this dispatch, with the lot and cost it left with. */
+  return_of?: string;
   unit_cost?: number;
   /** Takes over the cost of everything that went out on the same paper. */
   absorb?: boolean;
@@ -112,7 +116,7 @@ function readLines(input: Row, items: Map<string, PlanItem>): LineInput[] {
   return lines.map((raw, index) => {
     const source = asRow(raw);
     const number = index + 1;
-    const item = items.get(String(source['item_id'])) ?? fail(`Line ${number}: choose the material`);
+    const item = items.get(String(source['item_id'])) ?? fail(`Line ${number}: choose the item`);
     if (!item.is_active) fail(`Line ${number}: ${item.name} is no longer in use`);
     return { number, source, item };
   });
@@ -128,6 +132,8 @@ const total = (lines: DocumentLine[]) => round2(lines.reduce((sum, { qty, rate =
 export interface Planned {
   lines: DocumentLine[];
   moves: PlannedMove[];
+  /** When it is not simply quantity times rate. */
+  total?: number;
   /** What it completes on the lines of its parent. */
   finishes?: Array<{ line: number; qty: number }>;
   /** Facts to keep on the paper. */
@@ -219,14 +225,16 @@ const planStockCount: Rule = (lines, placeId) => {
 };
 
 /** Papers whose lines are not simply items to choose, but come from the paper before. */
-type OwnRule = 'production' | 'jobwork_out' | 'jobwork_in' | 'wage_sheet';
+type OwnRule = 'production' | 'jobwork_out' | 'jobwork_in' | 'sales_return' | 'wage_sheet';
 const RULES: Record<Exclude<DocumentKindKey, OwnRule>, Rule> = {
   purchase_order: planPurchaseOrder,
   goods_receipt: planGoodsReceipt,
   material_issue: planMaterialIssue,
   stock_count: planStockCount,
+  product_count: planProductCount,
   sales_order: planSalesOrder,
   work_order: planWorkOrder,
+  dispatch: planDispatch,
 };
 
 function planLines(kind: DocumentKindKey, input: Row, placeId: string, context: PlanContext): Planned {
@@ -237,6 +245,8 @@ function planLines(kind: DocumentKindKey, input: Row, placeId: string, context: 
       return planJobWorkOut(input, itemIdsOf(input).length > 0 ? readLines(input, context.items) : [], placeId, context);
     case 'jobwork_in':
       return planJobWorkIn(input, context);
+    case 'sales_return':
+      return planSalesReturn(input, placeId, context);
     case 'wage_sheet':
       return fail('Wages are closed on their own page');
     default:
@@ -259,7 +269,8 @@ export function planDocument(kind: DocumentKindKey, input: Row, context: PlanCon
   const { parent } = context;
   if (parent && parent.kind !== definition.parent) fail(`A ${definition.label.toLowerCase()} cannot be made from ${parent.doc_no}`);
   if (parent?.status === 'cancelled') fail(`${parent.doc_no} is cancelled`);
-  if (parent?.status === 'done') fail(`${parent.doc_no} is closed. Open it again, or enter this without an order.`);
+  // Goods come back from a dispatch that is done, so only orders have to be open.
+  if (parent?.status === 'done' && isDocumentKind(parent.kind) && documentKind(parent.kind).isOrder) fail(`${parent.doc_no} is closed. Open it again, or enter this without an order.`);
 
   // A work order remembers its customer, but nobody has to choose one.
   let partyId = definition.party ? null : (parent?.party_ledger_id ?? null);
@@ -275,6 +286,7 @@ export function planDocument(kind: DocumentKindKey, input: Row, context: PlanCon
   if (definition.hasPlace && !context.placeIds.has(placeId)) fail('Choose the store');
 
   const docDate = pastDate(input['doc_date']);
+  if (kind === 'sales_return' && parent?.doc_date && docDate < parent.doc_date) fail(`This is before the goods were sent on ${parent.doc_no}`);
   const dueDate = dueDateOf(definition, input['due_date'], docDate);
   const planned = planLines(kind, input, placeId, context);
   return {
@@ -288,11 +300,11 @@ export function planDocument(kind: DocumentKindKey, input: Row, context: PlanCon
       party_ledger_id: partyId,
       parent_id: parent?.id ?? null,
       total_qty: planned.lines.reduce((sum, { qty }) => sum + qty, 0),
-      total_amount: total(planned.lines),
+      total_amount: planned.total ?? total(planned.lines),
       lines: planned.lines,
       finishes: planned.finishes ?? [],
       // More may be made than was ordered, but never may more come back than was sent.
-      tolerance: kind === 'jobwork_in' ? 0 : context.tolerance,
+      tolerance: kind === 'jobwork_in' || kind === 'sales_return' ? 0 : context.tolerance,
       order_tolerance: context.tolerance,
       data: { ...fieldValues(context.fields, input['data']), ...(definition.hasPlace ? { place_id: placeId } : {}), ...planned.data },
     },

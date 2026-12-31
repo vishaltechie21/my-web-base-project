@@ -25,7 +25,8 @@ export interface FactoryNavSection {
 
 type PermissionCheck = (permission: OrganizationPermission) => boolean
 
-const VIEW: OrganizationPermission[] = ['access_factory', 'manage_factory_store', 'manage_factory_production', 'manage_factory_orders', 'manage_factory_wages', 'manage_factory']
+const VIEW: OrganizationPermission[] = ['access_factory', 'manage_factory_store', 'manage_factory_production', 'manage_factory_orders', 'manage_factory_dispatch', 'manage_factory_wages', 'manage_factory']
+const DISPATCH: OrganizationPermission[] = ['manage_factory_dispatch', 'manage_factory']
 const WAGES: OrganizationPermission[] = ['manage_factory_wages', 'manage_factory']
 const MANAGE: OrganizationPermission[] = ['manage_factory']
 
@@ -42,6 +43,7 @@ export const FACTORY_NAV: FactoryNavSection[] = [
       { to: '/factory/goods-receipts', label: 'Goods Receipts', shortcut: 'F5', icon: 'fa-solid fa-truck-ramp-box', end: true, permissions: VIEW, keywords: 'grn receive inward' },
       { to: '/factory/material-issues', label: 'Material Issues', shortcut: 'F6', icon: 'fa-solid fa-dolly', end: true, permissions: VIEW, keywords: 'outward department consume' },
       { to: '/factory/stock-counts', label: 'Stock Counts', icon: 'fa-solid fa-clipboard-check', end: true, permissions: VIEW, keywords: 'physical verification adjust' },
+      { to: '/factory/product-counts', label: 'Product Counts', icon: 'fa-solid fa-list-check', end: true, permissions: VIEW, keywords: 'finished goods opening stock physical' },
     ],
   },
   {
@@ -50,9 +52,20 @@ export const FACTORY_NAV: FactoryNavSection[] = [
     shortLabel: 'Making',
     icon: 'fa-solid fa-industry',
     items: [
-      { to: '/factory/customer-orders', label: 'Customer Orders', icon: 'fa-solid fa-file-signature', end: true, permissions: VIEW, keywords: 'sales order so buyer' },
       { to: '/factory/work-orders', label: 'Work Orders', icon: 'fa-solid fa-clipboard-list', end: true, permissions: VIEW, keywords: 'job card wip plan' },
       { to: '/factory/production', label: 'Work Done', icon: 'fa-solid fa-hammer', end: true, permissions: VIEW, keywords: 'production entry cutting stitching stage reject rework' },
+    ],
+  },
+  {
+    id: 'selling',
+    title: 'SELLING',
+    shortLabel: 'Selling',
+    icon: 'fa-solid fa-file-invoice',
+    items: [
+      { to: '/factory/customer-orders', label: 'Customer Orders', icon: 'fa-solid fa-file-signature', end: true, permissions: VIEW, keywords: 'sales order so buyer' },
+      { to: '/factory/dispatches', label: 'Dispatches and Bills', icon: 'fa-solid fa-truck', end: true, permissions: VIEW, keywords: 'send goods gst invoice tax bill delivery challan packing carton' },
+      { to: '/factory/sales-returns', label: 'Sales Returns', icon: 'fa-solid fa-rotate-left', end: true, permissions: VIEW, keywords: 'credit note came back damaged' },
+      { to: '/factory/reports', label: 'Factory Reports', icon: 'fa-solid fa-chart-column', end: true, permissions: DISPATCH, keywords: 'tally export gst hsn gstr ca cost per pair profit' },
     ],
   },
   {

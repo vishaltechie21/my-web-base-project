@@ -1,22 +1,34 @@
 /** Lines of products: one product in one colour, with a box for each size. */
 import { Button, Input } from '@shared/components/ui';
-import { formatCount, formatMoney } from '@shared/utils/formatters';
-import { lineAmount, lineQuantity, newLine, type DraftLine } from '../documentDraft';
+import { cn } from '@shared/utils/cn';
+import { formatCount, formatMoney, toNumber } from '@shared/utils/formatters';
+import { lineAmount, lineQuantity, newLine, type DraftLine, type Shelf } from '../documentDraft';
 import MaterialPicker from './MaterialPicker';
+
+function StockNote({ inStock, asked, isCount }: { inStock: number; asked: number; isCount: boolean }) {
+  return <span className={cn('block text-center text-[11px]', !isCount && asked > inStock ? 'font-semibold text-rose-700' : 'text-neutral-500')}>{formatCount(inStock)} here</span>;
+}
 
 export default function ArticleLines({
   lines,
   hasRate,
   isSingle,
+  isCount = false,
   fromOrder,
+  shelf,
+  rateLabel = 'Rate',
   onChange,
 }: {
   lines: DraftLine[];
   hasRate: boolean;
   /** A work order is for one product only. */
   isSingle: boolean;
+  isCount?: boolean;
   /** The product comes from an order, so only the quantities can change. */
   fromOrder: boolean;
+  /** What is in the store, shown under each size. */
+  shelf?: Shelf;
+  rateLabel?: string;
   onChange: (change: (lines: DraftLine[]) => DraftLine[]) => void;
 }) {
   const patch = (key: number, change: Partial<DraftLine>) =>
@@ -62,17 +74,18 @@ export default function ArticleLines({
                         value={bySize[size] ?? ''}
                         onChange={(event) => patch(line.key, { bySize: { ...bySize, [size]: event.target.value } })}
                       />
+                      {shelf && <StockNote inStock={shelf[item.id]?.[size] ?? 0} asked={toNumber(bySize[size])} isCount={isCount} />}
                     </label>
                   ))}
                   {hasRate && (
                     <label className="w-24">
-                      <span className="block text-[11px] text-neutral-500">Rate</span>
+                      <span className="block text-[11px] text-neutral-500">{rateLabel}</span>
                       <Input
                         type="number"
                         min={0}
                         step="any"
                         inputMode="decimal"
-                        aria-label={`Rate on line ${index + 1}`}
+                        aria-label={`${rateLabel} on line ${index + 1}`}
                         value={values.rate ?? ''}
                         onChange={(event) => patch(line.key, { values: { ...values, rate: event.target.value } })}
                       />

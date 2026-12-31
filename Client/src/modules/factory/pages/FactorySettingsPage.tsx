@@ -7,6 +7,7 @@ import { factoryApi } from '@shared/api/factoryApi';
 import { errorMessage } from '@shared/utils/errorMessage';
 import type { FactoryField, FactorySettings, SettingList } from '../factoryTypes';
 import { useFactorySetup, useSetupUpdate } from '../factoryQueries';
+import GstSettingsSection, { type DraftGst } from '../components/GstSettingsSection';
 
 const LISTS: Array<{ key: SettingList; label: string }> = [
   { key: 'units', label: 'Units' },
@@ -36,6 +37,12 @@ const draftFields = (settings: FactorySettings) =>
     Object.entries(settings.fields).map(([kind, fields]) => [kind, fields.map((field): DraftField => ({ ...field, choices: toLines(field.options) }))]),
   );
 
+const draftGst = ({ gst }: FactorySettings): DraftGst => ({
+  scheme: gst.scheme ?? '',
+  gstin: gst.gstin,
+  rules: gst.rules.map(({ from, rate, upto, rate_above }) => ({ from, rate: String(rate), upto: String(upto ?? ''), rate_above: String(rate_above ?? '') })),
+});
+
 export default function FactorySettingsPage() {
   const { settings, settings_version, masters, documents } = useFactorySetup();
   const updateSetup = useSetupUpdate();
@@ -44,6 +51,7 @@ export default function FactorySettingsPage() {
   const [lists, setLists] = useState(() => Object.fromEntries(LISTS.map(({ key }) => [key, toLines(saved[key])])));
   const [tolerance, setTolerance] = useState(String(saved.receive_tolerance ?? 0));
   const [fields, setFields] = useState(() => draftFields(saved));
+  const [gst, setGst] = useState(() => draftGst(saved));
   const [kind, setKind] = useState('material');
   const current = fields[kind] ?? [];
 
@@ -52,6 +60,8 @@ export default function FactorySettingsPage() {
       factoryApi.saveSettings({
         version: settings_version,
         receive_tolerance: tolerance,
+        // Left out until it is chosen, because the other settings can be saved without it.
+        ...(gst.scheme && { gst }),
         ...Object.fromEntries(LISTS.map(({ key }) => [key, fromLines(lists[key])])),
         fields: Object.fromEntries(
           Object.entries(fields).map(([name, list]) => [name, list.map(({ choices, ...field }) => ({ ...field, options: fromLines(choices) }))]),
@@ -60,7 +70,9 @@ export default function FactorySettingsPage() {
     onSuccess: (setup) => {
       toast.success('Settings saved');
       updateSetup(() => setup);
-      if (setup.settings) setFields(draftFields(setup.settings));
+      if (!setup.settings) return;
+      setFields(draftFields(setup.settings));
+      setGst(draftGst(setup.settings));
     },
   });
 
@@ -86,13 +98,14 @@ export default function FactorySettingsPage() {
             ))}
           </div>
         </FormSection>
-        <FormSection title="Receiving and making">
+        <FormSection title="Receiving, making and sending">
           <FormGrid columns={2}>
             <FormField label="Extra allowed on an order (%)" hint="0 means never more than ordered">
               <Input type="number" min={0} max={100} step="any" value={tolerance} onChange={(event) => setTolerance(event.target.value)} />
             </FormField>
           </FormGrid>
         </FormSection>
+        <GstSettingsSection value={gst} onChange={setGst} />
         <FormSection title="Your own fields" description="Shown on the form, in lists and on paper.">
           <FormField label="Fields of" className="max-w-xs">
             <Select value={kind} options={Object.entries({ ...masters, ...documents }).map(([value, { plural }]) => ({ value, label: plural }))} onChange={(event) => setKind(event.target.value)} />

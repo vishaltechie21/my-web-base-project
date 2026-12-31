@@ -5,12 +5,13 @@
 
 import { supabase } from '../config/database.js';
 import { DOCUMENT_KINDS, MASTER_KINDS, masterKind, type FactoryPermission, type MasterKindKey } from '../config/factoryKinds.js';
-import { FACTORY_TEMPLATES } from '../config/factoryTemplates.js';
+import { FACTORY_TEMPLATES, gstOf } from '../config/factoryTemplates.js';
+import { GST_STATES } from '../config/gstStates.js';
 import type { OrganizationScope } from '../utils/requestScope.js';
 import { ServiceError, hasOwn, paginate, sanitizeSearch, type PaginatedResult } from '../utils/serviceHelpers.js';
 import { AccountsService } from './accountsService.js';
-import { byId, call, databaseProblem, mastersById, namesById, organizationOf, pageOf, readSetup, type Named } from './factoryDatabase.js';
-import { asRow, fail, fieldsOf, importRows, masterRow, partyRow, pastDate, settingsFrom, text, uuid, type Row } from './factoryInput.js';
+import { byId, call, databaseProblem, mastersById, namesById, organizationOf, pageOf, readSetup, type Named, type PartyRow } from './factoryDatabase.js';
+import { asRow, fail, fieldsOf, importRows, masterRow, partyDetails, partyRow, pastDate, settingsFrom, text, uuid, type Row } from './factoryInput.js';
 import { coloursFrom, recipeFrom, recipeItemIds, sizesOf, type NamedItem } from './factoryRecipe.js';
 
 const FIRST_STORE = 'Main store';
@@ -31,10 +32,11 @@ export class FactorySetupService {
       ...lists,
       // Only needed to link a worker to a login, which is about wages.
       employees: seesWages ? employees : [],
-      settings: settings?.data ?? null,
+      settings: settings ? { ...settings.data, gst: gstOf(settings.data) } : null,
       settings_version: settings?.version ?? 0,
       masters: MASTER_KINDS,
       documents: DOCUMENT_KINDS,
+      states: Object.entries(GST_STATES).map(([code, name]) => ({ code, name })),
       factory_types: Object.entries(FACTORY_TEMPLATES).map(([key, { label }]) => ({ key, label })),
     };
   }
@@ -75,7 +77,8 @@ export class FactorySetupService {
   /** Suppliers and customers live in Accounts, so what is owed is kept in one place. */
   static async createParty(scope: OrganizationScope, type: 'supplier' | 'customer', input: Row) {
     const organizationId = organizationOf(scope);
-    const party = partyRow(input);
+    const { address, phone, ...party } = partyRow(input);
+    const details = { ...party, metadata: { ...(address ? { address } : {}), ...(phone ? { phone } : {}) } };
     const setup = await readSetup(organizationId);
     const known = (type === 'supplier' ? setup.suppliers : setup.customers).find(({ name }) => name.toLowerCase() === party.name.toLowerCase());
     if (known) throw new ServiceError(`${known.name} is already in the list`, 409);
@@ -83,16 +86,26 @@ export class FactorySetupService {
       const { id, name } = await AccountsService.createLedger(
         { organizationId, actorId: scope.actorId },
         type === 'supplier'
-          ? { ...party, category: 'liability', type: 'vendor', opening_balance_type: 'CR' }
-          : { ...party, category: 'asset', type: 'customer', opening_balance_type: 'DR' }
+          ? { ...details, category: 'liability', type: 'vendor', opening_balance_type: 'CR' }
+          : { ...details, category: 'asset', type: 'customer', opening_balance_type: 'DR' }
       );
-      return { id, name };
+      return { ...party, id, name, address, phone };
     } catch (error) {
       if (error instanceof ServiceError && error.status === 409) {
         throw new ServiceError(`Accounts already has a ledger called ${party.name}`, 409);
       }
       throw error;
     }
+  }
+
+  /** What a bill needs: GSTIN, state and address. The name is changed in Accounts. */
+  static updateParty(scope: OrganizationScope, type: 'supplier' | 'customer', id: string, input: Row) {
+    return call<PartyRow>('fn_fac_save_party', {
+      p_org: organizationOf(scope),
+      p_id: uuid(id, `Choose the ${type}`),
+      p_type: type === 'supplier' ? 'vendor' : 'customer',
+      p_row: partyDetails(input),
+    });
   }
 
   // --- Lists: materials, stores, products, stages, workers -------------------
