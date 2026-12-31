@@ -18,7 +18,7 @@
  *
  * Every query is tenant-scoped on organization_id and list endpoints are
  * paginated. Stock levels for a page of items come from the trigger-maintained
- * rollup on `hms_inventory_items` (migration 098) in the SAME query as the
+ * rollup on `hms_inventory_items` (old migration 098) in the SAME query as the
  * items -- never a second pass over batches, and never one query per item.
  * Those rollup columns are derived data owned by the trigger: this service
  * reads them and never writes them.
@@ -60,7 +60,7 @@ export type HospitalScope = OrganizationScope;
 export { resolveOrganizationScope as resolveHospitalScope };
 
 /** Where the counter's tables and functions come from. */
-export const COUNTER_MIGRATION = '103_hospital_pharmacy_counter.sql';
+export const COUNTER_MIGRATION = 'migrations_old/103_hospital_pharmacy_counter.sql';
 
 export function requireOrganizationId(scope: HospitalScope): string {
   if (!scope.organizationId) {
@@ -102,7 +102,7 @@ const ITEM_SORT_COLUMNS: readonly string[] = [
   'name',
   'category',
   'reorder_level',
-  // Rollup columns from migration 098, both index-served.
+  // Rollup columns from old migration 098, both index-served.
   'total_quantity',
   'nearest_expiry',
   'created_at',
@@ -253,7 +253,7 @@ export interface HmsExpiringBatch extends HmsInventoryBatch {
 
 /**
  * An item row as it comes back from Postgres. `total_quantity`, `batch_count`
- * and `nearest_expiry` are the rollup columns added by migration 098 and kept
+ * and `nearest_expiry` are the rollup columns added by old migration 098 and kept
  * current by trg_hms_batch_stock_rollup. They are DERIVED: this service reads
  * them and never writes them. They are optional here only so the code degrades
  * to zeroes rather than NaN if read against a database without 098 applied.
@@ -296,7 +296,7 @@ interface FefoBatch {
 
 /**
  * Turns a stored item row into the `HmsInventoryItemWithStock` contract. The
- * three stock figures come straight off the row (migration 098's rollup);
+ * three stock figures come straight off the row (old migration 098's rollup);
  * only `stock_status` is derived, because it depends on today's date and on
  * reorder_level, which is a per-item policy rather than a stock fact.
  */
@@ -612,7 +612,7 @@ export class HospitalPharmacyService {
 
   /**
    * Paginated item list carrying current total stock, batch count and nearest
-   * expiry. ONE query, whatever the page size: migration 098 keeps the rollup
+   * expiry. ONE query, whatever the page size: old migration 098 keeps the rollup
    * on the item row, so there is no second pass over batches and no N+1.
    */
   static async listItems(
@@ -647,7 +647,7 @@ export class HospitalPharmacyService {
     // withStockStatus() applies when it derives the value for display
     // (out_of_stock > expired > low_stock > in_stock), or the filter would
     // disagree with the badge beside it. Every branch is expressible against
-    // migration 098's columns, so this stays one database query.
+    // old migration 098's columns, so this stays one database query.
     if (
       filters.stockStatus !== undefined &&
       filters.stockStatus !== null &&
@@ -783,13 +783,13 @@ export class HospitalPharmacyService {
    * Items at or below their reorder level, worst shortfall first.
    *
    * Both the filter and the ordering are stored generated columns
-   * (`is_low_stock`, `stock_deficit`) added by migration 098, precisely so the
+   * (`is_low_stock`, `stock_deficit`) added by old migration 098, precisely so the
    * database can do this work: one query, filtered, sorted and paged by
    * Postgres, served by idx_hms_inventory_items_low_stock. Nothing is loaded
    * that the caller did not ask for, and the ordering is correct across page
    * boundaries rather than only within a page.
    *
-   * Requires migration 098. Without it this query errors on the unknown
+   * Requires old migration 098. Without it this query errors on the unknown
    * column rather than silently returning the wrong rows.
    */
   static async getLowStockItems(

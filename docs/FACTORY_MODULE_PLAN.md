@@ -88,7 +88,7 @@ For comparison, the Hospital module has 25 tables of its own.
 
 **Why not one or two tables?** Stock and wages are money. They need real number columns, "never below zero" checks and fast totals. JSON gives none of these safely. The balance is a separate table because adding up years of movements on every screen gets slower each month.
 
-The SQL is in migrations 107 to 113.
+The SQL is in old migrations 107 to 113.
 
 ### What is a column and what is `data`
 
@@ -313,13 +313,13 @@ Server/src/
   config/factoryTemplates.ts            starting settings of each type of factory
   config/gstStates.ts                   GST state codes
 
-Server/supabase/migrations/107_factory_core.sql     tables, saving, cancelling
-Server/supabase/migrations/108_factory_reads.sql    lists, stock and dashboard
-Server/supabase/migrations/109_factory_production.sql   products, work orders, production
-Server/supabase/migrations/110_factory_job_work.sql     challans and receipts
-Server/supabase/migrations/111_factory_wages.sql        wage sheets, salary and vouchers
-Server/supabase/migrations/112_factory_dispatch.sql     dispatches, returns and bills
-Server/supabase/migrations/113_factory_reports.sql      bill list and costs
+Server/supabase/migrations_old/107_factory_core.sql     tables, saving, cancelling
+Server/supabase/migrations_old/108_factory_reads.sql    lists, stock and dashboard
+Server/supabase/migrations_old/109_factory_production.sql   products, work orders, production
+Server/supabase/migrations_old/110_factory_job_work.sql     challans and receipts
+Server/supabase/migrations_old/111_factory_wages.sql        wage sheets, salary and vouchers
+Server/supabase/migrations_old/112_factory_dispatch.sql     dispatches, returns and bills
+Server/supabase/migrations_old/113_factory_reports.sql      bill list and costs
 ```
 
 ### One definition per document
@@ -429,7 +429,7 @@ The owner, or a Factory Manager, creates a login under Setup > Staff Logins. The
 
 - Server: `authorization/moduleActionMap.ts`, `roleEntitlementDefaults.ts`, `routeAuthorizers.ts`; mount in `server.ts` in the order given in `AGENT_COORDINATION.md`; `AccSourceModule` in `types/accounts.ts`.
 - Client: `vite.config.ts` and `tsconfig.app.json` (`@factory`), `app/routes/index.tsx`, `app/providers/module-context.ts` and `ModuleProvider.tsx`, `app/layout/AppLayout.tsx` with a sidebar, and the permission, feature and home-route files in `shared/utils`.
-- Plans: a `factory` add-on and a factory-only plan in `subscription_catalog`, the way migration 101 did it for Hospital.
+- Plans: a `factory` add-on and a factory-only plan in `subscription_catalog`, the way old migration 101 did it for Hospital.
 
 ## 9. Other factories, same tables
 
@@ -451,10 +451,10 @@ The first four were each tested from set-up to GST bill, with the stages above. 
 | Phase | Build | Finished when |
 |---|---|---|
 | **0. Safety** | Section 11 | All items closed |
-| **1. Stock and buying** (built, waiting for a real factory) | Migrations 107 and 108, shared clean-up, module registration, masters, purchase order, receipt, stock count, low stock, Excel import | A storekeeper enters a real week of purchases, and stock matches a physical count |
-| **2. Production** (built, waiting for a real factory) | Migration 109, styles, sales orders, work orders, production entry on phone, rejects and rework, board | One real order is followed from cutting to finished goods, and every pair is accounted for |
-| **3. Job work and wages** (built, waiting for a real factory) | Migrations 110 and 111, challans, return reminders, wage sheet, link to salary | One real week of wages matches the factory's own notebook |
-| **4. Dispatch and bill** (built, waiting for a CA) | Migrations 112 and 113, packing, dispatch, GST bill, returns, cost per pair, Tally export | A CA checks one month of bills and the export |
+| **1. Stock and buying** (built, waiting for a real factory) | Old migrations 107 and 108, shared clean-up, module registration, masters, purchase order, receipt, stock count, low stock, Excel import | A storekeeper enters a real week of purchases, and stock matches a physical count |
+| **2. Production** (built, waiting for a real factory) | Old migration 109, styles, sales orders, work orders, production entry on phone, rejects and rework, board | One real order is followed from cutting to finished goods, and every pair is accounted for |
+| **3. Job work and wages** (built, waiting for a real factory) | Old migrations 110 and 111, challans, return reminders, wage sheet, link to salary | One real week of wages matches the factory's own notebook |
+| **4. Dispatch and bill** (built, waiting for a CA) | Old migrations 112 and 113, packing, dispatch, GST bill, returns, cost per pair, Tally export | A CA checks one month of bills and the export |
 | **5. When customers ask** (built, without outside accounts) | No migration. More factory types, e-way bill details, box and carton labels with BIS details, entries without internet, WhatsApp by hand | A paying customer uses each part. The official WhatsApp and e-way bill connections are built when one needs them |
 
 **Start charging after phase 2.** Phases 1 and 2 already answer the first two daily questions.
@@ -463,7 +463,7 @@ The first four were each tested from set-up to GST bill, with the stages above. 
 
 Materials, stores, suppliers, purchase orders, goods receipts (several lots on one order line, rejects with a reason), material issues, stock counts, low stock, stock ledger, Excel import and export, printing, and each factory's own fields.
 
-**To turn it on:** run `Server/supabase/check_migrations.sql` to see which files are missing. The factory needs 090, 095 and 099. Then run migrations 107 and 108, then give the organization the `factory` feature or the `factory` add-on. Both catalog prices are 0 until you set them.
+**To turn it on:** run `Server/supabase/check_migrations.sql` to see which files are missing. The factory needs 090, 095 and 099. Then run old migrations 107 and 108, then give the organization the `factory` feature or the `factory` add-on. Both catalog prices are 0 until you set them.
 
 **Good to know**
 
@@ -476,7 +476,7 @@ Materials, stores, suppliers, purchase orders, goods receipts (several lots on o
 
 Products with colours, sizes, stages, piece rates and a recipe; customers and customer orders by size; work orders; production entry on a phone with good, "do again" and rejected; the work order's own page showing where every piece is; finished stock by size; work in progress on the dashboard; a printed job card.
 
-**To turn it on:** run migration 109 after 107 and 108. Then give people the new permissions.
+**To turn it on:** run old migration 109 after 107 and 108. Then give people the new permissions.
 
 **How it behaves**
 
@@ -495,7 +495,7 @@ Products with colours, sizes, stages, piece rates and a recipe; customers and cu
 
 Job workers; job work challans for pieces, material or both; receipts for what came back; reminders on the dashboard before the last day; stock lying with each job worker; daily wages; a wage sheet for any period; printed challan and wage sheet with room to sign.
 
-**To turn it on:** run migrations 110 and 111 together, after 107 to 109. Then give the new "Wages" permission to the accountant.
+**To turn it on:** run old migrations 110 and 111 together, after 107 to 109. Then give the new "Wages" permission to the accountant.
 
 **How job work behaves**
 
@@ -529,7 +529,7 @@ Dispatch from a customer order or without one, with cartons, transporter and veh
 
 **To turn it on**
 
-1. Run migrations 112 and 113, after 107 to 111.
+1. Run old migrations 112 and 113, after 107 to 111.
 2. Give the new "Send Goods and Make Bills" permission.
 3. In Factory Settings, say if the factory charges GST, and enter its GSTIN. Check the suggested rates with a CA.
 4. Enter the HSN code of every product. The print format "Factory Bills" has room for bank details and terms.
@@ -659,4 +659,4 @@ GST: [what a bill must show (CBIC, Rule 46)](https://taxinformation.cbic.gov.in/
 
 ## SQL
 
-The tables and functions are in `Server/supabase/migrations/107` to `113`. The checks are in `Server/supabase/tests/factory_*.sql`.
+The tables and functions are in `Server/supabase/migrations_old/107` to `113`. The checks are in `Server/supabase/tests/factory_*.sql`.

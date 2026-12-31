@@ -1,6 +1,6 @@
 # Unified Accounts Module Plan — Integrating CRM, HRMS & Hospital (HMS)
 
-> **Goal:** Turn Vishray's Accounts module (`Client/src/modules/accounts/` + `095_accounts_module_core_schema.sql`) into the **single source of financial truth** connected to **CRM (Real Estate)**, **HRMS (Payroll & Workforce)**, and **Hospital Management (HMS)** — backed by verified Indian accounting, GST, TDS (incl. Budget 2025 updates), and RERA rules.
+> **Goal:** Turn Vishray's Accounts module (`Client/src/modules/accounts/` + `migrations_old/095_accounts_module_core_schema.sql`) into the **single source of financial truth** connected to **CRM (Real Estate)**, **HRMS (Payroll & Workforce)**, and **Hospital Management (HMS)** — backed by verified Indian accounting, GST, TDS (incl. Budget 2025 updates), and RERA rules.
 
 ---
 
@@ -8,9 +8,9 @@
 
 | Module | What Already Exists | Exact Integration Gap |
 | --- | --- | --- |
-| **Accounts** (`095_accounts_module_core_schema.sql`) | 7 lean Postgres tables: `acc_ledgers`, `acc_vouchers`, `acc_voucher_lines`, `acc_bill_allocations`, `acc_bank_transactions`, `acc_configurations`, `acc_audit_logs` (MCA Rule 3(1)). Tally-style sidebar in [AccountsSidebarNav.tsx](file:///d:/coding%20projects/my-web-base-project/Client/src/app/layout/AccountsSidebarNav.tsx) & routes in [accounts.routes.tsx](file:///d:/coding%20projects/my-web-base-project/Client/src/app/routes/accounts.routes.tsx). | **No `/api/accounts` backend exists yet.** `AccountsDashboard.tsx` and `VoucherListPage.tsx` use mock arrays, and ~10 sidebar sections reuse the same generic `VoucherListPage`. **No dedicated pages** link to CRM, HRMS, or Hospital. |
+| **Accounts** (`migrations_old/095_accounts_module_core_schema.sql`) | 7 lean Postgres tables: `acc_ledgers`, `acc_vouchers`, `acc_voucher_lines`, `acc_bill_allocations`, `acc_bank_transactions`, `acc_configurations`, `acc_audit_logs` (MCA Rule 3(1)). Tally-style sidebar in [AccountsSidebarNav.tsx](file:///d:/coding%20projects/my-web-base-project/Client/src/app/layout/AccountsSidebarNav.tsx) & routes in [accounts.routes.tsx](file:///d:/coding%20projects/my-web-base-project/Client/src/app/routes/accounts.routes.tsx). | **No `/api/accounts` backend exists yet.** `AccountsDashboard.tsx` and `VoucherListPage.tsx` use mock arrays, and ~10 sidebar sections reuse the same generic `VoucherListPage`. **No dedicated pages** link to CRM, HRMS, or Hospital. |
 | **CRM (Real Estate)** (`leads`, `quotations`, `projects`, `deals`, `unit-release-requests`, `google-ads`, `facebookLeadAds`) | Lead `deal_value`, `quotations` + `quotation_items`, projects/units inventory, ad integrations. | No booking-to-ledger posting, no milestone/demand-letter ledger sync, no RERA 70/30 escrow split, no brokerage/194H tracking, no ad-spend expense sync. |
-| **HRMS & Payroll** (`091`, `092`, `096_consolidate_payroll_schema.sql`) | `payroll_settings`, `salary_components`, `salary_structures`, `employee_salary_assignments`, `payroll_runs` (`total_gross`, `total_deductions`, `total_contributions`, `total_net`), `payroll_run_employees`, `payroll_adjustments`, `employee_loans` (+ repayments JSONB), `payroll_audit_log`. | Approved/locked `payroll_runs` do **not** generate double-entry salary journals, statutory payable ledgers (PF/ESI/PT/TDS), loan recovery credits, reimbursement vouchers, or F&F settlement entries. |
+| **HRMS & Payroll** (`091`, `092`, `migrations_old/096_consolidate_payroll_schema.sql`) | `payroll_settings`, `salary_components`, `salary_structures`, `employee_salary_assignments`, `payroll_runs` (`total_gross`, `total_deductions`, `total_contributions`, `total_net`), `payroll_run_employees`, `payroll_adjustments`, `employee_loans` (+ repayments JSONB), `payroll_audit_log`. | Approved/locked `payroll_runs` do **not** generate double-entry salary journals, statutory payable ledgers (PF/ESI/PT/TDS), loan recovery credits, reimbursement vouchers, or F&F settlement entries. |
 | **Hospital (HMS)** (`097`, `098`, [HOSPITAL_MODULE.md](file:///d:/coding%20projects/my-web-base-project/docs/HOSPITAL_MODULE.md)) | `hms_departments`, `hms_doctors` (extends `users`), `hms_patients` (separate from `users`), `hms_invoices` + `hms_invoice_items` (with `encounter_type`, `gst_rate`, `tax_amount`), `hms_payments` (`payment_method`, `is_refund`), `hms_inventory_batches` + `hms_stock_movements` (append-only FEFO ledger). | `hms_invoices` & `hms_payments` stay isolated inside HMS — they do **not** post to `acc_vouchers`/`acc_ledgers`. No TPA/insurance claim receivable split, no visiting-doctor TDS 194J payout flow, no pharmacy purchase-bill AP flow, no room-rent GST > ₹5,000/day rule. |
 
 ---
@@ -167,7 +167,7 @@ Keep all existing core pages (Dashboard, Vouchers, Sales, Purchase, Masters, Ban
 
 ## 6. Minimal Database Changes Needed (No Duplicate Tables!)
 
-Extend `095_accounts_module_core_schema.sql` with **one lean migration** (use `npm run migration:new -- accounts_cross_module_links` so numbering stays duplicate-free!):
+Extend `migrations_old/095_accounts_module_core_schema.sql` with **one lean migration** (use `npm run migration:new -- accounts_cross_module_links` so numbering stays duplicate-free!):
 
 1. **Idempotent Source-Link Columns on `public.acc_vouchers`:**
    - `source_module TEXT CHECK (source_module IN ('manual', 'crm', 'hrms', 'hospital')) NOT NULL DEFAULT 'manual'`

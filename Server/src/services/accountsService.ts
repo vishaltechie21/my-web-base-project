@@ -3,7 +3,7 @@
  *
  * All posting, balancing, numbering, period-lock checks, ledger balance updates,
  * and MCA Rule 3(1) audit snapshots execute atomically inside PostgreSQL RPCs
- * defined in migration 099_accounts_cross_module_links.sql.
+ * defined in migrations_old/099_accounts_cross_module_links.sql.
  */
 
 import { round2, sanitizeSearch, resolvePage, paginate, ServiceError } from '../utils/serviceHelpers.js';

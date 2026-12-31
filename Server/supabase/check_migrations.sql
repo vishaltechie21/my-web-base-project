@@ -1,5 +1,6 @@
 -- Which migration files has this database not seen yet? Only reads, changes nothing.
--- Paste it into the Supabase SQL editor. Run the files marked MISSING from top to bottom.
+-- Paste it into the Supabase SQL editor. Run the files marked MISSING from the
+-- folder migrations_old, from top to bottom. A new database uses the folder migrations instead, see README.md.
 -- Each file is known by one thing that only it creates. Files 091 to 093 are left out: 096 replaces them.
 WITH marks(file, kind, name, col) AS (VALUES
   ('090_subscription_v2_schema.sql', 'table', 'subscription_catalog', NULL),

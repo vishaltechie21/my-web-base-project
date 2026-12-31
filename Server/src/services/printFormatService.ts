@@ -28,7 +28,7 @@ export class PrintFormatError extends Error {
 }
 
 const TABLE = 'print_formats';
-const NOT_READY = 'Print formats are not set up yet. Run 101_print_formats.sql in Supabase first.';
+const NOT_READY = 'Print formats are not set up yet. Run migrations_old/101_print_formats.sql in Supabase first.';
 
 function isMissingTable(error: { code?: string }): boolean {
   return error.code === '42P01' || error.code === 'PGRST205';

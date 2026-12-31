@@ -191,7 +191,7 @@ VITE_APP_URL=http://localhost:5173
 
 ### 4. Database Setup
 1. Create a new Supabase project
-2. Run the database migration scripts
+2. Run the files of `Server/supabase/migrations` in order (see `Server/supabase/README.md`)
 3. Set up Row Level Security policies
 4. Configure authentication providers
 

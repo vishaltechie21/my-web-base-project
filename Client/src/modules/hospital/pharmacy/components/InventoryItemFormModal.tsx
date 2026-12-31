@@ -159,7 +159,7 @@ export default function InventoryItemFormModal({
       is_prescription_required: form.is_prescription_required,
       is_active: form.is_active,
     };
-    // Left out when untouched, so items can still be saved before migration 103.
+    // Left out when untouched, so items can still be saved before old migration 103.
     const barcode = form.barcode.trim() || null;
     const rack = form.rack_location.trim() || null;
     if (barcode !== (item?.barcode ?? null)) payload.barcode = barcode;

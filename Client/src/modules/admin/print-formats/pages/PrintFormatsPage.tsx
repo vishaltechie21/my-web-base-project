@@ -102,7 +102,7 @@ export default function PrintFormatsPage() {
 
       {data && !data.ready && (
         <p role="alert" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          Formats cannot be saved until <strong>101_print_formats.sql</strong> has been run in Supabase. Prints use the standard format until then.
+          Formats cannot be saved until <strong>migrations_old/101_print_formats.sql</strong> has been run in Supabase. Prints use the standard format until then.
         </p>
       )}
 

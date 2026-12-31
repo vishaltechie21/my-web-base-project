@@ -2,7 +2,7 @@
  * Hospital Management (HMS) -- pharmacy counter, suppliers, purchases and reports.
  *
  * Everything that moves stock and money together is one database function from
- * migration 103, so it is saved whole or not at all, in one round trip. This
+ * old migration 103, so it is saved whole or not at all, in one round trip. This
  * file checks who is asking, calls it, and puts refusals into plain words.
  */
 

@@ -59,7 +59,7 @@ const NOT_SET_UP = new Set(['42P01', '42703', '42883', 'PGRST202', 'PGRST204', '
 function check(error: { code?: string; message: string } | null): void {
   if (!error) return;
   if (error.code && NOT_SET_UP.has(error.code)) {
-    throw new ServiceError('Form 16 is not set up yet. Run 102_form16.sql in Supabase first.', 503);
+    throw new ServiceError('Form 16 is not set up yet. Run migrations_old/102_form16.sql in Supabase first.', 503);
   }
   throw new Error(error.message);
 }

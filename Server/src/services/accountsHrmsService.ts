@@ -2,7 +2,7 @@
  * Accounts <-> HRMS / Payroll Integration Service.
  *
  * Reads locked/approved payroll runs, statutory lines, employee loans, and
- * adjustments from HRMS tables (migration 096) and posts balanced, idempotent
+ * adjustments from HRMS tables (old migration 096) and posts balanced, idempotent
  * double-entry vouchers through AccountsService -> fn_acc_post_voucher RPC.
  */
 
