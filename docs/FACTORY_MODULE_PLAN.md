@@ -212,6 +212,7 @@ All under `/api/factory`. Every answer is `{ success, data }`, or `{ success, er
 | `GET /documents/:kind/:id/bill` | The bill as it would be, and what is missing. Saves nothing |
 | `POST /documents/:kind/:id/bill` · `/bill/cancel` | Make or cancel the bill in Accounts |
 | `GET /reports/bills` · `/tally` · `/costs` | Bills with an HSN summary; two files for Tally; cost and profit. At most a year at once |
+| `GET /staff` · `/staff/roles` · `POST` · `PUT /:id` · `POST /:id/password` | Staff logins of the factory. The same code serves `/api/hospital/staff` |
 
 ### Call budget
 
@@ -254,6 +255,8 @@ Client/src/modules/factory/
     FactoryStockPage.tsx
     FactorySettingsPage.tsx
     FactoryReportPage.tsx       bills for the CA, Tally files, cost and profit
+    FactoryStaffPage.tsx        staff logins, on the shared StaffLogins
+    FactoryTutorialsPage.tsx    help videos, on the shared TutorialLessons
   components/                   forms, lines, pickers, Excel import, stock ledger
     ProductForm.tsx             colours, sizes, stages and recipe
     ProductionForm.tsx          work done, made for a phone
@@ -278,7 +281,11 @@ Client/src/modules/factory/
   materialSheet.ts              reads the material Excel sheet
   factoryQueries.ts             every fetch and save hook
   factoryTypes.ts
+  factoryTutorials.ts           the help videos and their written steps
 Client/src/shared/api/factoryApi.ts
+Client/src/shared/components/staffLogins/   staff logins, shared with Hospital
+Client/src/shared/components/tutorials/     Tutorials page, shared with Hospital
+Client/public/tutorials/factory/            the videos and their preview pictures
 Client/src/app/routes/factory.routes.tsx
 
 Server/src/
@@ -299,6 +306,9 @@ Server/src/
   services/factoryTallyExport.ts        bills as Tally XML
   services/factoryMoney.ts              leaves out rates and amounts for people who may not see them
   services/factoryRecipe.ts             checks sizes, colours, stages and materials of a product
+  authorization/factoryStaffRoles.ts    the jobs a login can be made for
+  authorization/singleModuleAccess.ts   what a customer with one module may open
+  services/moduleStaffService.ts        staff logins of any module
   config/factoryKinds.ts                definition of every kind
   config/factoryTemplates.ts            starting settings of each type of factory
   config/gstStates.ts                   GST state codes
@@ -391,6 +401,29 @@ Use the same pattern as Hospital: `authz.factory.<action>` with `alwaysEnforce: 
 A storekeeper sees buying rates but not selling prices or piece rates. A planner sees selling prices and piece rates but not buying rates or stock value. A person with `dispatch` sees buying and selling prices, because they make both kinds of bill, but not costs, stock value or wages. A supervisor who enters work sees no money at all. Wage sheets, daily wages and the login of a worker are only sent to people with `wages`.
 
 Cost, wage and price values are removed **on the server** for people without permission. Hiding a column on screen is not enough.
+
+### Giving a customer only the factory
+
+The administrator can do it in two places:
+
+- **New customer:** Add Organization, plan "Factory Only". All seven factory permissions are ticked, and the CRM team step is left out.
+- **Customer you already have:** Organization Access, tick Factory, Save access. Choose single permissions there if needed.
+
+A customer with only Factory gets the factory screens, Accounts and support. The server refuses the other modules, also when somebody types their address. With a second module, both are open.
+
+### Staff logins
+
+The owner, or a Factory Manager, creates a login under Setup > Staff Logins. The job decides the permissions:
+
+| Job | Permissions besides `view` |
+|---|---|
+| Floor Supervisor | `produce` |
+| Store Keeper | `store` |
+| Production Planner | `orders` |
+| Dispatch and Billing | `dispatch` |
+| Wages Clerk | `wages` |
+| Factory Viewer | none |
+| Factory Manager | all; only the owner can create one |
 
 ### Places to register the module
 
@@ -542,6 +575,10 @@ No new table and no migration: everything is a setting, or a field in `data`.
 - The barcode is the product code and size. Scanning it to fill a dispatch is not built.
 - WhatsApp does not send by itself. That needs a WhatsApp Business account, approved texts, and a price for each message.
 - The GST rates for garments, furniture and electronics are from search results. A CA has to confirm them.
+
+### Tutorials
+
+Setup > Tutorials plays the help videos in `Client/public/tutorials/factory`, in the style of the hospital ones: Hinglish voice, English captions, demo data. The list is `factoryTutorials.ts`. A test checks that each video has its file and picture. When a screen changes a lot, record its video again.
 
 ### Tests for every phase
 

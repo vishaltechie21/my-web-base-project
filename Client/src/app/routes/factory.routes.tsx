@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import FactorySetupGate from '@factory/components/FactorySetupGate';
 import { FactoryAccessGuard } from './guards/FactoryAccessGuard';
 
@@ -9,13 +9,17 @@ const FactoryMasterPage = lazy(() => import('@factory/pages/FactoryMasterPage'))
 const FactoryReportPage = lazy(() => import('@factory/pages/FactoryReportPage'));
 const FactoryStockPage = lazy(() => import('@factory/pages/FactoryStockPage'));
 const FactorySettingsPage = lazy(() => import('@factory/pages/FactorySettingsPage'));
+const FactoryStaffPage = lazy(() => import('@factory/pages/FactoryStaffPage'));
+const FactoryTutorialsPage = lazy(() => import('@factory/pages/FactoryTutorialsPage'));
 
 // Each kind has its own `key`, so moving between two of them starts afresh.
 export default function FactoryRoutes() {
   return (
     <FactoryAccessGuard>
-      <FactorySetupGate>
-        <Routes>
+      <Routes>
+        {/* The videos can be watched before the factory is set up. */}
+        <Route path="/factory/tutorials" element={<FactoryTutorialsPage />} />
+        <Route element={<FactorySetupGate><Outlet /></FactorySetupGate>}>
           <Route path="/factory" element={<Navigate to="/factory/dashboard" replace />} />
           <Route path="/factory/dashboard" element={<FactoryBoardPage />} />
           <Route path="/factory/purchase-orders" element={<FactoryDocumentPage key="purchase_order" kind="purchase_order" />} />
@@ -39,9 +43,10 @@ export default function FactoryRoutes() {
           <Route path="/factory/workers" element={<FactoryMasterPage key="worker" kind="worker" />} />
           <Route path="/factory/job-workers" element={<FactoryMasterPage key="job_worker" kind="job_worker" />} />
           <Route path="/factory/stages" element={<FactoryMasterPage key="stage" kind="stage" />} />
+          <Route path="/factory/staff" element={<FactoryStaffPage />} />
           <Route path="/factory/settings" element={<FactorySettingsPage />} />
-        </Routes>
-      </FactorySetupGate>
+        </Route>
+      </Routes>
     </FactoryAccessGuard>
   );
 }

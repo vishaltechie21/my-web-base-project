@@ -6,7 +6,6 @@
  * state names because the patient fields pass their errors themselves.
  */
 import { z } from 'zod';
-import { validatePasswordLength } from '@shared/utils/inputSanitizers';
 import * as r from '@shared/validation/rules';
 
 const contact = z.object({
@@ -166,21 +165,6 @@ export const weeklyWindowSchema = (day: number) =>
       if (start && end && end <= start)
         r.issue(ctx, `end-${day}`, 'End time must be later than start time');
     });
-
-const password = z.string().superRefine((value, ctx) => {
-  const message = validatePasswordLength(value);
-  if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
-});
-
-export const staffLoginSchema = (isNew: boolean) =>
-  z.object({
-    'staff-role': r.chosen('Choose a role'),
-    'staff-name': r.required('Name', 120),
-    'staff-phone': r.optionalMobile,
-    ...(isNew ? { 'staff-email': r.email, 'staff-password': password } : {}),
-  });
-
-export const resetPasswordSchema = z.object({ 'staff-new-password': password });
 
 export const clinicalSchema = z.object({
   experience_years: r.number('Experience', { max: 80, integer: true, optional: true }),

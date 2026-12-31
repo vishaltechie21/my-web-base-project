@@ -1,5 +1,5 @@
 import type { CRMFeature, OrganizationPermission } from '@shared/types/user'
-import { CRM_FEATURES, HRMS_FEATURES, checkFeatureMatching, isHospitalOnly } from '@shared/utils/features'
+import { CRM_FEATURES, HRMS_FEATURES, checkFeatureMatching, singleModuleOf } from '@shared/utils/features'
 import { getAvailablePermissions, getPermissionsForFeature, isPermissionAvailableForFeatures } from '@shared/utils/permissions'
 import type { ManagedOrganization, OrganizationAccessInput } from '../api/organizationAdminApi'
 
@@ -141,7 +141,7 @@ export function closesOnSave(
   return (
     organization.blocked_permissions === null &&
     OPEN_UNTIL_SAVED.includes(feature) &&
-    !isHospitalOnly(organization.features as CRMFeature[]) &&
+    singleModuleOf(organization.features) === null &&
     !isModuleOn(access, feature)
   )
 }

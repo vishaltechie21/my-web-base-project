@@ -8,7 +8,10 @@
 import { Router } from 'express';
 import { FactoryController, documentGuard, masterGuard, reportGuard } from '../controllers/factoryController.js';
 import { authenticateJWT } from '../middleware/auth.js';
+import { FACTORY_STAFF } from '../authorization/factoryStaffRoles.js';
 import { authz } from '../authorization/routeAuthorizers.js';
+import { ModuleStaffService } from '../services/moduleStaffService.js';
+import { createStaffRouter } from './moduleStaff.js';
 
 const router = Router();
 const { view, store, dispatch, wages, buying, selling, manage } = authz.factory;
@@ -17,6 +20,7 @@ router.use(authenticateJWT);
 
 router.get('/setup', view, FactoryController.setup);
 router.put('/settings', manage, FactoryController.saveSettings);
+router.use('/staff', manage, createStaffRouter(new ModuleStaffService(FACTORY_STAFF)));
 router.post('/suppliers', store, FactoryController.createSupplier);
 router.put('/suppliers/:id', buying, FactoryController.updateSupplier);
 router.post('/customers', selling, FactoryController.createCustomer);

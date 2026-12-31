@@ -91,7 +91,9 @@ export const FACTORY_NAV: FactoryNavSection[] = [
       { to: '/factory/job-workers', label: 'Job Workers', icon: 'fa-solid fa-people-carry-box', end: true, permissions: VIEW, keywords: 'contractor outside fabricator' },
       { to: '/factory/stages', label: 'Stages', icon: 'fa-solid fa-diagram-next', end: true, permissions: VIEW, keywords: 'process department route' },
       { to: '/factory/stores', label: 'Stores', icon: 'fa-solid fa-warehouse', end: true, permissions: VIEW, keywords: 'godown location place' },
+      { to: '/factory/staff', label: 'Staff Logins', icon: 'fa-solid fa-id-badge', end: true, permissions: MANAGE, keywords: 'user password role permission access supervisor' },
       { to: '/factory/settings', label: 'Factory Settings', icon: 'fa-solid fa-gear', end: true, permissions: MANAGE, keywords: 'units categories fields' },
+      { to: '/factory/tutorials', label: 'Tutorials', icon: 'fa-solid fa-circle-play', end: true, permissions: VIEW, keywords: 'help video learn training' },
     ],
   },
 ]

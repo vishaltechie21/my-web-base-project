@@ -1,34 +1,34 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'react-toastify';
 import { FormField, Input, Modal } from '@shared/components/ui';
 import { FormActions } from '@shared/components/ui/FormActions';
-import {
-  hospitalStaffApi,
-  type HospitalStaffMember,
-  type HospitalStaffRole,
-} from '@shared/api/hospitalStaffApi';
+import type { StaffApi, StaffMember, StaffRole } from '@shared/api/staffApi';
 import { errorMessage } from '@shared/utils/formatters';
-import ClinicalProfileFields from '@hospital/doctors/components/ClinicalProfileFields';
-import {
-  clinicalFormToPayload,
-  EMPTY_CLINICAL_FORM,
-} from '@hospital/doctors/components/clinicalProfileForm';
 import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 import { Form } from '@shared/components/ui/FormLayout';
 import { useFormValidation } from '@shared/validation/useFormValidation';
-import { staffLoginSchema } from '@hospital/shared/validation/schemas';
+import { staffLoginSchema } from './staffLoginSchemas';
 
-const DOCTOR = 'doctor';
-
-interface StaffLoginFormProps {
+export interface StaffLoginFormProps {
+  api: StaffApi;
+  /** What the role decides, in one line. */
+  subtitle: string;
   /** Null creates a login, otherwise this one is edited. */
-  member: HospitalStaffMember | null;
-  roles: HospitalStaffRole[];
+  member: StaffMember | null;
+  roles: StaffRole[];
   onClose: () => void;
   onSaved: () => void;
+  /** A role that needs more than a login: its extra fields, and a role it stays for good. */
+  special?: {
+    role: string;
+    lockedHint: string;
+    fields: (saving: boolean) => ReactNode;
+    /** What to send for it, or null when a field is wrong and the person was told. */
+    payload: () => object | null;
+  };
 }
 
-export default function StaffLoginForm({ member, roles, onClose, onSaved }: StaffLoginFormProps) {
+export default function StaffLoginForm({ api, subtitle, member, roles, onClose, onSaved, special }: StaffLoginFormProps) {
   const [form, setForm] = useState({
     role: member?.role ?? '',
     name: member?.name ?? '',
@@ -36,29 +36,20 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
     phone: member?.phone ?? '',
     password: '',
   });
-  const [clinical, setClinical] = useState(EMPTY_CLINICAL_FORM);
   const [saving, setSaving] = useState(false);
 
-  const isNewDoctor = !member && form.role === DOCTOR;
+  const extra = !member && special?.role === form.role ? special : undefined;
   const patch = (changes: Partial<typeof form>) => setForm({ ...form, ...changes });
 
   const save = async () => {
     const { name, phone, role } = form;
     if (member) {
-      await hospitalStaffApi.update(member.id, { name, phone, role });
+      await api.update(member.id, { name, phone, role });
       return true;
     }
-
-
-    const profile = clinicalFormToPayload(clinical);
-    if (isNewDoctor && !profile.ok) {
-      toast.error(profile.error);
-      return false;
-    }
-    await hospitalStaffApi.create({
-      ...form,
-      ...(isNewDoctor && profile.ok ? { doctor: profile.payload } : {}),
-    });
+    const profile = extra ? extra.payload() : {};
+    if (!profile) return false;
+    await api.create(form, profile);
     return true;
   };
 
@@ -86,16 +77,15 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
     }
   };
 
-  // A doctor's appointments hang off their profile, so the role is fixed.
-  const roleOptions = member ? roles.filter((role) => role.key !== DOCTOR) : roles;
-  const roleLocked = member?.role === DOCTOR;
+  const roleOptions = member ? roles.filter((role) => role.key !== special?.role) : roles;
+  const roleLocked = member !== null && member.role === special?.role;
 
   return (
     <Modal
       isOpen
       onClose={onClose}
       title={member ? `Edit ${member.name}` : 'New staff login'}
-      subtitle="The role decides which hospital screens this person can open."
+      subtitle={subtitle}
       icon="fa-solid fa-id-badge"
       size="xl"
       disableDismiss={saving}
@@ -119,7 +109,7 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
             label="Role"
             htmlFor="staff-role"
             required
-            hint={roleLocked ? 'A doctor login keeps its role' : undefined}
+            hint={roleLocked ? special?.lockedHint : roles.find((role) => role.key === form.role)?.description}
           >
             {roleLocked ? (
               <Input id="staff-role" value={member.role_label} disabled />
@@ -184,19 +174,7 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
           )}
         </div>
 
-        {isNewDoctor && (
-          <section className="space-y-3 border-t border-neutral-200 pt-3">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-neutral-500">
-              Doctor profile
-            </h3>
-            <ClinicalProfileFields
-              value={clinical}
-              onChange={setClinical}
-              idPrefix="staff-doctor"
-              disabled={saving}
-            />
-          </section>
-        )}
+        {extra?.fields(saving)}
       </Form>
     </Modal>
   );

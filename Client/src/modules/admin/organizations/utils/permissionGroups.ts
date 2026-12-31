@@ -78,9 +78,9 @@ export interface PermissionTabContent {
  * The permission tabs a new organization with these modules is asked about.
  * Everything else is changed on its Access page.
  */
-export function permissionTabs(features: CRMFeature[], hospitalOnly: boolean): PermissionTabContent[] {
+export function permissionTabs(features: CRMFeature[], singleModule: boolean): PermissionTabContent[] {
   const tabs: PermissionTabContent[] = []
-  if (!hospitalOnly) {
+  if (!singleModule) {
     const team: PermissionGroup = {
       title: 'Team',
       icon: 'fas fa-users',

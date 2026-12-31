@@ -1,9 +1,9 @@
 import type { Request, Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
-import { HospitalStaffService, type StaffCaller } from '../services/hospitalStaffService.js';
+import type { ModuleStaffService, StaffCaller } from '../services/moduleStaffService.js';
 import { isServiceError } from '../utils/serviceHelpers.js';
 
-/** HTTP layer for /api/hospital/staff. */
+/** HTTP layer for the staff logins of a module: /api/hospital/staff, /api/factory/staff. */
 
 function readQuery(req: Request, name: string): string | undefined {
   const value = req.query[name];
@@ -49,19 +49,19 @@ function handle(handler: Handler) {
         res.status(error.status).json({ success: false, error: error.message });
         return;
       }
-      console.error('[HospitalStaffController] Unexpected error:', error);
+      console.error('[ModuleStaffController] Unexpected error:', error);
       res.status(500).json({ success: false, error: 'Internal server error' });
     }
   };
 }
 
-export const HospitalStaffController = {
+export const createStaffController = (service: ModuleStaffService) => ({
   roles: (_req: Request, res: Response): void => {
-    res.json({ success: true, data: HospitalStaffService.roles() });
+    res.json({ success: true, data: service.roles() });
   },
 
   list: handle(async (caller, req, res) => {
-    const result = await HospitalStaffService.list(caller.organizationId, {
+    const result = await service.list(caller.organizationId, {
       page: Number(readQuery(req, 'page')) || undefined,
       limit: Number(readQuery(req, 'limit')) || undefined,
       search: readQuery(req, 'search'),
@@ -72,18 +72,18 @@ export const HospitalStaffController = {
   }),
 
   create: handle(async (caller, req, res) => {
-    const member = await HospitalStaffService.create(caller, readBody(req));
+    const member = await service.create(caller, readBody(req));
     res.status(201).json({ success: true, data: member });
   }),
 
   update: handle(async (caller, req, res) => {
-    const member = await HospitalStaffService.update(caller, req.params['id'] ?? '', readBody(req));
+    const member = await service.update(caller, req.params['id'] ?? '', readBody(req));
     res.json({ success: true, data: member });
   }),
 
   resetPassword: handle(async (caller, req, res) => {
     const id = req.params['id'] ?? '';
-    await HospitalStaffService.resetPassword(caller, id, readBody(req)['password']);
+    await service.resetPassword(caller, id, readBody(req)['password']);
     res.json({ success: true, data: { id } });
   }),
-};
+});

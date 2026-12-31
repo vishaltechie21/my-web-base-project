@@ -2,18 +2,19 @@ import { useState, type FormEvent } from 'react';
 import { toast } from 'react-toastify';
 import { FormField, Input, Modal } from '@shared/components/ui';
 import { FormActions } from '@shared/components/ui/FormActions';
-import { hospitalStaffApi, type HospitalStaffMember } from '@shared/api/hospitalStaffApi';
+import type { StaffApi, StaffMember } from '@shared/api/staffApi';
 import { errorMessage } from '@shared/utils/formatters';
 import { Form } from '@shared/components/ui/FormLayout';
 import { useFormValidation } from '@shared/validation/useFormValidation';
-import { resetPasswordSchema } from '@hospital/shared/validation/schemas';
+import { resetPasswordSchema } from './staffLoginSchemas';
 
 interface ResetPasswordFormProps {
-  member: HospitalStaffMember;
+  api: StaffApi;
+  member: StaffMember;
   onClose: () => void;
 }
 
-export default function ResetPasswordForm({ member, onClose }: ResetPasswordFormProps) {
+export default function ResetPasswordForm({ api, member, onClose }: ResetPasswordFormProps) {
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -27,7 +28,7 @@ export default function ResetPasswordForm({ member, onClose }: ResetPasswordForm
 
     setSaving(true);
     try {
-      await hospitalStaffApi.resetPassword(member.id, password);
+      await api.resetPassword(member.id, password);
       toast.success(`Password changed. ${member.name} has been signed out everywhere.`);
       onClose();
     } catch (err) {
