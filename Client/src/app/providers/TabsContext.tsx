@@ -235,6 +235,8 @@ function resolveRouteInfo(path: string): { title: string; icon: string } {
   if (normalizedPath === '/hrms/portal/audit') return { title: 'Portal Audit Logs', icon: 'fas fa-history' }
   if (normalizedPath.startsWith('/hrms/portal')) return { title: 'Employee Portal Setup', icon: 'fas fa-sliders-h' }
 
+  if (normalizedPath === '/hrms/tutorials') return { title: 'Tutorials', icon: 'fas fa-circle-play' }
+
   // Self Service Routes
   if (normalizedPath === '/hrms/me') return { title: 'Portal Home', icon: 'fas fa-home' }
   if (normalizedPath === '/hrms/me/profile') return { title: 'My Profile', icon: 'fas fa-user-circle' }

@@ -182,7 +182,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
                   <span>Profile Settings</span>
                 </button>
 
-                {(activeModule === 'hospital' || activeModule === 'factory') && (
+                {(activeModule === 'hospital' || activeModule === 'factory' || activeModule === 'hrms') && (
                   <button
                     type="button"
                     onClick={() => void openPage(`/${activeModule}/tutorials`)}

@@ -5,6 +5,7 @@ import { AuthorizedRoute } from './guards/AuthorizedRoute';
 import { HrmsModuleGuard } from './guards/HrmsModuleGuard';
 
 const HrmsProfileSettings = lazy(() => import('@hrms/profile/pages/ProfileSettings'));
+const HrmsTutorialsPage = lazy(() => import('@hrms/tutorials/pages/HrmsTutorialsPage'));
 const HRMSDashboard = lazy(() => import('@hrms/dashboard/pages/DashboardRouter'));
 const Employees = lazy(() => import('@hrms/employees/pages/Employees'));
 const EmployeeProfile = lazy(() => import('@hrms/employees/pages/EmployeeProfile'));
@@ -750,6 +751,8 @@ export default function HrmsRoutes() {
           </PortalAdminGuard>
         }
       />
+
+      <Route path="/hrms/tutorials" element={<HrmsModuleGuard><HrmsTutorialsPage /></HrmsModuleGuard>} />
 
       {/* Employee: Self Service Area */}
       <Route

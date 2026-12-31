@@ -178,6 +178,7 @@ export const HRMS_ROUTE_PATHS: readonly string[] = [
   "/hrms/portal/helpdesk",
   "/hrms/portal/dashboard",
   "/hrms/portal/audit",
+  "/hrms/tutorials",
   "/hrms/me",
   "/hrms/me/:tab",
   "/hrms/me/profile",

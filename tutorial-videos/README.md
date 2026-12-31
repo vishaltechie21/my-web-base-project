@@ -1,5 +1,15 @@
 # Vishray Tutorial Videos
 
+## Where the videos are
+
+| Module | Folder | List shown in the app |
+|--------|--------|------------------------|
+| Hospital | `Client/public/tutorials/hospital` | `Client/src/modules/hospital/tutorials/hospitalTutorials.ts` |
+| Factory | `Client/public/tutorials/factory` | `Client/src/modules/factory/factoryTutorials.ts` |
+| HRMS | `Client/public/tutorials/hrms` | `Client/src/modules/hrms/tutorials/hrmsTutorials.ts` |
+
+In the app: profile menu > Tutorials, inside that module.
+
 ## Hospital (HMS)
 
 The video files are in `Client/public/tutorials/hospital`, so the app can play them (profile menu > Tutorials in the hospital module). To add one, put the `.mp4` and a `.jpg` preview with the same name there, then list it in `Client/src/modules/hospital/tutorials/hospitalTutorials.ts`.
@@ -35,3 +45,26 @@ They are recordings of the real screens with demo data, with a Hinglish voice (K
 | 07 | `07-workers-and-wages.mp4` | Workers, piece and daily wages, advance, closing the wages |
 | 08 | `08-dispatch-and-gst-bill.mp4` | Dispatch, GST bill, e-way bill details, labels, return and credit note |
 | 09 | `09-reports-and-tally.mp4` | Supplier bill, bills for the CA, Tally files, cost and profit |
+
+## HRMS
+
+The video files are in `Client/public/tutorials/hrms`, and the app plays them under Dashboard > Tutorials in the HRMS module, or profile menu > Tutorials. To add one, put the `.mp4` and a `.jpg` preview with the same name there, then list it in `Client/src/modules/hrms/tutorials/hrmsTutorials.ts`. `hrmsTutorials.test.ts` checks that nothing is missing. An employee login shows only the lesson about the employee portal.
+
+They are made the same way as the factory videos: real screens, demo data, Hinglish voice (Kokoro `hf_alpha`) and English captions.
+
+| # | Video | Covers |
+|---|-------|--------|
+| 00 | `00-hrms-at-a-glance.mp4` | Tour of the module |
+| 01 | `01-departments-and-shifts.mp4` | Departments, members, shifts and working days |
+| 02 | `02-add-an-employee.mp4` | Joining checklist, new employee, profile, assign HR |
+| 03 | `03-attendance.mp4` | Monthly sheet, manual attendance |
+| 04 | `04-leave-and-holidays.mp4` | Leave types, holidays, approving requests, balance |
+| 05 | `05-salary-set-up.mp4` | Parts of a salary, structure, salary of each person |
+| 06 | `06-monthly-payroll.mp4` | Paid days, calculation, approval, bank file, payslips |
+| 07 | `07-hiring.mp4` | Application, shortlist, hiring stages |
+| 08 | `08-documents-and-notices.mp4` | Upload a document, post a notice |
+| 09 | `09-tasks-and-appraisal.mp4` | Give a task, team performance, appraisal |
+| 10 | `10-assets.mp4` | Add, assign and return a laptop |
+| 11 | `11-employee-portal.mp4` | Clock in, leave, payslip, helpdesk, manager approval |
+| 11 | `11-employee-portal-phone.mp4` | The same on a phone, `9:16` |
+| 12 | `12-when-someone-leaves.mp4` | Exit checklist and offboarding |
