@@ -35,8 +35,8 @@ import MyAttendanceView from './MyAttendanceView'
 import { type AttendanceDisplayRecord } from './AttendanceRecordsTable'
 import MonthlyAttendanceSpreadsheet from './MonthlyAttendanceSpreadsheet'
 import EmployeeMonthlyAttendanceView from './EmployeeMonthlyAttendanceView'
-import { useHolidayLookup } from '@hrms/attendance/hooks/useHolidayLookup'
-import { isOutsideEmployment, toDateKey } from '@hrms/attendance/utils/attendanceCalendar'
+import { useWorkCalendar } from '@hrms/attendance/hooks/useWorkCalendar'
+import { toDateKey } from '@hrms/attendance/utils/attendanceCalendar'
 import { Button, FormField, Input, Modal } from '@shared/components/ui'
 
 // Debounce hook
@@ -60,7 +60,7 @@ export default function Attendance() {
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
-  const { holidayOn, holidaysLoaded } = useHolidayLookup()
+  const { isDayOff, calendarLoaded } = useWorkCalendar()
   const { hasPermission } = usePermissions()
   const [employeeShift, setEmployeeShift] = useState<WorkingShift | null>(null)
   const [activeTab, setActiveTab] = useState<'my' | 'team'>('my')
@@ -306,17 +306,17 @@ export default function Attendance() {
     if (!isEmployee || isTeamOnlyHrms) return false
     if (!employeeShift) return false
     if (todayAttendance) return false
-    if (!leaveDataLoaded || !holidaysLoaded) return false
+    if (!leaveDataLoaded || !calendarLoaded) return false
     if (todayOnLeaveIds.has(profile?.id || '')) return false
 
     const now = new Date()
     const today = toDateKey(now)
-    if (holidayOn(today) || isOutsideEmployment(profile, today)) return false
+    if (isDayOff(profile, today)) return false
     const [endHour, endMinute] = employeeShift.end_time.split(':').map(Number)
     const shiftEndToday = new Date(now)
     shiftEndToday.setHours(endHour, endMinute, 0, 0)
     return now >= shiftEndToday
-  }, [isEmployee, isTeamOnlyHrms, employeeShift, todayAttendance, todayOnLeaveIds, profile, leaveDataLoaded, holidaysLoaded, holidayOn])
+  }, [isEmployee, isTeamOnlyHrms, employeeShift, todayAttendance, todayOnLeaveIds, profile, leaveDataLoaded, calendarLoaded, isDayOff])
 
   // Parse active date range from filters
   const activeDateRange = useMemo(() => {
@@ -911,15 +911,15 @@ export default function Attendance() {
     if (profileLoading || !profile || isEmployeeView) return
     if (!employees || employees.length === 0) return
     if (profile.role === 'administrator' && !organizationId) return
-    // Nobody is absent on a holiday, so wait until the holidays are known.
-    if (!holidaysLoaded || holidayOn(toDateKey(new Date()))) return
+    // Nobody is absent on a day off, so wait until the holidays and weekly offs are known.
+    if (!calendarLoaded) return
 
     const autoMarkAbsent = async () => {
       const now = new Date()
       const todayStr = toDateKey(now)
 
       for (const emp of employees) {
-        if (todayOnLeaveIds.has(emp.id) || isOutsideEmployment(emp, todayStr)) continue
+        if (todayOnLeaveIds.has(emp.id) || isDayOff(emp, todayStr)) continue
 
         if (emp.shift_id) {
           const existingRecord = employeeTodayAttendance.get(emp.id)
@@ -968,7 +968,7 @@ export default function Attendance() {
 
     const timer = setTimeout(autoMarkAbsent, 2000)
     return () => clearTimeout(timer)
-  }, [profile, isEmployeeView, employees, organizationId, profileLoading, employeeTodayAttendance, todayOnLeaveIds, holidaysLoaded, holidayOn])
+  }, [profile, isEmployeeView, employees, organizationId, profileLoading, employeeTodayAttendance, todayOnLeaveIds, calendarLoaded, isDayOff])
 
   // Fetch available shifts for organization (non-employee roles)
   useEffect(() => {
@@ -1267,18 +1267,15 @@ export default function Attendance() {
     const m = parseInt(mStr, 10) || new Date().getMonth() + 1
     const daysInSelectedMonth = new Date(y, m, 0).getDate()
 
-    // The days each person had to work so far: not a Sunday, not a holiday, and employed on that day.
+    // The days each person had to work so far: not a weekly off, not a holiday, and employed on that day.
     const todayStr = toDateKey(new Date())
-    const workDates: string[] = []
-    for (let d = 1; d <= daysInSelectedMonth; d++) {
-      const day = new Date(y, m - 1, d)
-      const date = toDateKey(day)
-      if (date <= todayStr && day.getDay() !== 0 && !holidayOn(date)) workDates.push(date)
-    }
+    const pastDates = Array.from({ length: daysInSelectedMonth }, (_, i) => toDateKey(new Date(y, m - 1, i + 1)))
+      .filter((date) => date <= todayStr)
     const potentialManDays = employees.reduce(
-      (sum, emp) => sum + workDates.filter((date) => !isOutsideEmployment(emp, date)).length,
+      (sum, emp) => sum + pastDates.filter((date) => !isDayOff(emp, date)).length,
       0
     )
+    const employeeById = new Map(employees.map((emp) => [emp.id, emp]))
 
     const monthPrefix = `${y}-${String(m).padStart(2, '0')}`
     const recordsInMonth = attendanceRecords.filter((r) => r.date && r.date.startsWith(monthPrefix))
@@ -1306,7 +1303,7 @@ export default function Attendance() {
         const end = new Date(l.end_date)
         while (cur <= end) {
           const s = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`
-          if (s === monthPrefix && cur.getDay() !== 0 && !holidayOn(toDateKey(cur))) {
+          if (s === monthPrefix && !isDayOff(employeeById.get(l.user_id), toDateKey(cur))) {
             monthlyLeaveDays++
           }
           cur.setDate(cur.getDate() + 1)
@@ -1329,7 +1326,7 @@ export default function Attendance() {
       monthlyLateDays,
       attendanceRate: isNaN(attendanceRate) ? 0 : attendanceRate,
     }
-  }, [selectedMonth, attendanceRecords, allApprovedLeaves, employees, uniqueEmployeesCount, holidayOn])
+  }, [selectedMonth, attendanceRecords, allApprovedLeaves, employees, uniqueEmployeesCount, isDayOff])
 
   // Pagination
   const startIndex = (currentPage - 1) * itemsPerPage

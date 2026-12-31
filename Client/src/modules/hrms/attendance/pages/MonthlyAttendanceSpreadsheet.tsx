@@ -3,7 +3,7 @@ import type { CrmUserProfile } from '@shared/types/user'
 import type { AttendanceRecord, WorkingShift } from '@hrms/types'
 import type { LeaveRequest } from '@hrms/types'
 import { TableHeader } from '@shared/components/ui/TableHeader'
-import { useHolidayLookup } from '@hrms/attendance/hooks/useHolidayLookup'
+import { useWorkCalendar } from '@hrms/attendance/hooks/useWorkCalendar'
 import { isOutsideEmployment } from '@hrms/attendance/utils/attendanceCalendar'
 
 interface MonthlyAttendanceSpreadsheetProps {
@@ -41,7 +41,7 @@ export default function MonthlyAttendanceSpreadsheet({
   onViewModeChange,
   onSelectEmployee,
 }: MonthlyAttendanceSpreadsheetProps) {
-  const { holidayOn } = useHolidayLookup()
+  const { holidayOn, isWeeklyOffFor, isDayOff } = useWorkCalendar()
   const [selectedShiftFilter, setSelectedShiftFilter] = useState<string>('all')
 
   // Parse Year and Month
@@ -160,13 +160,13 @@ export default function MonthlyAttendanceSpreadsheet({
   }, [employees, searchTerm, selectedShiftFilter])
 
   // Helper to determine status of a single day cell for an employee
-  const getCellStatus = (emp: CrmUserProfile, dateStr: string, isSunday: boolean): CellStatus => {
+  const getCellStatus = (emp: CrmUserProfile, dateStr: string): CellStatus => {
     const empId = emp.id
     const holiday = holidayOn(dateStr)
     const notEmployed = isOutsideEmployment(emp, dateStr)
-    // An "absent" on a holiday or before joining was put there by the auto-marking: it is no absence.
+    // An "absent" on a day off or before joining was put there by the auto-marking: it is no absence.
     const saved = attendanceMap.get(empId)?.get(dateStr)
-    const record = saved?.status === 'absent' && (holiday || notEmployed) ? undefined : saved
+    const record = saved?.status === 'absent' && isDayOff(emp, dateStr) ? undefined : saved
     const isFuture = dateStr > todayStr
     const hasApprovedLeave = leaveMap.get(empId)?.has(dateStr)
 
@@ -236,10 +236,10 @@ export default function MonthlyAttendanceSpreadsheet({
       }
     }
 
-    if (isSunday) {
+    if (isWeeklyOffFor(emp, dateStr)) {
       return {
         badge: 'WO',
-        tooltip: 'Weekly Off (Sunday)',
+        tooltip: 'Weekly Off',
       }
     }
 
@@ -281,7 +281,7 @@ export default function MonthlyAttendanceSpreadsheet({
       let weeklyOff = 0
 
       for (const day of dayList) {
-        const cell = getCellStatus(emp, day.dateStr, day.isSunday)
+        const cell = getCellStatus(emp, day.dateStr)
         if (cell.badge === 'P') present++
         else if (cell.badge === 'LT') {
           present++
@@ -306,7 +306,7 @@ export default function MonthlyAttendanceSpreadsheet({
     }
 
     return summaryMap
-  }, [filteredEmployees, dayList, attendanceMap, leaveMap, todayStr, holidayOn])
+  }, [filteredEmployees, dayList, attendanceMap, leaveMap, todayStr, holidayOn, isWeeklyOffFor, isDayOff])
 
   // Daily column aggregates for footer
   const dailyAggregates = useMemo(() => {
@@ -317,7 +317,7 @@ export default function MonthlyAttendanceSpreadsheet({
       let countHD = 0
 
       for (const emp of filteredEmployees) {
-        const cell = getCellStatus(emp, day.dateStr, day.isSunday)
+        const cell = getCellStatus(emp, day.dateStr)
         if (cell.badge === 'P' || cell.badge === 'LT') countP++
         else if (cell.badge === 'A') countA++
         else if (cell.badge === 'L') countL++
@@ -332,7 +332,7 @@ export default function MonthlyAttendanceSpreadsheet({
         halfDay: countHD,
       }
     })
-  }, [dayList, filteredEmployees, attendanceMap, leaveMap, todayStr, holidayOn])
+  }, [dayList, filteredEmployees, attendanceMap, leaveMap, todayStr, holidayOn, isWeeklyOffFor, isDayOff])
 
   // Export to CSV Function
   const handleExportCSV = () => {
@@ -361,7 +361,7 @@ export default function MonthlyAttendanceSpreadsheet({
       }
 
       const dayCells = dayList.map((day) => {
-        const cell = getCellStatus(emp, day.dateStr, day.isSunday)
+        const cell = getCellStatus(emp, day.dateStr)
         return cell.badge
       })
 
@@ -738,7 +738,7 @@ export default function MonthlyAttendanceSpreadsheet({
 
                     {/* Day Cells (1st to 31st) - padding removed, compact 28px width */}
                     {dayList.map((day) => {
-                      const cell = getCellStatus(emp, day.dateStr, day.isSunday)
+                      const cell = getCellStatus(emp, day.dateStr)
                       const isCurrentDay = day.dateStr === todayStr
 
                       return (

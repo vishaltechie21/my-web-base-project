@@ -35,6 +35,17 @@ export function holidaysOfMonth(companyHolidays: HolidayDay[], month: number, ye
     .filter((holiday) => holiday.name)
 }
 
+/** The week of somebody without a plan: Monday to Saturday. */
+const DEFAULT_WORKING_DAYS = [1, 2, 3, 4, 5, 6]
+
+/** The weekdays (0 = Sunday) a plan works on. Attendance and payroll must use the same week. */
+export const workingDaysOf = (plan: { working_days?: number[] | null } | null | undefined): number[] =>
+  plan?.working_days?.length ? plan.working_days : DEFAULT_WORKING_DAYS
+
+/** True when the date (YYYY-MM-DD) is a weekly off in this plan. */
+export const isWeeklyOff = (plan: { working_days?: number[] | null } | null | undefined, date: string): boolean =>
+  !workingDaysOf(plan).includes(new Date(`${date.slice(0, 10)}T00:00:00`).getDay())
+
 /** True before the joining date and after the last working day: such a day is never an absence. */
 export function isOutsideEmployment(employee: EmploymentDates | null | undefined, date: string): boolean {
   const joined = employee?.date_of_joining?.slice(0, 10)

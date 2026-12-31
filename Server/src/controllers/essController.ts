@@ -6,6 +6,7 @@ import { supabase } from '../config/database.js'
 import { hashPassword, verifyPassword } from '../utils/passwordHash.js'
 import { getClientIp } from '../utils/sessionUtils.js'
 import { getOrgPortalSetting } from './portalSettingsController.js'
+import { holidaysBetween } from '../utils/holidayCalendar.js'
 
 const SENSITIVE_USER_COLUMNS = new Set([
   'password_hash',
@@ -300,11 +301,8 @@ export class EssController {
           .limit(5),
         supabase
           .from('holidays')
-          .select('id, name, date')
-          .eq('organization_id', organizationId)
-          .gte('date', today)
-          .order('date', { ascending: true })
-          .limit(3),
+          .select('id, name, date, is_recurring')
+          .eq('organization_id', organizationId),
         supabase
           .from('support_tickets')
           .select('id, status, tags')
@@ -526,7 +524,7 @@ export class EssController {
           month_summary: monthSummary,
           leave_balances: balancesRes.data || [],
           recent_leaves: recentLeavesRes.data || [],
-          upcoming_holidays: holidaysRes.data || [],
+          upcoming_holidays: holidaysBetween(holidaysRes.data || [], today, `${year + 1}-12-31`).slice(0, 3),
           open_tickets_count: (ticketsRes.data || []).length,
           announcements: activeNotices,
           celebrations: celebrations.slice(0, 8),
@@ -1352,10 +1350,8 @@ export class EssController {
           .single(),
         supabase
           .from('holidays')
-          .select('date, name')
-          .eq('organization_id', organizationId)
-          .gte('date', startStr)
-          .lte('date', endStr),
+          .select('id, name, date, is_recurring')
+          .eq('organization_id', organizationId),
         supabase
           .from('leave_requests')
           .select('start_date, end_date, leave_types (name)')
@@ -1367,14 +1363,11 @@ export class EssController {
 
       const plan = Array.isArray(me?.working_day_plans) ? me?.working_day_plans[0] : me?.working_day_plans
       const shift = Array.isArray(me?.working_shifts) ? me?.working_shifts[0] : me?.working_shifts
-      const workingDays: number[] = Array.isArray((plan as { working_days?: number[] } | null)?.working_days)
+      const workingDays: number[] = (plan as { working_days?: number[] } | null)?.working_days?.length
         ? ((plan as { working_days: number[] }).working_days)
         : [1, 2, 3, 4, 5, 6]
 
-      const holidayMap = new Map<string, { name: string }>()
-      for (const h of holidays || []) {
-        holidayMap.set(h.date, { name: h.name })
-      }
+      const holidayMap = new Map(holidaysBetween(holidays || [], startStr, endStr).map((h) => [h.date, h]))
 
       const days: Array<{
         date: string

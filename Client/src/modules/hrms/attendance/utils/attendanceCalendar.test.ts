@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Holiday } from '@hrms/types'
 import { computeEmployeeMonthlyAttendance } from '@hrms/payroll/engine/attendanceAggregator'
-import { holidaysOfMonth, isOutsideEmployment, makeHolidayLookup, toDateKey } from './attendanceCalendar'
+import { holidaysOfMonth, isOutsideEmployment, isWeeklyOff, makeHolidayLookup, toDateKey } from './attendanceCalendar'
 
 const holiday = (name: string, date: string, is_recurring = false) => ({ name, date, is_recurring }) as Holiday
 
@@ -53,6 +53,18 @@ describe('holidaysOfMonth', () => {
     for (const [m, off] of [[1, '2026-01-26'], [8, '2026-08-15'], [10, '2026-10-02']] as const) {
       expect(month([], 2026, m, off).lopDays).toBe(1)
       expect(month(holidaysOfMonth([], m, 2026), 2026, m, off).lopDays).toBe(0)
+    }
+  })
+})
+
+describe('isWeeklyOff', () => {
+  it("follows the person's plan, and Sunday without one", () => {
+    const fridayOff = { working_days: [0, 1, 2, 3, 4, 6] }
+    expect(isWeeklyOff(fridayOff, '2026-12-04')).toBe(true) // Friday
+    expect(isWeeklyOff(fridayOff, '2026-12-06')).toBe(false) // Sunday
+    for (const plan of [undefined, null, { working_days: [] }]) {
+      expect(isWeeklyOff(plan, '2026-12-06')).toBe(true)
+      expect(isWeeklyOff(plan, '2026-12-05')).toBe(false)
     }
   })
 })
