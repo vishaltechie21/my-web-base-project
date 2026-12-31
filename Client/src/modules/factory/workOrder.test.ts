@@ -32,6 +32,15 @@ describe('work order', () => {
     expect(readyFor(order, 'last')).toEqual({ 8: 5 });
   });
 
+  it('counts what is with a job worker, once', () => {
+    const away = [{ document_id: 'j', doc_no: 'JO-1', job_worker: 'Salim', stage_id: 'cut', stage: 'Cutting', makes: true, size: '9', qty: 3 }];
+    const sent = { ...order, away } as unknown as FactoryDocument;
+    const rows = whereThePiecesAre(sent);
+    expect(rows.map(({ label }) => label)).toContain('With Salim');
+    expect(rows.reduce((sum, { bySize }) => sum + totalOf(bySize), 0)).toBe(15);
+    expect(readyFor(sent, 'cut')).toEqual({ 8: 2, 9: 2 });
+  });
+
   it('does not fail on an order that has not begun', () => {
     expect(totalOf(notStarted({ ...order, flow: undefined }))).toBe(15);
   });

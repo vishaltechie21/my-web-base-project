@@ -222,11 +222,12 @@ export type OrganizationPermission =
   | 'refund_hospital_payment'
   | 'export_hospital_billing'
 
-  // Factory. Each one includes the one before it.
+  // Factory
   | 'access_factory'
   | 'manage_factory_store'
   | 'manage_factory_production'
   | 'manage_factory_orders'
+  | 'manage_factory_wages'
   | 'manage_factory';
 export type CRMFeature =
   | 'leads'              // Lead Management Module

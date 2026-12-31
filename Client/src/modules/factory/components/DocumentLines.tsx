@@ -37,8 +37,11 @@ export default function DocumentLines({
   const isCount = columns.includes('counted');
   const hasRejects = columns.includes('rejected');
   const hasRate = columns.includes('rate');
-  const takesStock = columns.includes('lot') && columns.includes('qty') && !hasRate;
-  const labelOf = (column: keyof typeof COLUMN) => (column === 'qty' && hasRejects ? 'Accepted' : COLUMN[column].label);
+  const { takesStock, rateLabel } = kind;
+  const labelOf = (column: keyof typeof COLUMN) => {
+    if (column === 'rate' && rateLabel) return rateLabel;
+    return column === 'qty' && hasRejects ? 'Accepted' : COLUMN[column].label;
+  };
   const template = ['minmax(10rem,1fr)', ...columns.map((column) => COLUMN[column].width), ...(hasRate ? ['6rem'] : []), '3.75rem'].join(' ');
   const style = { '--line-columns': template } as CSSProperties;
 
@@ -64,7 +67,7 @@ export default function DocumentLines({
   const hint = (line: DraftLine) => {
     if (!line.item) return null;
     const known = line.known === undefined ? '' : ` · ${fromOrder ? 'to come' : isCount ? 'on record' : 'in stock'} ${formatCount(line.known)}`;
-    return `${line.item.code} · ${line.item.unit}${known}`;
+    return `${[line.item.code, line.item.unit].filter(Boolean).join(' · ')}${known}`;
   };
 
   const difference = (line: DraftLine) => {

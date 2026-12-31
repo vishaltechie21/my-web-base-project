@@ -4,7 +4,7 @@
  */
 
 import { supabase } from '../config/database.js';
-import { DOCUMENT_KINDS, MASTER_KINDS, masterKind, type MasterKindKey } from '../config/factoryKinds.js';
+import { DOCUMENT_KINDS, MASTER_KINDS, masterKind, type FactoryPermission, type MasterKindKey } from '../config/factoryKinds.js';
 import { FACTORY_TEMPLATES } from '../config/factoryTemplates.js';
 import type { OrganizationScope } from '../utils/requestScope.js';
 import { ServiceError, hasOwn, paginate, sanitizeSearch, type PaginatedResult } from '../utils/serviceHelpers.js';
@@ -15,14 +15,22 @@ import { coloursFrom, recipeFrom, recipeItemIds, sizesOf, type NamedItem } from 
 
 const FIRST_STORE = 'Main store';
 
+/** The login of a worker is a column of its own. Forms and lists read every field from `data`. */
+const withLogin = ({ user_id, ...row }: Row): Row => (user_id ? { ...row, data: { ...asRow(row['data']), user_id } } : row);
+
+/** Whether the person asking has a permission. */
+export type May = (permission: FactoryPermission) => Promise<boolean>;
+
 export class FactorySetupService {
   // --- Setup ---------------------------------------------------------------
 
   /** Everything the forms need, in one answer. The screens keep it until it changes. */
-  static async setup(scope: OrganizationScope) {
-    const { settings, ...lists } = await readSetup(organizationOf(scope));
+  static async setup(scope: OrganizationScope, may: May) {
+    const [{ settings, employees, ...lists }, seesWages] = await Promise.all([readSetup(organizationOf(scope)), may('wages')]);
     return {
       ...lists,
+      // Only needed to link a worker to a login, which is about wages.
+      employees: seesWages ? employees : [],
       settings: settings?.data ?? null,
       settings_version: settings?.version ?? 0,
       masters: MASTER_KINDS,
@@ -32,7 +40,7 @@ export class FactorySetupService {
   }
 
   /** The first save chooses the type of factory and creates its first store. */
-  static async saveSettings(scope: OrganizationScope, input: Row) {
+  static async saveSettings(scope: OrganizationScope, input: Row, may: May) {
     const org = organizationOf(scope);
     const { settings, places, stages } = await readSetup(org);
     if (settings) {
@@ -61,7 +69,7 @@ export class FactorySetupService {
         p_row: { code: 'factory', name: template.label, data: { factory_type: type, ...template.settings } },
       });
     }
-    return this.setup(scope);
+    return this.setup(scope, may);
   }
 
   /** Suppliers and customers live in Accounts, so what is owed is kept in one place. */
@@ -93,7 +101,7 @@ export class FactorySetupService {
     const page = pageOf(query);
     let request = supabase
       .from('fac_masters')
-      .select('id, code, name, unit, reorder_level, data, is_active, version', { count: 'exact' })
+      .select('id, code, name, unit, reorder_level, user_id, data, is_active, version', { count: 'exact' })
       .eq('organization_id', organizationOf(scope))
       .eq('kind', kind);
     if (query['active'] !== 'all') request = request.eq('is_active', query['active'] !== 'no');
@@ -103,22 +111,25 @@ export class FactorySetupService {
     if (category) request = request.eq('data->>category', category);
     const { data, error, count } = await request.order('name').order('id').range(page.from, page.to);
     if (error) throw databaseProblem(error);
-    return paginate((data ?? []) as Row[], count ?? 0, page);
+    return paginate(((data ?? []) as Row[]).map(withLogin), count ?? 0, page);
   }
 
-  static async saveMaster(scope: OrganizationScope, kind: MasterKindKey, input: Row, id: string | null = null) {
+  static async saveMaster(scope: OrganizationScope, kind: MasterKindKey, input: Row, may: May, id: string | null = null) {
     const org = organizationOf(scope);
     const definition = masterKind(kind);
     const { settings, stages } = await readSetup(org);
-    const fields = fieldsOf(kind, definition.fields, settings?.data ?? null);
+    // A field this person may not see is left as it is, not cleared.
+    const allowed = await Promise.all(definition.fields.map(({ permission }) => (permission ? may(permission) : true)));
+    const fields = fieldsOf(kind, definition.fields.filter((_, index) => allowed[index]), settings?.data ?? null);
     if (kind === 'style') return this.saveStyle(org, stages, masterRow(definition, fields, input, id === null), input, id);
-    return call<Row>('fn_fac_save_master', {
+    const saved = await call<Row>('fn_fac_save_master', {
       p_org: org,
       p_kind: kind,
       p_row: masterRow(definition, fields, input, id === null),
       p_prefix: definition.codePrefix,
       ...(id === null ? {} : { p_id: uuid(id, 'Record not found'), p_version: Number(input['version']) }),
     });
+    return withLogin(saved);
   }
 
   /** A product with its colours, stages and materials: all of it, or none. */

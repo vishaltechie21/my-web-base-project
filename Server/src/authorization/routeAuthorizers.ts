@@ -18,6 +18,8 @@ export const authz = {
     store: factory('store'),
     produce: factory('produce'),
     orders: factory('orders'),
+    wages: factory('wages'),
+    workers: factory('workers'),
     manage: factory('manage'),
   },
   leads: {

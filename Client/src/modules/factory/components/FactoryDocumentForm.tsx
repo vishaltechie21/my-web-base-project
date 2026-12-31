@@ -7,7 +7,7 @@ import { factoryApi } from '@shared/api/factoryApi';
 import { errorMessage } from '@shared/utils/errorMessage';
 import { formatDate, formatMoney, todayInputValue } from '@shared/utils/formatters';
 import type { DocumentKindKey, FactoryDocument, FieldValues } from '../factoryTypes';
-import { useDocumentAction, useDocuments, useFactorySetup, useSetupUpdate } from '../factoryQueries';
+import { useDocumentAction, useDocuments, useFactorySetup, useKindFields, useSetupUpdate } from '../factoryQueries';
 import { articleLines, copiedLines, countLines, filledLines, lineAmount, lineProblem, newLine, receivableLines, requestLines, unplannedLines, type DraftLine } from '../documentDraft';
 import ArticleLines from './ArticleLines';
 import DocumentLines from './DocumentLines';
@@ -33,7 +33,7 @@ export default function FactoryDocumentForm({
   const isArticles = definition.itemKind === 'article';
   // A work order is for one product. A customer order may have several to choose from.
   const isSingle = kind === 'work_order';
-  const fields = [...definition.fields, ...(settings?.fields[kind] ?? [])];
+  const fields = useKindFields(kind);
   const copied = source?.kind === kind ? source : null;
   const blankLine = () => newLine(isArticles ? { bySize: {} } : {});
   const linesFrom = (parent: FactoryDocument) => (isArticles ? unplannedLines(parent) : receivableLines(parent));
@@ -229,7 +229,6 @@ export default function FactoryDocumentForm({
           <FactoryFields
             fields={fields}
             values={data}
-            settings={settings}
             onChange={(key, value) => setData((current) => ({ ...current, [key]: value }))}
           />
         </FormGrid>

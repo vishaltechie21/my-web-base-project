@@ -8,7 +8,8 @@
  */
 
 import { round2 } from '../utils/serviceHelpers.js';
-import { documentKind, type DocumentKindKey, type FactoryField } from '../config/factoryKinds.js';
+import { documentKind, type DocumentKind, type DocumentKindKey, type FactoryField } from '../config/factoryKinds.js';
+import { planJobWorkIn, planJobWorkOut } from './factoryJobWorkPlanner.js';
 import { planProduction, planSalesOrder, planWorkOrder } from './factoryProductionPlanner.js';
 import type { Recipe } from './factoryRecipe.js';
 import { amount, asRow, date, fail, fieldValues, isUuid, pastDate, text, uuid, type Row } from './factoryInput.js';
@@ -30,7 +31,7 @@ export interface PlanParent {
   doc_no: string;
   status: string;
   party_ledger_id: string | null;
-  lines: Array<{ line: number; item_id: string; qty: number; size?: string; rate?: number; done?: number }>;
+  lines: Array<{ line: number; item_id: string; qty: number; size?: string; rate?: number; done?: number; lot?: string; parent_line?: number }>;
   data?: Row;
 }
 
@@ -41,6 +42,7 @@ export interface PlanContext {
   customerIds?: Set<string>;
   /** Names by id. */
   workers?: Map<string, string>;
+  jobWorkers?: Map<string, string>;
   /** By product item. */
   recipes?: Map<string, Recipe>;
   parent: PlanParent | null;
@@ -61,6 +63,11 @@ export interface PlannedMove {
   unit_cost?: number;
   /** Takes over the cost of everything that went out on the same paper. */
   absorb?: boolean;
+  /** Paid to somebody outside for it. Part of its cost. */
+  extra_cost?: number;
+  /** Goes there with the same lot and cost, plus `unit_charge` for each. */
+  to_place_id?: string;
+  unit_charge?: number;
   worker_id?: string;
   pay_amount?: number;
   reason?: string;
@@ -75,6 +82,8 @@ export interface DocumentLine {
   lot?: string;
   rejected?: number;
   rework?: number;
+  /** Material a job worker used up. */
+  used?: number;
   reject_reason?: string;
   parent_line?: number;
 }
@@ -209,8 +218,9 @@ const planStockCount: Rule = (lines, placeId) => {
   };
 };
 
-/** Production is not here: its lines are sizes of its work order, not items to choose. */
-const RULES: Record<Exclude<DocumentKindKey, 'production'>, Rule> = {
+/** Papers whose lines are not simply items to choose, but come from the paper before. */
+type OwnRule = 'production' | 'jobwork_out' | 'jobwork_in' | 'wage_sheet';
+const RULES: Record<Exclude<DocumentKindKey, OwnRule>, Rule> = {
   purchase_order: planPurchaseOrder,
   goods_receipt: planGoodsReceipt,
   material_issue: planMaterialIssue,
@@ -218,6 +228,31 @@ const RULES: Record<Exclude<DocumentKindKey, 'production'>, Rule> = {
   sales_order: planSalesOrder,
   work_order: planWorkOrder,
 };
+
+function planLines(kind: DocumentKindKey, input: Row, placeId: string, context: PlanContext): Planned {
+  switch (kind) {
+    case 'production':
+      return planProduction(input, context);
+    case 'jobwork_out':
+      return planJobWorkOut(input, itemIdsOf(input).length > 0 ? readLines(input, context.items) : [], placeId, context);
+    case 'jobwork_in':
+      return planJobWorkIn(input, context);
+    case 'wage_sheet':
+      return fail('Wages are closed on their own page');
+    default:
+      return RULES[kind](readLines(input, context.items), placeId, context);
+  }
+}
+
+/** The promised date, never later than the law allows. */
+export function dueDateOf({ dueLabel, dueLimitDays }: DocumentKind, input: unknown, docDate: string): string | null {
+  if (!dueLabel) return null;
+  const due = date(input, dueLabel);
+  const limit = dueLimitDays ? new Date(Date.parse(docDate) + dueLimitDays * 86_400_000).toISOString().slice(0, 10) : null;
+  if (due && due < docDate) fail(`"${dueLabel}" is before the date of the paper`);
+  if (due && limit && due > limit) fail(`"${dueLabel}" is too late: it has to be back within ${dueLimitDays} days`);
+  return due ?? limit;
+}
 
 export function planDocument(kind: DocumentKindKey, input: Row, context: PlanContext): DocumentPlan {
   const definition = documentKind(kind);
@@ -240,10 +275,8 @@ export function planDocument(kind: DocumentKindKey, input: Row, context: PlanCon
   if (definition.hasPlace && !context.placeIds.has(placeId)) fail('Choose the store');
 
   const docDate = pastDate(input['doc_date']);
-  const dueDate = definition.dueLabel ? date(input['due_date'], definition.dueLabel) : null;
-  if (dueDate && dueDate < docDate) fail(`"${definition.dueLabel}" is before the date of the order`);
-
-  const planned = kind === 'production' ? planProduction(input, context) : RULES[kind](readLines(input, context.items), placeId, context);
+  const dueDate = dueDateOf(definition, input['due_date'], docDate);
+  const planned = planLines(kind, input, placeId, context);
   return {
     document: {
       kind,
@@ -258,7 +291,9 @@ export function planDocument(kind: DocumentKindKey, input: Row, context: PlanCon
       total_amount: total(planned.lines),
       lines: planned.lines,
       finishes: planned.finishes ?? [],
-      tolerance: context.tolerance,
+      // More may be made than was ordered, but never may more come back than was sent.
+      tolerance: kind === 'jobwork_in' ? 0 : context.tolerance,
+      order_tolerance: context.tolerance,
       data: { ...fieldValues(context.fields, input['data']), ...(definition.hasPlace ? { place_id: placeId } : {}), ...planned.data },
     },
     moves: planned.moves,

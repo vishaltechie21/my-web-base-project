@@ -7,7 +7,7 @@ import type { OrganizationScope } from '../utils/requestScope.js';
 import { ServiceError, resolvePage } from '../utils/serviceHelpers.js';
 import { fail, type Row } from './factoryInput.js';
 
-const MIGRATION = '107_factory_core.sql, 108_factory_reads.sql and 109_factory_production.sql';
+const MIGRATION = 'the files 107 to 111, in order,';
 
 export function databaseProblem(error: DatabaseError): unknown {
   if (error.code === 'P0002') return new ServiceError(error.message, 404);
@@ -33,6 +33,9 @@ export interface SetupRow {
   places: Named[];
   stages: Named[];
   workers: Named[];
+  job_workers: Named[];
+  /** Logins a worker can be linked to. */
+  employees: Named[];
   suppliers: Named[];
   customers: Named[];
 }
@@ -42,15 +45,12 @@ export const readSetup = (org: string) => call<SetupRow>('fn_fac_setup', { p_org
 export const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((row) => [row.id, row]));
 export const namesById = (rows: Named[]) => new Map(rows.map(({ id, name }) => [id, name]));
 
-/** Entries of one list, in one query. */
-export async function mastersById(org: string, kind: string, ids: string[]): Promise<Array<Row & { id: string }>> {
+/** Entries of one list, or of any when `kind` is null, in one query. */
+export async function mastersById(org: string, kind: string | null, ids: string[]): Promise<Array<Row & { id: string }>> {
   if (ids.length === 0) return [];
-  const { data, error } = await supabase
-    .from('fac_masters')
-    .select('id, name, unit, is_active, parent_id, data')
-    .eq('organization_id', org)
-    .eq('kind', kind)
-    .in('id', ids);
+  let request = supabase.from('fac_masters').select('id, name, unit, is_active, parent_id, data').eq('organization_id', org).in('id', ids);
+  if (kind) request = request.eq('kind', kind);
+  const { data, error } = await request;
   if (error) throw databaseProblem(error);
   return (data ?? []) as Array<Row & { id: string }>;
 }

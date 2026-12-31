@@ -25,7 +25,8 @@ export interface FactoryNavSection {
 
 type PermissionCheck = (permission: OrganizationPermission) => boolean
 
-const VIEW: OrganizationPermission[] = ['access_factory', 'manage_factory_store', 'manage_factory_production', 'manage_factory_orders', 'manage_factory']
+const VIEW: OrganizationPermission[] = ['access_factory', 'manage_factory_store', 'manage_factory_production', 'manage_factory_orders', 'manage_factory_wages', 'manage_factory']
+const WAGES: OrganizationPermission[] = ['manage_factory_wages', 'manage_factory']
 const MANAGE: OrganizationPermission[] = ['manage_factory']
 
 export const FACTORY_NAV: FactoryNavSection[] = [
@@ -55,6 +56,17 @@ export const FACTORY_NAV: FactoryNavSection[] = [
     ],
   },
   {
+    id: 'people',
+    title: 'JOB WORK & WAGES',
+    shortLabel: 'Wages',
+    icon: 'fa-solid fa-people-carry-box',
+    items: [
+      { to: '/factory/job-work', label: 'Job Work Challans', icon: 'fa-solid fa-truck-fast', end: true, permissions: VIEW, keywords: 'job worker outside send gate pass delivery challan' },
+      { to: '/factory/job-work-receipts', label: 'Job Work Receipts', icon: 'fa-solid fa-truck-arrow-right', end: true, permissions: VIEW, keywords: 'job worker return receive back' },
+      { to: '/factory/wages', label: 'Wages', icon: 'fa-solid fa-hand-holding-dollar', end: true, permissions: WAGES, keywords: 'payment piece rate salary advance hisab majdoori' },
+    ],
+  },
+  {
     id: 'setup',
     title: 'LISTS & SETTINGS',
     shortLabel: 'Setup',
@@ -62,7 +74,8 @@ export const FACTORY_NAV: FactoryNavSection[] = [
     items: [
       { to: '/factory/materials', label: 'Materials', icon: 'fa-solid fa-layer-group', end: true, permissions: VIEW, keywords: 'items leather sole import excel' },
       { to: '/factory/products', label: 'Products', icon: 'fa-solid fa-shoe-prints', end: true, permissions: VIEW, keywords: 'style article colour size recipe bom' },
-      { to: '/factory/workers', label: 'Workers', icon: 'fa-solid fa-user-gear', end: true, permissions: VIEW, keywords: 'karigar labour contractor' },
+      { to: '/factory/workers', label: 'Workers', icon: 'fa-solid fa-user-gear', end: true, permissions: VIEW, keywords: 'karigar labour' },
+      { to: '/factory/job-workers', label: 'Job Workers', icon: 'fa-solid fa-people-carry-box', end: true, permissions: VIEW, keywords: 'contractor outside fabricator' },
       { to: '/factory/stages', label: 'Stages', icon: 'fa-solid fa-diagram-next', end: true, permissions: VIEW, keywords: 'process department route' },
       { to: '/factory/stores', label: 'Stores', icon: 'fa-solid fa-warehouse', end: true, permissions: VIEW, keywords: 'godown location place' },
       { to: '/factory/settings', label: 'Factory Settings', icon: 'fa-solid fa-gear', end: true, permissions: MANAGE, keywords: 'units categories fields' },

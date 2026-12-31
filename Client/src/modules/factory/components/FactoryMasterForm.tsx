@@ -7,11 +7,11 @@ import { FormActions } from '@shared/components/ui/FormActions';
 import { factoryApi } from '@shared/api/factoryApi';
 import { errorMessage } from '@shared/utils/errorMessage';
 import type { FactoryMaster, FieldValues, MasterKindKey } from '../factoryTypes';
-import { useFactorySetup, useRefreshFactory, useSetupUpdate } from '../factoryQueries';
+import { useFactorySetup, useKindFields, useRefreshFactory, useSetupUpdate } from '../factoryQueries';
 import FactoryFields from './FactoryFields';
 
 /** Lists every form needs are kept in the setup, and only while in use. */
-const SETUP_LISTS = { place: 'places', stage: 'stages', worker: 'workers' } as const;
+const SETUP_LISTS = { place: 'places', stage: 'stages', worker: 'workers', job_worker: 'job_workers' } as const;
 
 export default function FactoryMasterForm({
   kind,
@@ -30,6 +30,7 @@ export default function FactoryMasterForm({
   const { settings, masters } = useFactorySetup();
   const definition = masters[kind];
   const label = definition.label.toLowerCase();
+  const fields = useKindFields(kind);
   const refresh = useRefreshFactory();
   const updateSetup = useSetupUpdate();
 
@@ -111,9 +112,8 @@ export default function FactoryMasterForm({
             </>
           )}
           <FactoryFields
-            fields={[...definition.fields, ...(settings?.fields[kind] ?? [])]}
+            fields={fields}
             values={data}
-            settings={settings}
             onChange={(key, value) => setData((current) => ({ ...current, [key]: value }))}
           />
         </FormGrid>

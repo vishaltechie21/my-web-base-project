@@ -38,6 +38,10 @@ export function sizesOf(value: string | null | undefined): string[] {
   return sizes.length > 0 ? sizes : [''];
 }
 
+/** The last day a paper may be due, when the law sets one. */
+export const lastDueDate = (docDate: string, { dueLimitDays }: DocumentKind) =>
+  dueLimitDays && docDate ? new Date(Date.parse(docDate) + dueLimitDays * 86_400_000).toISOString().slice(0, 10) : undefined;
+
 const plain = (value: number | undefined) => (value === undefined ? '' : String(value));
 
 const draftItem = ({ items }: FactoryDocument, id: string): DraftItem => {

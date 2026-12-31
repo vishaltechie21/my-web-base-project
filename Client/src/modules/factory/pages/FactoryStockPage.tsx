@@ -25,7 +25,7 @@ function stockStatus(row: FactoryStockRow) {
 
 export default function FactoryStockPage() {
   const [params] = useSearchParams();
-  const { places } = useFactorySetup();
+  const { places, job_workers: jobWorkers } = useFactorySetup();
   const list = useListState(params.get('filter') ?? '');
   const [kind, setKind] = useState<ItemKind>('material');
   const isProducts = kind === 'article';
@@ -34,6 +34,7 @@ export default function FactoryStockPage() {
   const query = { ...list.query, kind, filter: list.filter || undefined, place_id: placeId || undefined };
   const { data, isPending, error, refetch } = useStock(query);
   const showValue = data?.value !== undefined;
+  const isAway = !isProducts && Boolean(data?.data.some((row) => row.in_progress > 0));
 
   const columns = useMemo(
     (): RecordColumn<FactoryStockRow>[] => [
@@ -44,13 +45,14 @@ export default function FactoryStockPage() {
         ? [{ key: 'in_progress', header: 'Being made', align: 'right' as const, cell: (row: FactoryStockRow) => formatCount(row.in_progress) }]
         : [
             { key: 'category', header: 'Category', cell: (row: FactoryStockRow) => row.category ?? '—' },
+            ...(isAway ? [{ key: 'in_progress', header: 'With job workers', align: 'right' as const, cell: (row: FactoryStockRow) => formatCount(row.in_progress) }] : []),
             { key: 'on_order', header: 'On order', align: 'right' as const, cell: (row: FactoryStockRow) => formatCount(row.on_order) },
             { key: 'reorder_level', header: 'Reorder level', align: 'right' as const, cell: (row: FactoryStockRow) => formatCount(row.reorder_level) },
           ]),
       ...(showValue ? [{ key: 'value', header: 'Value', align: 'right' as const, cell: (row: FactoryStockRow) => formatMoney(row.value) }] : []),
       { key: 'status', header: 'Status', cell: (row) => <StatusDotCell {...stockStatus(row)} /> },
     ],
-    [isProducts, showValue],
+    [isProducts, showValue, isAway],
   );
 
   const exportRows = async () => {
@@ -60,7 +62,7 @@ export default function FactoryStockPage() {
       [isProducts ? 'Product' : 'Material']: row.name,
       Unit: row.unit,
       'In stock': row.qty,
-      ...(isProducts ? { 'Being made': row.in_progress } : { Category: row.category ?? '', 'On order': row.on_order, 'Reorder level': row.reorder_level }),
+      ...(isProducts ? { 'Being made': row.in_progress } : { Category: row.category ?? '', 'With job workers': row.in_progress, 'On order': row.on_order, 'Reorder level': row.reorder_level }),
       ...(row.value !== undefined && { Value: row.value }),
     }));
   };
@@ -70,7 +72,7 @@ export default function FactoryStockPage() {
       <PageHeader title="Stock" icon="fa-solid fa-boxes-stacked" subtitle={showValue ? `Worth ${formatMoney(data?.value)}` : undefined} />
       {error && <Alert action={<Button variant="secondary" size="xs" onClick={() => void refetch()}>Try again</Button>}>{errorMessage(error)}</Alert>}
       <SearchPane<FactoryStockRow>
-        key={`${kind}-${showValue}`}
+        key={`${kind}-${showValue}-${isAway}`}
         search={list.search}
         onSearchChange={list.setSearch}
         searchPlaceholder="Name or code"
@@ -101,12 +103,12 @@ export default function FactoryStockPage() {
                 list.setFilter('');
               }}
             />
-            {places.length > 1 && (
+            {places.length + jobWorkers.length > 1 && (
               <Select
                 aria-label="Store"
                 className="w-40!"
                 value={placeId}
-                options={[{ value: '', label: 'All stores' }, ...places.map(({ id, name }) => ({ value: id, label: name }))]}
+                options={[{ value: '', label: 'All stores' }, ...places.map(({ id, name }) => ({ value: id, label: name })), ...jobWorkers.map(({ id, name }) => ({ value: id, label: `With ${name}` }))]}
                 onChange={(event) => {
                   setPlaceId(event.target.value);
                   list.setPage(1);

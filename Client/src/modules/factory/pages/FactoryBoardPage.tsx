@@ -24,6 +24,13 @@ const ORDERS: DataTableColumn<FactoryDocumentRow>[] = [
   { key: 'status', header: 'Status', cell: (row) => <StatusDotCell {...documentStatus(row)} /> },
 ];
 
+const JOBS: DataTableColumn<FactoryDocumentRow>[] = [
+  { key: 'doc_no', header: 'Challan', isTitle: true, cell: (row) => <><strong>{row.data.job_worker}</strong><span className="block text-[11px] text-neutral-500">{row.doc_no}, {row.data.articles}</span></> },
+  { key: 'due_date', header: 'Back by', cell: (row) => formatDate(row.due_date) },
+  { key: 'progress', header: 'Back', align: 'right', cell: (row) => `${Math.floor(row.progress)}%` },
+  { key: 'status', header: 'Status', cell: (row) => <StatusDotCell {...documentStatus(row)} /> },
+];
+
 type Work = FactoryBoard['open_work'][number];
 type Recent = FactoryBoard['recent'][number];
 const TABLE = { showSearch: false, showItemsPerPageSelector: false, defaultItemsPerPage: 8 };
@@ -35,7 +42,7 @@ export default function FactoryBoardPage() {
   const recent: DataTableColumn<Recent>[] = [
     { key: 'doc_no', header: 'Paper', isTitle: true, cell: (row) => <><strong>{row.doc_no}</strong><span className="block text-[11px] text-neutral-500">{documents[row.kind]?.label}</span></> },
     { key: 'doc_date', header: 'Date', cell: (row) => formatDate(row.doc_date) },
-    { key: 'party', header: 'Supplier or customer', cell: (row) => row.party ?? '—' },
+    { key: 'party', header: 'Party', cell: (row) => row.party ?? '—' },
     { key: 'line_count', header: 'Lines', align: 'right', cell: (row) => formatCount(row.line_count) },
     { key: 'status', header: 'Status', cell: (row) => <StatusDotCell {...documentStatus(row)} /> },
   ];
@@ -48,6 +55,7 @@ export default function FactoryBoardPage() {
     ...stages
       .filter(({ id }) => board?.open_work.some(({ waiting }) => waiting[id]))
       .map(({ id, name }): DataTableColumn<Work> => ({ key: id, header: `${name} done`, align: 'right', phone: true, cell: ({ waiting }) => formatCount(waiting[id] ?? 0) })),
+    ...(board?.open_work.some(({ away }) => away > 0) ? [{ key: 'away', header: 'With job workers', align: 'right' as const, phone: true, cell: ({ away }: Work) => formatCount(away) }] : []),
     { key: 'finished', header: 'Finished', align: 'right', phone: true, cell: (row) => <strong>{formatCount(row.finished)}</strong> },
     { key: 'status', header: 'Status', cell: (row) => <StatusDotCell {...documentStatus(row)} /> },
   ];
@@ -69,6 +77,8 @@ export default function FactoryBoardPage() {
           </div>
           <DataTable<Work> title="Work in progress" data={board.open_work} columns={work} onRowClick={(row) => navigate(documentLink('work_order', row.id))} emptyTitle="No open work orders" {...TABLE} />
           <div className="grid gap-4 xl:grid-cols-2">
+            {/* Only for a factory that sends work out. */}
+            {board.jobs.all > 0 && <DataTable<FactoryDocumentRow> title="With job workers" data={board.open_jobs} columns={JOBS} onRowClick={(row) => navigate(documentLink('jobwork_out', row.id))} emptyTitle="Everything is back" {...TABLE} />}
             <DataTable<FactoryStockRow> title="Order soon" data={board.low_stock} columns={LOW} onRowClick={() => navigate('/factory/stock?filter=low')} emptyTitle="Nothing is low" {...TABLE} />
             <DataTable<FactoryDocumentRow> title="Waiting to arrive" data={board.open_orders} columns={ORDERS} onRowClick={(row) => navigate(documentLink('purchase_order', row.id))} emptyTitle="No open orders" {...TABLE} />
           </div>

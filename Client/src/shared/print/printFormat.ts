@@ -224,7 +224,7 @@ export const PRINT_DOCUMENTS: PrintDocument[] = [
     label: 'Factory Papers',
     group: 'Factory',
     icon: 'fa-solid fa-industry',
-    description: 'Purchase orders, goods receipts, material issues and stock counts.',
+    description: 'Orders, receipts, issues, counts, job cards, job work challans and wage sheets.',
     defaults: { showSignature: true },
     sections: [
       { id: 'rates', label: 'Rates and amounts' },

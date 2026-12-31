@@ -58,6 +58,12 @@ export function pastDate(value: unknown, now = Date.now()): string {
   return day;
 }
 
+/** Blank, or a GSTIN that can be right. */
+function gstinFrom(value: unknown): string {
+  const gstin = text(value, 15).toUpperCase();
+  return !gstin || GSTIN.test(gstin) ? gstin : fail('The GSTIN is not valid. It has 15 letters and numbers.');
+}
+
 /**
  * Keeps the fields this factory uses and checks each one. A blank becomes
  * `null`, which removes the old value when it is saved.
@@ -74,6 +80,10 @@ export function fieldValues(fields: FactoryField[], input: unknown): Record<stri
       values[field.key] = amount(value, field.label);
     } else if (field.type === 'date') {
       values[field.key] = date(value, field.label);
+    } else if (field.type === 'employee') {
+      values[field.key] = uuid(value, `${field.label}: choose from the list`);
+    } else if (field.format === 'gstin') {
+      values[field.key] = gstinFrom(value);
     } else {
       values[field.key] = value;
     }
@@ -89,7 +99,9 @@ export function fieldsOf(kind: string, builtIn: FactoryField[], settings: Factor
 export function masterRow(kind: MasterKind, fields: FactoryField[], input: Row, isNew: boolean): Row {
   const name = text(input['name'], 160);
   if (!name) fail('Enter the name');
-  const row: Row = { name, code: text(input['code'], 40), data: fieldValues(fields, input['data']) };
+  // The login of a worker is a column of its own, so the database can check it.
+  const { user_id, ...data } = fieldValues(fields, input['data']);
+  const row: Row = { name, code: text(input['code'], 40), data, ...(user_id === undefined ? {} : { user_id }) };
   if (kind.hasStock) {
     const unit = text(input['unit'], 20);
     if (!unit && isNew) fail('Choose the unit');
@@ -143,8 +155,7 @@ export function importRows(fields: FactoryField[], input: unknown): Row[] {
 /** A supplier or a customer. */
 export function partyRow(input: Row): { name: string; gstin: string; metadata: Row } {
   const name = text(input['name'], 160) || fail('Enter the name');
-  const gstin = text(input['gstin'], 15).toUpperCase();
-  if (gstin && !GSTIN.test(gstin)) fail('The GSTIN is not valid. It has 15 letters and numbers.');
+  const gstin = gstinFrom(input['gstin']);
   const phone = text(input['phone'], 20);
   return { name, gstin, metadata: phone ? { phone } : {} };
 }
@@ -154,6 +165,8 @@ const RESERVED_KEYS = new Set([
   'place_id', 'finishes', 'cancel_reason', 'opening',
   'colours', 'bom', 'route', 'recipe', 'article_id', 'articles', 'order_no',
   'stage_id', 'stage', 'worker_id', 'worker', 'materials', 'rejected', 'pay_amount',
+  'job_worker_id', 'job_worker', 'sent_no', 'makes', 'is_last', 'to_place_id', 'order_finishes',
+  'after', 'from', 'workers', 'paid_now', 'account',
 ]);
 const FIELD_TYPES: ReadonlyArray<FactoryField['type']> = ['text', 'number', 'date', 'select'];
 const MAX_CHOICES = 100;

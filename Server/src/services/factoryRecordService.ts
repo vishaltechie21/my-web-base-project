@@ -11,9 +11,12 @@ import { documentKind, type DocumentKindKey } from '../config/factoryKinds.js';
 import type { OrganizationScope } from '../utils/requestScope.js';
 import { ServiceError, paginate, sanitizeSearch } from '../utils/serviceHelpers.js';
 import { byId, call, databaseProblem, mastersById, namesById, organizationOf, pageOf, readSetup } from './factoryDatabase.js';
-import { asRow, date, fail, fieldsOf, isUuid, text, uuid, type Row } from './factoryInput.js';
-import { itemIdsOf, planDocument, type PlanItem, type PlanParent } from './factoryMovementPlanner.js';
+import { asRow, fail, fieldsOf, isUuid, text, uuid, type Row } from './factoryInput.js';
+import { dueDateOf, itemIdsOf, planDocument, type PlanItem, type PlanParent } from './factoryMovementPlanner.js';
 import { sizesOf, type Recipe } from './factoryRecipe.js';
+
+/** They move pieces of a work order, so they are checked against it. */
+const WORK_PAPERS: ReadonlySet<DocumentKindKey> = new Set(['production', 'jobwork_out', 'jobwork_in']);
 
 interface ListAnswer {
   data: unknown[];
@@ -51,9 +54,10 @@ export class FactoryRecordService {
     const org = organizationOf(scope);
     const definition = documentKind(kind);
     const parentId = definition.parent && isUuid(input['parent_id']) ? input['parent_id'] : null;
-    const [setup, items, parent] = await Promise.all([
+    const [setup, chosen, parent] = await Promise.all([
       readSetup(org),
-      kind === 'production' ? [] : mastersById(org, definition.itemKind, itemIdsOf(input)),
+      // Only products and materials that a person picked. A paper made from another has them on its lines.
+      kind === 'production' || kind === 'jobwork_in' ? [] : mastersById(org, definition.itemKind === 'article' ? 'article' : 'material', itemIdsOf(input)),
       parentId === null
         ? { data: null, error: null }
         : supabase.from('fac_documents').select('id, kind, doc_no, status, party_ledger_id, lines, data').eq('organization_id', org).eq('id', parentId).maybeSingle(),
@@ -61,6 +65,8 @@ export class FactoryRecordService {
     if (parent.error) throw databaseProblem(parent.error);
     if (parentId !== null && !parent.data) throw new ServiceError('The order was not found', 404);
     if (!setup.settings) fail('Set up the factory first, under Settings');
+    if (definition.needsParent && !parent.data) fail(`Choose the ${documentKind(definition.parent as DocumentKindKey).label.toLowerCase()}`);
+    const items = kind === 'jobwork_in' ? await mastersById(org, null, [...new Set(((parent.data as PlanParent).lines).map(({ item_id }) => item_id))]) : chosen;
 
     // Sizes and recipe are kept once, on the product each colour belongs to.
     const styles = byId(await mastersById(org, 'style', [...new Set(items.map((item) => item['parent_id']).filter(isUuid))]));
@@ -73,11 +79,12 @@ export class FactoryRecordService {
       supplierIds: new Set(setup.suppliers.map(({ id }) => id)),
       customerIds: new Set(setup.customers.map(({ id }) => id)),
       workers: namesById(setup.workers),
+      jobWorkers: namesById(setup.job_workers),
       parent: parent.data as PlanParent | null,
       fields: fieldsOf(kind, definition.fields, settings),
       tolerance: settings.receive_tolerance ?? 0,
     });
-    const saved = await call<{ id: string }>(kind === 'production' ? 'fn_fac_post_production' : 'fn_fac_post_document', {
+    const saved = await call<{ id: string }>(WORK_PAPERS.has(kind) ? 'fn_fac_post_production' : 'fn_fac_post_document', {
       p_org: org,
       p_actor: scope.actorId,
       p_doc: plan.document,
@@ -90,10 +97,10 @@ export class FactoryRecordService {
   static async updateDocument(scope: OrganizationScope, kind: DocumentKindKey, id: string, input: Row) {
     const org = organizationOf(scope);
     const definition = documentKind(kind);
-    await this.getDocument(scope, kind, id);
+    const document = await this.getDocument(scope, kind, id);
     const patch: Row = {};
-    if (definition.dueLabel && input['due_date'] !== undefined) patch['due_date'] = date(input['due_date'], definition.dueLabel);
-    if (definition.isOrder && (input['status'] === 'open' || input['status'] === 'done')) patch['status'] = input['status'];
+    if (definition.dueLabel && input['due_date'] !== undefined) patch['due_date'] = dueDateOf(definition, input['due_date'], String(document['doc_date']));
+    if (definition.isOrder && !definition.closesItself && (input['status'] === 'open' || input['status'] === 'done')) patch['status'] = input['status'];
     if (Object.keys(patch).length === 0) fail('There is nothing to change');
     await call('fn_fac_update_document', { p_org: org, p_actor: scope.actorId, p_id: id, p_version: Number(input['version']), p_patch: patch });
     return this.getDocument(scope, kind, id);

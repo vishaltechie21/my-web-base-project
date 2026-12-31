@@ -17,7 +17,7 @@ test('every template can be saved as it is', () => {
 test('a material keeps known fields and drops the rest', () => {
   const row = masterRow(MASTER_KINDS.material, fields, { name: ' Nappa ', unit: 'sq ft', data: { colour: 'Black', category: '', hacked: 'x' } }, true);
   assert.equal(row['name'], 'Nappa');
-  assert.deepEqual(row['data'], { category: null, thickness: null, colour: 'Black' });
+  assert.deepEqual(row['data'], { category: null, hsn: null, thickness: null, colour: 'Black' });
 });
 
 test('a new material needs a unit, an old one keeps its own', () => {

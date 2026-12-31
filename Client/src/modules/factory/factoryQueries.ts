@@ -1,9 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { toast } from 'react-toastify';
 import { hashKey, keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePermissions } from '@core/auth/permissions-context';
 import { factoryApi } from '@shared/api/factoryApi';
 import { useDebounce } from '@shared/hooks/useDebounce';
-import type { DocumentKindKey, FactoryDocument, FactoryPermission, FactoryQuery, FactorySetup, MasterKindKey } from './factoryTypes';
+import { errorMessage } from '@shared/utils/errorMessage';
+import type { DocumentKindKey, FactoryDocument, FactoryField, FactoryPermission, FactoryQuery, FactorySetup, MasterKindKey } from './factoryTypes';
 
 const SETUP_KEY = ['factory', 'setup'] as const;
 /** Lists, papers and stock. One save can change all of them, so they refresh together. */
@@ -26,8 +28,20 @@ export function useFactoryAccess() {
   const store = manage || hasPermission('manage_factory_store');
   const orders = manage || hasPermission('manage_factory_orders');
   const produce = orders || hasPermission('manage_factory_production');
-  const may = (permission: FactoryPermission) => ({ view: true, store, orders, produce, manage })[permission];
+  const wages = manage || hasPermission('manage_factory_wages');
+  const may = (permission: FactoryPermission) => ({ view: true, store, orders, produce, wages, workers: orders || wages, manage })[permission];
   return { store, manage, may };
+}
+
+/** The built-in fields of a list or paper this person may see, and the factory's own. */
+export function useKindFields(kind: MasterKindKey | DocumentKindKey): FactoryField[] {
+  const { settings, masters, documents } = useFactorySetup();
+  const { may } = useFactoryAccess();
+  const { fields } = { ...masters, ...documents }[kind];
+  const own = settings?.fields[kind];
+  const hidden = fields.filter(({ permission }) => permission && !may(permission)).map(({ key }) => key).join();
+  // The same list each time, so the columns made from it are not made again.
+  return useMemo(() => [...fields.filter(({ key }) => !hidden.split(',').includes(key)), ...(own ?? [])], [fields, own, hidden]);
 }
 
 /** Puts new settings, stores or suppliers in place without asking the server again. */
@@ -104,6 +118,13 @@ export const useDocuments = (kind: DocumentKindKey, query: FactoryQuery, enabled
     enabled,
   });
 
+export const useOpenWages = (to: string) =>
+  useQuery({
+    queryKey: [...DATA_KEY, 'wages', to],
+    queryFn: () => factoryApi.wages({ to: to || undefined }),
+    placeholderData: keepPreviousData,
+  });
+
 const documentKey = (kind: DocumentKindKey, id: string) => [...DATA_KEY, kind, 'one', id] as const;
 
 export const useDocument = (kind: DocumentKindKey, id: string | null) =>
@@ -121,10 +142,46 @@ export function useDocumentAction<Input>(kind: DocumentKindKey, action: (input: 
     onSuccess: (saved) => {
       const key = documentKey(kind, saved.id);
       client.setQueryData(key, saved);
+      // Closing wages is noted in the settings, whose version must stay right for the next change there.
+      if (kind === 'wage_sheet') void client.invalidateQueries({ queryKey: SETUP_KEY });
       // After the form has closed, so what only the form was showing is not loaded again.
       setTimeout(() => void client.invalidateQueries({ queryKey: DATA_KEY, predicate: ({ queryHash }) => queryHash !== hashKey(key) }));
     },
   });
+}
+
+/**
+ * The open paper a form works on: the one it was opened from, or one chosen here.
+ * `onChosen` fills the form each time, with nothing when the choice is taken back.
+ */
+export function useChosenPaper(kind: DocumentKindKey, source: FactoryDocument | null, onChosen: (paper: FactoryDocument | null) => void) {
+  const [paper, setPaper] = useState(source);
+  const [isLoading, setIsLoading] = useState(false);
+  const open = useDocuments(kind, { status: 'open', limit: 100 }, source === null);
+  const listed = source ? [source] : (open.data?.data ?? []);
+
+  const choose = async (id: string) => {
+    setPaper(null);
+    onChosen(null);
+    if (!id) return;
+    setIsLoading(true);
+    try {
+      const chosen = await factoryApi.document(kind, id);
+      setPaper(chosen);
+      onChosen(chosen);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  /** For the select box, with what to show while nothing is chosen. */
+  const options = (empty: string) => [
+    ...(source ? [] : [{ value: '', label: open.data?.total === 0 ? 'None are open' : empty }]),
+    ...listed.map(({ id, doc_no, data }) => ({ value: id, label: [doc_no, data.job_worker, data.articles].filter(Boolean).join(', ') })),
+  ];
+  return { paper, choose, options, isLoading, isFixed: source !== null };
 }
 
 /** Every row of a list, for Excel. The server sends at most 100 at a time. */

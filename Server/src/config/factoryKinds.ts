@@ -11,9 +11,10 @@ import { hasOwn } from '../utils/serviceHelpers.js';
 
 /**
  * `store` buys and counts, `orders` plans what is made, `produce` enters the work
- * done. Everyone with one of them may `view`, and `manage` may do everything.
+ * done, `wages` sees and closes wages. `workers` is `orders` or `wages`. Everyone
+ * with one of them may `view`, and `manage` may do everything.
  */
-export type FactoryPermission = 'view' | 'store' | 'produce' | 'orders' | 'manage';
+export type FactoryPermission = 'view' | 'store' | 'produce' | 'orders' | 'wages' | 'workers' | 'manage';
 
 /** Lists a factory edits in its settings, used as choices in forms. */
 export const SETTING_LISTS = ['units', 'categories', 'reject_reasons', 'size_sets'] as const;
@@ -22,12 +23,16 @@ export type SettingList = (typeof SETTING_LISTS)[number];
 export interface FactoryField {
   key: string;
   label: string;
-  type: 'text' | 'number' | 'date' | 'select';
+  /** `employee` is somebody with a login. */
+  type: 'text' | 'number' | 'date' | 'select' | 'employee';
   options?: string[];
   /** Take the choices from the factory's settings instead. */
   optionsFrom?: SettingList;
   required?: boolean;
   hint?: string;
+  format?: 'gstin';
+  /** Only shown to, and changed by, people with this permission. */
+  permission?: FactoryPermission;
 }
 
 export interface MasterKind {
@@ -36,6 +41,8 @@ export interface MasterKind {
   codePrefix: string;
   /** Who may add and change entries. */
   permission: FactoryPermission;
+  /** Who sees the money on it, if there is any. */
+  moneyPermission?: FactoryPermission;
   icon: string;
   hasStock: boolean;
   fields: FactoryField[];
@@ -49,12 +56,14 @@ export interface DocumentKind {
   plural: string;
   prefix: string;
   permission: FactoryPermission;
+  /** Who may open it at all, when not everyone may. */
+  viewPermission?: FactoryPermission;
   /** Who sees the rates and amounts on it. */
   moneyPermission: FactoryPermission;
   /** Bought from or sold to somebody. */
   party?: 'supplier' | 'customer';
-  /** What its lines are: materials, or products by size. */
-  itemKind: 'material' | 'article';
+  /** What its lines are: materials, products by size, both (job work), or workers. */
+  itemKind: 'material' | 'article' | 'both' | 'worker';
   /** The paper this one can be made from. */
   parent?: string;
   /** Cannot be made without its parent. */
@@ -66,17 +75,29 @@ export interface DocumentKind {
   placeHint?: string;
   /** Label of the promised date; left out when the paper has none. */
   dueLabel?: string;
+  /** The law allows no longer than this, so it is also the date when none is given. */
+  dueLimitDays?: number;
   /** Stays open until everything on it has arrived. */
   isOrder: boolean;
+  /** Cannot be closed by hand: somebody still holds what is on it. */
+  closesItself?: boolean;
   /** Heading of how much of an order is done. */
   progressLabel?: string;
   /** Facts the server writes on it, shown in lists. */
   facts?: Array<{ key: string; label: string; isNumber?: boolean }>;
   lineColumns: LineColumn[];
+  /** What `rate` is called, when it is not a price. */
+  rateLabel?: string;
+  /** What the total of the paper is called, when it is not a price before GST. */
+  amountLabel?: string;
+  /** Its lines take from stock, so what is there is shown beside them. */
+  takesStock?: boolean;
   fields: FactoryField[];
 }
 
 const NOTES: FactoryField = { key: 'notes', label: 'Notes', type: 'text' };
+/** Printed on challans and bills. */
+const HSN: FactoryField = { key: 'hsn', label: 'HSN code', type: 'text' };
 
 export const MASTER_KINDS = {
   material: {
@@ -86,7 +107,7 @@ export const MASTER_KINDS = {
     permission: 'store',
     icon: 'fa-solid fa-layer-group',
     hasStock: true,
-    fields: [{ key: 'category', label: 'Category', type: 'select', optionsFrom: 'categories' }],
+    fields: [{ key: 'category', label: 'Category', type: 'select', optionsFrom: 'categories' }, HSN],
   },
   place: {
     label: 'Store',
@@ -105,7 +126,8 @@ export const MASTER_KINDS = {
     permission: 'orders',
     icon: 'fa-solid fa-shoe-prints',
     hasStock: false,
-    fields: [{ key: 'sizes', label: 'Sizes', type: 'select', optionsFrom: 'size_sets', hint: 'Leave empty if it has no sizes' }, NOTES],
+    moneyPermission: 'orders',
+    fields: [{ key: 'sizes', label: 'Sizes', type: 'select', optionsFrom: 'size_sets', hint: 'Leave empty if it has no sizes' }, HSN, NOTES],
   },
   stage: {
     label: 'Stage',
@@ -120,10 +142,32 @@ export const MASTER_KINDS = {
     label: 'Worker',
     plural: 'Workers',
     codePrefix: 'W',
-    permission: 'orders',
+    permission: 'workers',
+    moneyPermission: 'wages',
     icon: 'fa-solid fa-user-gear',
     hasStock: false,
-    fields: [{ key: 'phone', label: 'Phone', type: 'text' }, NOTES],
+    fields: [
+      { key: 'phone', label: 'Phone', type: 'text' },
+      { key: 'day_rate', label: 'Daily wage', type: 'number', hint: 'Only if paid by the day', permission: 'wages' },
+      { key: 'user_id', label: 'Employee login', type: 'employee', hint: 'If on salary, the wages go into the salary', permission: 'wages' },
+      NOTES,
+    ],
+  },
+  /** Works outside the factory. Also a place: what was sent is stock there until it comes back. */
+  job_worker: {
+    label: 'Job worker',
+    plural: 'Job workers',
+    codePrefix: 'J',
+    permission: 'store',
+    icon: 'fa-solid fa-people-carry-box',
+    hasStock: false,
+    fields: [
+      { key: 'work', label: 'Work', type: 'text', hint: 'Such as stitching or printing' },
+      { key: 'phone', label: 'Phone', type: 'text' },
+      { key: 'gstin', label: 'GSTIN', type: 'text', format: 'gstin' },
+      { key: 'address', label: 'Address', type: 'text', hint: 'Printed on the challan' },
+      NOTES,
+    ],
   },
 } satisfies Record<string, MasterKind>;
 
@@ -172,6 +216,7 @@ export const DOCUMENT_KINDS = {
     hasPlace: true,
     isOrder: false,
     lineColumns: ['lot', 'qty'],
+    takesStock: true,
     fields: [
       { key: 'issued_to', label: 'Given to', type: 'text', required: true, hint: 'Department or person' },
       { key: 'purpose', label: 'For', type: 'text', hint: 'Order or style' },
@@ -243,6 +288,63 @@ export const DOCUMENT_KINDS = {
       { key: 'rejected', label: 'Rejected', isNumber: true },
     ],
     lineColumns: ['size', 'qty'],
+    fields: [NOTES],
+  },
+  /** Lent, not sold: it stays ours, and comes back on a receipt. */
+  jobwork_out: {
+    label: 'Job work challan',
+    plural: 'Job work challans',
+    prefix: 'JO',
+    permission: 'store',
+    moneyPermission: 'store',
+    itemKind: 'both',
+    parent: 'work_order',
+    fromParentLabel: 'Send for job work',
+    hasPlace: true,
+    placeHint: 'Material is taken from here and comes back here',
+    dueLabel: 'Back by',
+    dueLimitDays: 365,
+    isOrder: true,
+    closesItself: true,
+    progressLabel: 'Back',
+    facts: [{ key: 'job_worker', label: 'Job worker' }, { key: 'articles', label: 'What was sent' }, { key: 'stage', label: 'Work' }, { key: 'order_no', label: 'Work order' }],
+    lineColumns: ['lot', 'qty', 'rate'],
+    rateLabel: 'Job charge',
+    amountLabel: 'Job charges',
+    takesStock: true,
+    fields: [{ key: 'vehicle_no', label: 'Vehicle no.', type: 'text' }, NOTES],
+  },
+  jobwork_in: {
+    label: 'Job work receipt',
+    plural: 'Job work receipts',
+    prefix: 'JI',
+    permission: 'store',
+    moneyPermission: 'store',
+    itemKind: 'both',
+    parent: 'jobwork_out',
+    needsParent: true,
+    fromParentLabel: 'Receive back',
+    hasPlace: false,
+    isOrder: false,
+    facts: [{ key: 'job_worker', label: 'Job worker' }, { key: 'sent_no', label: 'Challan' }, { key: 'articles', label: 'What came back' }, { key: 'stage', label: 'Work' }],
+    lineColumns: ['rate'],
+    rateLabel: 'Job charge',
+    amountLabel: 'Job charges',
+    fields: [{ key: 'bill_no', label: 'Job worker bill no.', type: 'text' }, NOTES],
+  },
+  wage_sheet: {
+    label: 'Wage sheet',
+    plural: 'Wages',
+    prefix: 'WS',
+    permission: 'wages',
+    viewPermission: 'wages',
+    moneyPermission: 'wages',
+    itemKind: 'worker',
+    hasPlace: false,
+    isOrder: false,
+    facts: [{ key: 'workers', label: 'Workers', isNumber: true }],
+    amountLabel: 'Wages',
+    lineColumns: [],
     fields: [NOTES],
   },
 } satisfies Record<string, DocumentKind>;

@@ -1,6 +1,6 @@
 # Factory module plan
 
-Status: **Phase 1 (stock and buying) and Phase 2 (production) are built.** They are tested on a local database and in a browser, not yet on hosted Supabase or in a real factory. Phases 3 to 5 are still a plan. Last updated 30 December 2026.
+Status: **Phase 1 (stock and buying), Phase 2 (production) and Phase 3 (job work and wages) are built.** They are tested on a local database and in a browser, not yet on hosted Supabase or in a real factory. Phases 4 and 5 are still a plan. Last updated 31 December 2026.
 
 What each phase contains, and where it differs from the first plan, is in [section 10](#what-phase-1-contains).
 
@@ -88,7 +88,7 @@ For comparison, the Hospital module has 25 tables of its own.
 
 **Why not one or two tables?** Stock and wages are money. They need real number columns, "never below zero" checks and fast totals. JSON gives none of these safely. The balance is a separate table because adding up years of movements on every screen gets slower each month.
 
-The SQL is in migrations 107, 108 and 109.
+The SQL is in migrations 107 to 111.
 
 ### What is a column and what is `data`
 
@@ -193,7 +193,7 @@ All under `/api/factory`. Every answer is `{ success, data }`, or `{ success, er
 
 | Method and path | Use |
 |---|---|
-| `GET /setup` | Settings, definitions of every kind, stores, stages, workers, supplier and customer names |
+| `GET /setup` | Settings, definitions of every kind, stores, stages, workers, job workers, supplier and customer names |
 | `PUT /settings` | Save settings |
 | `POST /suppliers` | Add a supplier; it becomes a vendor ledger in Accounts |
 | `POST /customers` | Add a customer; it becomes a customer ledger in Accounts |
@@ -205,7 +205,8 @@ All under `/api/factory`. Every answer is `{ success, data }`, or `{ success, er
 | `POST /documents/:kind/:id/cancel` | Cancel |
 | `GET /stock?kind=article` | The same for finished products, with what is being made |
 | `GET /stock` · `/stock/:id` · `/stock/place/:id` | Balance by material; one material's lots and ledger; everything in one store |
-| `GET /reports/:name` | Later: wages, cost per pair, material used against BOM, pending job work |
+| `GET /wages?to=` | Wages that are not closed yet: every worker, the work behind it, and the accounts to pay from |
+| `GET /reports/:name` | Later: cost per pair, material used against BOM |
 
 ### Call budget
 
@@ -250,8 +251,13 @@ Client/src/modules/factory/
   components/                   forms, lines, pickers, Excel import, stock ledger
     ProductForm.tsx             colours, sizes, stages and recipe
     ProductionForm.tsx          work done, made for a phone
+    JobWorkOutForm.tsx          sends pieces and material to a job worker
+    JobWorkInForm.tsx           what came back, and what became of the rest
+    WageSheetForm.tsx           closes the wages of a period
+    StageChoice.tsx, EntryRows.tsx   shared by the three forms for work
     WorkOrderProgress.tsx       where every piece is
   workOrder.ts                  works out where the pieces are; no React
+  jobWork.ts, wageSheet.ts      sums for those forms; no React
   documentDraft.ts              what the form sends; no React, easy to test
   materialSheet.ts              reads the material Excel sheet
   factoryQueries.ts             every fetch and save hook
@@ -268,6 +274,8 @@ Server/src/
   services/factoryRecordService.ts      papers, stock and dashboard
   services/factoryMovementPlanner.ts    input → movements; no database, easy to test
   services/factoryProductionPlanner.ts  the same for orders, work orders and production
+  services/factoryJobWorkPlanner.ts     the same for job work
+  services/factoryWageService.ts        open wages, and closing them
   services/factoryMoney.ts              leaves out rates and amounts for people who may not see them
   services/factoryRecipe.ts             checks sizes, colours, stages and materials of a product
   config/factoryKinds.ts                definition of every kind
@@ -276,6 +284,8 @@ Server/src/
 Server/supabase/migrations/107_factory_core.sql     tables, saving, cancelling
 Server/supabase/migrations/108_factory_reads.sql    lists, stock and dashboard
 Server/supabase/migrations/109_factory_production.sql   products, work orders, production
+Server/supabase/migrations/110_factory_job_work.sql     challans and receipts
+Server/supabase/migrations/111_factory_wages.sql        wage sheets, salary and vouchers
 ```
 
 Later phases add `FactoryReportPage`.
@@ -354,9 +364,9 @@ Use the same pattern as Hospital: `authz.factory.<action>` with `alwaysEnforce: 
 | `wages` | See and close wages | Accountant, owner |
 | `manage` | Settings, cancel, reports with cost | Owner |
 
-**Built:** `access_factory` is `view`, `manage_factory_store` is `store`, `manage_factory_production` is `produce`, `manage_factory_orders` is `orders`, and `manage_factory` is `manage`, which includes all. Everyone with one of them may view. The others come with their phases.
+**Built:** `access_factory` is `view`, `manage_factory_store` is `store`, `manage_factory_production` is `produce`, `manage_factory_orders` is `orders`, `manage_factory_wages` is `wages`, and `manage_factory` is `manage`, which includes all. Everyone with one of them may view. `dispatch` comes with its phase.
 
-A storekeeper sees buying rates but not selling prices or piece rates. A planner sees selling prices and piece rates but not buying rates or stock value. A supervisor who enters work sees no money at all.
+A storekeeper sees buying rates but not selling prices or piece rates. A planner sees selling prices and piece rates but not buying rates or stock value. A supervisor who enters work sees no money at all. Wage sheets, daily wages and the login of a worker are only sent to people with `wages`.
 
 Cost, wage and price values are removed **on the server** for people without permission. Hiding a column on screen is not enough.
 
@@ -386,7 +396,7 @@ Build and sell shoes first. Dye and toys start as a template file, then a visit 
 | **0. Safety** | Section 11 | All items closed |
 | **1. Stock and buying** (built, waiting for a real factory) | Migrations 107 and 108, shared clean-up, module registration, masters, purchase order, receipt, stock count, low stock, Excel import | A storekeeper enters a real week of purchases, and stock matches a physical count |
 | **2. Production** (built, waiting for a real factory) | Migration 109, styles, sales orders, work orders, production entry on phone, rejects and rework, board | One real order is followed from cutting to finished goods, and every pair is accounted for |
-| **3. Job work and wages** | Challans, return reminders, wage sheet, link to salary | One real week of wages matches the factory's own notebook |
+| **3. Job work and wages** (built, waiting for a real factory) | Migrations 110 and 111, challans, return reminders, wage sheet, link to salary | One real week of wages matches the factory's own notebook |
 | **4. Dispatch and bill** | Packing, dispatch, GST bill, returns, cost per pair, Tally export | A CA checks one month of bills and the export |
 | **5. When customers ask** | E-way bill, BIS label details, offline entry, WhatsApp updates through the official API | A paying customer needs it |
 
@@ -418,11 +428,44 @@ Products with colours, sizes, stages, piece rates and a recipe; customers and cu
 - A rejected piece is gone. The good pieces carry its cost, and it may be started again. There is no "second quality" stock yet.
 - "Do again" is only counted. The piece waits at the same stage.
 - Recipe material leaves stock when the work is entered. Do not also enter it as a material issue.
-- Piece-rate pay is recorded with each entry that names a worker. The wage sheet comes with Phase 3.
+- Piece-rate pay is recorded with each entry that names a worker. The wage sheet of Phase 3 adds it up.
 - Finished goods leave stock only from Phase 4, when dispatch is built. Until then a customer order is closed by hand.
 - Stock counts and material issues are for materials only.
 - The recipe is the same for all sizes. If a big size needs more leather, enter what was measured.
 - A factory set up before Phase 2 has no stages or size sets. Add them under Stages and Settings.
+
+### What Phase 3 contains
+
+Job workers; job work challans for pieces, material or both; receipts for what came back; reminders on the dashboard before the last day; stock lying with each job worker; daily wages; a wage sheet for any period; printed challan and wage sheet with room to sign.
+
+**To turn it on:** run migrations 110 and 111 together, after 107 to 109. Then give the new "Wages" permission to the accountant.
+
+**How job work behaves**
+
+- A job worker is a place. What was sent is still our stock, at the same cost, until a receipt says what became of it.
+- One challan is for one stage of one work order, or for material alone.
+- If the first stage is done outside, only material goes out. The pieces are counted as promised, so nobody cuts them again.
+- The job charge is added to the cost of the good pieces. Material used is filled from the recipe and can be corrected.
+- A challan closes itself when everything is back, used or rejected. It cannot be closed by hand, because the goods would still be missing.
+- The date to come back can be at most 365 days after the challan. The dashboard says "Due soon" 7 days before, and "Late" after.
+- Our customer's name is not printed on the challan.
+- Cancelling a receipt or challan puts everything back.
+
+**How wages behave**
+
+- The period starts the day after the last closed one. The person only chooses the last day, and types days, extras and advances.
+- Closing does everything in one step or nothing: the sheet, the salary entries, the voucher in Accounts, and the lock on the period. Work inside a closed period cannot be entered or cancelled.
+- If work was changed while the sheet was open, closing is refused and the new work is shown.
+- Only the last sheet can be cancelled, by the owner, and not once a salary with it has been calculated.
+
+**Limits of Phase 3**
+
+- The job worker's bill and its GST are entered in Accounts by hand until Phase 4.
+- Material that turns into another material outside, such as hide into cut soles, is not supported.
+- Machines and moulds sent out (the 3-year rule) are not tracked.
+- Daily wages are not part of the cost of a pair. Piece wages are.
+- An advance is given in Accounts, under Loans & Advances to Employees. The wage sheet takes it back but does not yet show what is still owed.
+- Attendance does not fill the days by itself.
 
 ### Tests for every phase
 
@@ -434,7 +477,14 @@ Products with colours, sizes, stages, piece rates and a recipe; customers and cu
 
 ### Wages into salary
 
-Closing a week makes one `wage_sheet` document. Workers who have a user account get one line each in the existing `payroll_adjustments`. Contract workers without a login are paid with a payment voucher. Both must be written in the same database function as the wage sheet, so a retry cannot pay twice. This function is not written or tested yet.
+Closing a period makes one `wage_sheet` document, in one database function (`fn_fac_close_wages`), so a retry cannot pay twice.
+
+| Worker | Where the wages go |
+|---|---|
+| Has a login and a salary | One line in `payroll_adjustments`, for the first month whose salary is not calculated yet |
+| Anybody else | One voucher for all of them, paid from cash or bank, or kept as "not paid yet" |
+
+Two things in Payroll shaped this. A salary run leaves out people without an approved salary, so wages sent there would never be paid. And a run that is already calculated does not count what is added later.
 
 ## 11. Fix before the first customer
 
@@ -492,4 +542,4 @@ GST: [footwear rates](https://tapandbill.in/guides/gst-on-footwear/), [footwear 
 
 ## SQL
 
-The tables and functions are in `Server/supabase/migrations/107_factory_core.sql` and `108_factory_reads.sql`. The checks are in `Server/supabase/tests/factory_scenarios.sql`.
+The tables and functions are in `Server/supabase/migrations/107` to `111`. The checks are in `Server/supabase/tests/factory_*.sql`.

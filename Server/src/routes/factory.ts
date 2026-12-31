@@ -11,7 +11,7 @@ import { authenticateJWT } from '../middleware/auth.js';
 import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = Router();
-const { view, store, orders, manage } = authz.factory;
+const { view, store, orders, wages, manage } = authz.factory;
 
 router.use(authenticateJWT);
 
@@ -30,9 +30,11 @@ router.get('/masters/:kind', masterGuard.known, view, FactoryController.listMast
 router.post('/masters/:kind', masterGuard.known, masterGuard.maySave, FactoryController.createMaster);
 router.put('/masters/:kind/:id', masterGuard.known, masterGuard.maySave, FactoryController.updateMaster);
 
-router.get('/documents/:kind', documentGuard.known, view, FactoryController.listDocuments);
+router.get('/wages', wages, FactoryController.openWages);
+
+router.get('/documents/:kind', documentGuard.known, documentGuard.mayView, FactoryController.listDocuments);
 router.post('/documents/:kind', documentGuard.known, documentGuard.maySave, FactoryController.createDocument);
-router.get('/documents/:kind/:id', documentGuard.known, view, FactoryController.getDocument);
+router.get('/documents/:kind/:id', documentGuard.known, documentGuard.mayView, FactoryController.getDocument);
 router.put('/documents/:kind/:id', documentGuard.known, documentGuard.maySave, FactoryController.updateDocument);
 router.post('/documents/:kind/:id/cancel', documentGuard.known, manage, FactoryController.cancelDocument);
 

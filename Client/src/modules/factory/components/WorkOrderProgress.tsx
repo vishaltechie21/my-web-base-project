@@ -16,6 +16,7 @@ export default function WorkOrderProgress({ order }: { order: FactoryDocument })
       .join(', ');
   const rejected = rejectedPieces(order);
   const redone = at('rework');
+  const isAway = needs.some(({ away }) => away > 0);
   return (
     <>
       <section className="print-hide mt-3">
@@ -35,12 +36,12 @@ export default function WorkOrderProgress({ order }: { order: FactoryDocument })
       {needs.length > 0 && (
         <MaterialTable
           title="Material"
-          headers={['Needed', 'Used', 'In the store']}
-          rows={needs.map(({ needed, used, in_stock, ...item }) => ({
+          headers={['Needed', 'Used', ...(isAway ? ['With job workers'] : []), 'In the store']}
+          rows={needs.map(({ needed, used, in_stock, away, ...item }) => ({
             ...item,
-            values: [needed, used, in_stock].map((qty) => formatCount(qty)),
-            // Only a warning while the store cannot cover what is still to be used.
-            isWarning: order.status === 'open' && in_stock < needed - used,
+            values: [needed, used, ...(isAway ? [away] : []), in_stock].map((qty) => formatCount(qty)),
+            // Only a warning while what there is cannot cover what is still to be used.
+            isWarning: order.status === 'open' && in_stock + away < needed - used,
           }))}
         />
       )}

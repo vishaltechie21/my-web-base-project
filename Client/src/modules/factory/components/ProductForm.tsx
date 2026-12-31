@@ -8,7 +8,7 @@ import { factoryApi } from '@shared/api/factoryApi';
 import { errorMessage } from '@shared/utils/errorMessage';
 import type { FactoryMaster, FieldValues, Named, Recipe } from '../factoryTypes';
 import type { DraftItem } from '../documentDraft';
-import { useFactorySetup, useRefreshFactory } from '../factoryQueries';
+import { useFactorySetup, useKindFields, useRefreshFactory } from '../factoryQueries';
 import FactoryFields from './FactoryFields';
 import MaterialPicker from './MaterialPicker';
 
@@ -24,6 +24,7 @@ const changed = <T,>(list: T[], index: number, change: Partial<T>) => list.map((
 export default function ProductForm({ record, onClose, onSaved }: { record: FactoryMaster | null; onClose: () => void; onSaved: (saved: FactoryMaster) => void }) {
   const formId = useId();
   const { settings, masters, stages: allStages } = useFactorySetup();
+  const fields = useKindFields('style');
   const refresh = useRefreshFactory();
   const saved = savedParts(record);
 
@@ -107,9 +108,8 @@ export default function ProductForm({ record, onClose, onSaved }: { record: Fact
             <Select required value={unit} options={[{ value: '', label: 'Choose' }, ...(unit && !units.includes(unit) ? [unit, ...units] : units).map((entry) => ({ value: entry, label: entry }))]} onChange={(event) => setUnit(event.target.value)} />
           </FormField>
           <FactoryFields
-            fields={[...masters.style.fields, ...(settings?.fields.style ?? [])]}
+            fields={fields}
             values={data}
-            settings={settings}
             onChange={(key, value) => setData((current) => ({ ...current, [key]: value }))}
           />
         </FormGrid>

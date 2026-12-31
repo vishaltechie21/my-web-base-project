@@ -8,6 +8,9 @@ export const DOCUMENT_PATHS: Record<DocumentKindKey, string> = {
   sales_order: '/factory/customer-orders',
   work_order: '/factory/work-orders',
   production: '/factory/production',
+  jobwork_out: '/factory/job-work',
+  jobwork_in: '/factory/job-work-receipts',
+  wage_sheet: '/factory/wages',
 };
 
 /** Opens one paper on the page of its kind. */
@@ -18,9 +21,20 @@ export const nextLink = (kind: DocumentKindKey, orderId: string) => `${DOCUMENT_
 
 type Tone = 'success' | 'warning' | 'danger' | 'neutral' | 'info';
 
-export function documentStatus(row: { kind?: DocumentKindKey; status: DocumentStatus; progress?: number; is_late?: boolean }): { label: string; tone: Tone } {
+const PART_DONE: Partial<Record<DocumentKindKey, string>> = { work_order: 'Part finished', jobwork_out: 'Part back' };
+/** Days before the last lawful day to call in what is with a job worker. */
+const REMIND_DAYS = 7;
+
+export function documentStatus(row: {
+  kind?: DocumentKindKey;
+  status: DocumentStatus;
+  progress?: number;
+  is_late?: boolean;
+  due_date?: string | null;
+}): { label: string; tone: Tone } {
   if (row.status === 'cancelled') return { label: 'Cancelled', tone: 'neutral' };
   if (row.status === 'done') return { label: 'Done', tone: 'success' };
   if (row.is_late) return { label: 'Late', tone: 'danger' };
-  return row.progress ? { label: row.kind === 'work_order' ? 'Part finished' : 'Part received', tone: 'warning' } : { label: 'Open', tone: 'info' };
+  if (row.kind === 'jobwork_out' && row.due_date && Date.parse(row.due_date) - Date.now() < REMIND_DAYS * 86_400_000) return { label: 'Due soon', tone: 'warning' };
+  return row.progress ? { label: PART_DONE[row.kind ?? 'purchase_order'] ?? 'Part received', tone: 'warning' } : { label: 'Open', tone: 'info' };
 }

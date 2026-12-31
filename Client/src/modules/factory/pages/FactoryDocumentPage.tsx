@@ -1,5 +1,5 @@
 /** Every kind of paper, from purchase orders to production: one page, told which by its route. */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentType } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Loader from '@shared/components/Loader';
 import { Alert, Button, PageHeader } from '@shared/components/ui';
@@ -14,7 +14,10 @@ import { allRows, useDocument, useDocuments, useFactoryAccess, useFactorySetup, 
 import ExcelButton from '../components/ExcelButton';
 import FactoryDocumentDetail from '../components/FactoryDocumentDetail';
 import FactoryDocumentForm from '../components/FactoryDocumentForm';
+import JobWorkInForm from '../components/JobWorkInForm';
+import JobWorkOutForm from '../components/JobWorkOutForm';
 import ProductionForm from '../components/ProductionForm';
+import WageSheetForm from '../components/WageSheetForm';
 import { DOCUMENT_PATHS, documentStatus } from '../components/documentLinks';
 
 const ORDER_CHIPS = [
@@ -26,6 +29,19 @@ const ORDER_CHIPS = [
 ];
 /** Only an order can be open or late. */
 const ENTRY_CHIPS = ORDER_CHIPS.filter(({ key }) => key !== 'open' && key !== 'late');
+
+interface FormProps {
+  source: FactoryDocument | null;
+  onClose: () => void;
+  onSaved: (saved: FactoryDocument) => void;
+}
+/** Papers that are not simply lines to fill in. */
+const OWN_FORM: Partial<Record<DocumentKindKey, ComponentType<FormProps>>> = {
+  production: ProductionForm,
+  jobwork_out: JobWorkOutForm,
+  jobwork_in: JobWorkInForm,
+  wage_sheet: WageSheetForm,
+};
 
 export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey }) {
   const [params, setParams] = useSearchParams();
@@ -40,10 +56,13 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
   const query = { ...list.query, status: list.filter || undefined };
   const { data, isPending, error, refetch } = useDocuments(kind, query, entry.mode === 'search');
   const page = findFactoryPage(DOCUMENT_PATHS[kind]);
-  const hasRate = definition.lineColumns.includes('rate') && data?.data.some((row) => row.total_amount !== undefined);
+  const amountLabel = definition.amountLabel ?? (definition.lineColumns.includes('rate') ? 'Before GST' : undefined);
+  const hasRate = amountLabel !== undefined && data?.data.some((row) => row.total_amount !== undefined);
+  const OwnForm = OWN_FORM[kind];
 
   const partyLabel = definition.party === 'customer' ? 'Customer' : 'Supplier';
-  const isArticles = definition.itemKind === 'article';
+  const { itemKind } = definition;
+  const isArticles = itemKind === 'article';
   const facts = useMemo(() => definition.facts ?? [], [definition]);
 
   /** Drops `?open=` and `?order=` once used, so they do not come back on the next form. */
@@ -67,19 +86,18 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
         .filter(({ key }) => key !== 'notes')
         .map(({ key, label }) => ({ key, header: label, hiddenByDefault: key === 'vehicle_no', cell: (row: FactoryDocumentRow) => row.data[key] ?? '—' })),
       ...(definition.hasPlace ? [{ key: 'place', header: 'Store', cell: (row: FactoryDocumentRow) => placeName(row.data.place_id) }] : []),
-      isArticles
-        ? { key: 'total_qty', header: kind === 'production' ? 'Good' : 'Quantity', align: 'right', cell: (row) => formatCount(row.total_qty) }
-        : { key: 'line_count', header: 'Materials', align: 'right', cell: (row) => formatCount(row.line_count) },
+      ...(isArticles ? [{ key: 'total_qty', header: kind === 'production' ? 'Good' : 'Quantity', align: 'right' as const, cell: (row: FactoryDocumentRow) => formatCount(row.total_qty) }] : []),
+      ...(itemKind === 'material' ? [{ key: 'line_count', header: 'Materials', align: 'right' as const, cell: (row: FactoryDocumentRow) => formatCount(row.line_count) }] : []),
       ...(definition.isOrder
         ? [
             { key: 'due_date', header: definition.dueLabel ?? 'Due', cell: (row: FactoryDocumentRow) => formatDate(row.due_date) },
           ]
         : []),
       ...(definition.progressLabel ? [{ key: 'progress', header: definition.progressLabel, align: 'right' as const, cell: (row: FactoryDocumentRow) => `${Math.floor(row.progress)}%` }] : []),
-      ...(hasRate ? [{ key: 'total_amount', header: 'Before GST', align: 'right' as const, cell: (row: FactoryDocumentRow) => formatMoney(row.total_amount) }] : []),
+      ...(hasRate ? [{ key: 'total_amount', header: amountLabel, align: 'right' as const, cell: (row: FactoryDocumentRow) => formatMoney(row.total_amount) }] : []),
       { key: 'status', header: 'Status', cell: (row) => <StatusDotCell {...documentStatus(row)} /> },
     ];
-  }, [definition, facts, isArticles, kind, partyLabel, places, hasRate]);
+  }, [definition, facts, isArticles, itemKind, kind, partyLabel, places, hasRate, amountLabel]);
 
   const chips: CountChip[] = (definition.isOrder ? ORDER_CHIPS : ENTRY_CHIPS).map((chip) => ({ ...chip, count: data?.counts[chip.key || 'all'] }));
 
@@ -93,8 +111,9 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
       ...Object.fromEntries(definition.fields.map(({ key, label }) => [label, String(row.data[key] ?? '')])),
       ...(definition.isOrder && { [definition.dueLabel ?? 'Due']: row.due_date ?? '' }),
       ...(definition.progressLabel && { [`${definition.progressLabel} %`]: row.progress }),
-      ...(isArticles ? { Quantity: row.total_qty } : { Materials: row.line_count }),
-      ...(row.total_amount !== undefined && definition.lineColumns.includes('rate') && { 'Before GST': row.total_amount }),
+      ...(isArticles && { Quantity: row.total_qty }),
+      ...(itemKind === 'material' && { Materials: row.line_count }),
+      ...(row.total_amount !== undefined && amountLabel && { [amountLabel]: row.total_amount }),
       Status: documentStatus(row).label,
     }));
   };
@@ -124,7 +143,7 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
           isWaiting ? <Loader embedded /> : (
             <>
               {order.error && <Alert className="mb-2">{errorMessage(order.error)}</Alert>}
-              {kind === 'production' ? <ProductionForm {...form} /> : <FactoryDocumentForm kind={kind} {...form} />}
+              {OwnForm ? <OwnForm {...form} /> : <FactoryDocumentForm kind={kind} {...form} />}
             </>
           )
         }
@@ -135,7 +154,7 @@ export default function FactoryDocumentPage({ kind }: { kind: DocumentKindKey })
           key={hasRate ? 'priced' : 'plain'}
           search={list.search}
           onSearchChange={list.setSearch}
-          searchPlaceholder={isArticles ? 'Number, product or customer' : definition.party ? 'Number, supplier or bill' : 'Number or name'}
+          searchPlaceholder={isArticles ? 'Number, product or customer' : definition.party ? 'Number, supplier or bill' : itemKind === 'both' ? 'Number, job worker or product' : 'Number or name'}
           chips={chips}
           chipValue={list.filter}
           onChipChange={list.setFilter}

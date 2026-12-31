@@ -11,6 +11,7 @@ import type {
   FactoryStockPage,
   ImportResult,
   MasterKindKey,
+  OpenWages,
   PartyType,
   PlaceStockRow,
 } from '@factory/factoryTypes';
@@ -35,6 +36,9 @@ export const factoryApi = {
   saveMaster: (kind: MasterKindKey, id: string | null, body: object) =>
     id ? send<FactoryMaster>('PUT', `/masters/${kind}/${id}`, body) : send<FactoryMaster>('POST', `/masters/${kind}`, body),
   importMaterials: (body: object) => send<ImportResult>('POST', '/masters/material/import', body),
+
+  /** Wages that are not closed yet, up to a day. */
+  wages: (query: FactoryQuery) => request<OpenWages>(`/wages${toQueryString(query)}`),
 
   documents: (kind: DocumentKindKey, query: FactoryQuery) =>
     request<FactoryDocumentPage>(`/documents/${kind}${toQueryString(query)}`),

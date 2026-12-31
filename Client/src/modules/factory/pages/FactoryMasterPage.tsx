@@ -7,7 +7,7 @@ import { useEntrySearch } from '@shared/hooks/useEntrySearch';
 import { errorMessage } from '@shared/utils/errorMessage';
 import { formatCount } from '@shared/utils/formatters';
 import type { FactoryMaster, MasterKindKey } from '../factoryTypes';
-import { allRows, useFactoryAccess, useFactorySetup, useListState, useMasters } from '../factoryQueries';
+import { allRows, useFactoryAccess, useFactorySetup, useKindFields, useListState, useMasters } from '../factoryQueries';
 import ExcelButton from '../components/ExcelButton';
 import FactoryMasterForm from '../components/FactoryMasterForm';
 import MaterialImportDialog from '../components/MaterialImportDialog';
@@ -24,7 +24,7 @@ const CHIPS = [
 ];
 
 export default function FactoryMasterPage({ kind }: { kind: MasterKindKey }) {
-  const { masters, settings } = useFactorySetup();
+  const { masters, employees } = useFactorySetup();
   const definition = masters[kind];
   const canSave = useFactoryAccess().may(definition.permission);
   const entry = useEntrySearch<FactoryMaster>();
@@ -32,7 +32,7 @@ export default function FactoryMasterPage({ kind }: { kind: MasterKindKey }) {
   const list = useListState('yes');
   const query = { ...list.query, active: list.filter };
   const { data, isPending, error, refetch } = useMasters(kind, query, entry.mode === 'search');
-  const fields = useMemo(() => [...definition.fields, ...(settings?.fields[kind] ?? [])], [definition, settings, kind]);
+  const fields = useKindFields(kind);
 
   const columns = useMemo(
     (): RecordColumn<FactoryMaster>[] => [
@@ -50,10 +50,14 @@ export default function FactoryMasterPage({ kind }: { kind: MasterKindKey }) {
             { key: 'route', header: 'Stages', cell: (row: FactoryMaster) => partNames(row, 'route') },
           ]
         : []),
-      ...fields.map(({ key, label }) => ({ key: `data.${key}`, header: label, cell: (row: FactoryMaster) => row.data[key] ?? '—' })),
+      ...fields.map(({ key, label, type }) => ({
+        key: `data.${key}`,
+        header: label,
+        cell: (row: FactoryMaster) => (type === 'employee' ? employees.find(({ id }) => id === row.data[key])?.name : row.data[key]) ?? '—',
+      })),
       { key: 'is_active', header: 'Status', cell: (row) => <StatusDotCell label={row.is_active ? 'In use' : 'Not in use'} tone={row.is_active ? 'success' : 'neutral'} /> },
     ],
-    [definition, fields, kind],
+    [definition, employees, fields, kind],
   );
 
   const exportRows = async () => {
@@ -63,7 +67,7 @@ export default function FactoryMasterPage({ kind }: { kind: MasterKindKey }) {
       Code: row.code,
       ...(definition.hasStock && { Unit: row.unit ?? '', 'Reorder level': row.reorder_level }),
       ...(kind === 'style' && { Colours: partNames(row, 'colours'), Stages: partNames(row, 'route') }),
-      ...Object.fromEntries(fields.map(({ key, label }) => [label, String(row.data[key] ?? '')])),
+      ...Object.fromEntries(fields.filter(({ type }) => type !== 'employee').map(({ key, label }) => [label, String(row.data[key] ?? '')])),
     }));
   };
 
