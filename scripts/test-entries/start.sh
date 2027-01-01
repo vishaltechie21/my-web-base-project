@@ -5,6 +5,7 @@
 #   npm run test:entries                        runs every case, results in test-results/entries.json
 #   npm run test:entries -- hrms                one module
 #   KEEP=1 npm run test:entries                 leaves the server running for tests by hand
+#   PICTURES=1 npm run test:entries           and a picture of every failed case, in test-results/pictures
 #   KEEP=1 UI=1 npm run test:entries            the same, with the web app on UI_PORT
 #
 # Needs the Postgres server programs (15 or newer). PostgREST is downloaded once.
@@ -63,7 +64,7 @@ cd "$ROOT/Server"
 node --import tsx "$HERE/server.mts" > "$DIR/server.log" 2>&1 & PIDS+=($!)
 wait_for "http://127.0.0.1:$REST_PORT/" rest
 wait_for "http://127.0.0.1:$API_PORT/" server
-if [ -n "${UI:-}" ]; then
+if [ -n "${UI:-}${PICTURES:-}" ]; then
   cd "$ROOT/Client"
   VITE_SUPABASE_URL="http://127.0.0.1:$DATA_PORT" VITE_SUPABASE_ANON_KEY=entries-test VITE_API_URL="http://127.0.0.1:$API_PORT" \
     node ../node_modules/vite/bin/vite.js --port "$UI_PORT" --host 127.0.0.1 --strictPort > "$DIR/ui.log" 2>&1 & PIDS+=($!)
@@ -71,4 +72,7 @@ if [ -n "${UI:-}" ]; then
   cd "$ROOT/Server"
 fi
 READY=1
-node --import tsx "$HERE/run.mts" "$@"
+FOUND=0
+node --import tsx "$HERE/run.mts" "$@" || FOUND=$?
+[ -z "${PICTURES:-}" ] || node --import tsx "$HERE/pictures.mts"
+exit $FOUND

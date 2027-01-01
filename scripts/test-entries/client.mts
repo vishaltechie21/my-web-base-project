@@ -21,6 +21,13 @@ export const day = (offset: number) => new Date(Date.now() + offset * 86_400_000
 export interface Answer { status: number; data: any; error: string }
 export interface Result { id: string; module: string; area: string; case: string; input: string; expected: string; actual: string; result: 'PASS' | 'FAIL' }
 
+/** What the web app keeps after a sign-in. */
+export async function sessionOf(who: Who) {
+  const person = PEOPLE[who]!
+  const { data } = await send(who, 'GET', `/users/profile/${person.id}`)
+  return { ...data, id: person.id, user_id: person.id, role: person.role, organization_id: person.company, token: token(who) }
+}
+
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
 function token(who: Who) {
   const person = PEOPLE[who]

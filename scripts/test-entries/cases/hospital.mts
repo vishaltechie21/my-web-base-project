@@ -61,7 +61,7 @@ export async function hospitalCases({ entry, note }: Suite) {
   await entry('Payment', 'a part', ['owner', 'POST', pay, { amount: 200, payment_method: 'upi' }], 'saved')
   const rest = await Promise.all([1, 2].map(() => send('owner', 'POST', pay, { amount: 300 })))
   const after = await send('owner', 'GET', `${invoices}/${invoice.data?.id}`)
-  note('Payment', 'a double click on the rest', 'two payments of 300 at once, 300 is due', '500 is paid in all', `${rest.map(({ status }) => status).join(' and ')}, paid ${after.data?.amount_paid}`, Number(after.data?.amount_paid) === 500)
+  note('Payment', 'a double click on the rest', `${pay}: two payments of 300 at once, 300 is due`, '500 is paid in all', `${rest.map(({ status }) => status).join(' and ')}, paid ${after.data?.amount_paid}`, Number(after.data?.amount_paid) === 500)
   await entry('Refund', 'more than was paid', ['owner', 'POST', `${invoices}/${invoice.data?.id}/refund`, { amount: 5000 }], 'refused')
 
   // Beds
