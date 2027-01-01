@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { AttendanceRecord, WorkingShift, LeaveRequest } from '@hrms/types'
 import Swal from 'sweetalert2'
-import { useHolidayLookup } from '@hrms/attendance/hooks/useHolidayLookup'
+import { useWorkCalendar } from '@hrms/attendance/hooks/useWorkCalendar'
 import { isOutsideEmployment } from '@hrms/attendance/utils/attendanceCalendar'
 
 interface EmployeeMonthlyAttendanceViewProps {
@@ -31,7 +31,7 @@ interface CalendarDayData {
   totalHours: number | null
   remarks: string | null
   workMode: string
-  isSunday: boolean
+  isWeeklyOff: boolean
   isToday: boolean
   isFuture: boolean
 }
@@ -48,7 +48,7 @@ export default function EmployeeMonthlyAttendanceView({
   viewMode,
   onViewModeChange,
 }: EmployeeMonthlyAttendanceViewProps) {
-  const { holidayOn } = useHolidayLookup()
+  const { holidayOn, isWeeklyOffFor, isDayOff } = useWorkCalendar()
 
   // Current active employee
   const currentEmpId = selectedEmployeeId || (employees.length > 0 ? employees[0].id : '')
@@ -127,15 +127,15 @@ export default function EmployeeMonthlyAttendanceView({
       const dateObj = new Date(year, month - 1, d)
       const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
       const dayOfWeek = dateObj.getDay()
-      const isSunday = dayOfWeek === 0
+      const isWeeklyOff = isWeeklyOffFor(currentEmployee, dateStr)
       const isToday = dateStr === todayStr
       const isFuture = dateStr > todayStr
 
       const holiday = holidayOn(dateStr)
       const notEmployed = isOutsideEmployment(currentEmployee, dateStr)
-      // An "absent" on a holiday or before joining was put there by the auto-marking: it is no absence.
+      // An "absent" on a day off or before joining was put there by the auto-marking: it is no absence.
       const saved = employeeRecordMap.get(dateStr)
-      const record = saved?.status === 'absent' && (holiday || notEmployed) ? undefined : saved
+      const record = saved?.status === 'absent' && isDayOff(currentEmployee, dateStr) ? undefined : saved
       const leave = employeeLeaveMap.get(dateStr)
 
       let status: CalendarDayData['status'] = 'upcoming'
@@ -205,13 +205,18 @@ export default function EmployeeMonthlyAttendanceView({
         statusLabel = 'Approved Leave'
         badgeText = 'L'
         remarks = leave.reason || 'Approved Leave'
-      } else if (isSunday) {
+      } else if (isWeeklyOff) {
         status = 'weekly_off'
         statusLabel = 'Weekly Off'
         badgeText = 'Off'
       } else if (isFuture) {
         status = 'upcoming'
         statusLabel = 'Upcoming'
+        badgeText = '-'
+      } else if (isToday) {
+        // The shift may still start: a night shift begins late in the evening.
+        status = 'upcoming'
+        statusLabel = 'No check-in yet'
         badgeText = '-'
       } else {
         // Past working day without punch
@@ -232,14 +237,14 @@ export default function EmployeeMonthlyAttendanceView({
         totalHours,
         remarks,
         workMode,
-        isSunday,
+        isWeeklyOff,
         isToday,
         isFuture,
       })
     }
 
     return list
-  }, [year, month, daysInMonth, todayStr, employeeRecordMap, employeeLeaveMap, currentEmployee, holidayOn])
+  }, [year, month, daysInMonth, todayStr, employeeRecordMap, employeeLeaveMap, currentEmployee, holidayOn, isWeeklyOffFor, isDayOff])
 
   // Selected Day state (defaults to today or 1st day of month)
   const [selectedDateStr, setSelectedDateStr] = useState<string>(() => {
@@ -265,7 +270,7 @@ export default function EmployeeMonthlyAttendanceView({
     let daysWithHours = 0
 
     for (const d of calendarDays) {
-      if (!d.isSunday && d.status !== 'holiday' && d.status !== 'not_employed') {
+      if (!d.isWeeklyOff && d.status !== 'holiday' && d.status !== 'not_employed') {
         workingDaysCount++
       }
 
@@ -526,7 +531,7 @@ export default function EmployeeMonthlyAttendanceView({
         <div className="bg-white border-t-2 border-t-primary-600 border border-neutral-200/80 rounded-xl p-3 shadow-2xs">
           <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Working Days</p>
           <p className="text-xl font-black text-neutral-800 mt-0.5">{stats.workingDays}</p>
-          <p className="text-[10px] text-neutral-400 mt-0.5 truncate">Excl. Sundays & holidays</p>
+          <p className="text-[10px] text-neutral-400 mt-0.5 truncate">Excl. weekly offs & holidays</p>
         </div>
 
         {/* 2. Present */}
@@ -624,7 +629,7 @@ export default function EmployeeMonthlyAttendanceView({
                   <div className="flex items-start justify-between">
                     <span
                       className={`text-xs font-bold ${
-                        day.isSunday ? 'text-amber-800' : day.isToday ? 'text-primary-700' : 'text-neutral-700'
+                        day.isWeeklyOff ? 'text-amber-800' : day.isToday ? 'text-primary-700' : 'text-neutral-700'
                       }`}
                     >
                       {day.dayNum}

@@ -1,6 +1,6 @@
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import type { CrmUserProfile } from '@shared/types/user'
-import type { CreateShiftData, ShiftRemarkType, UpdateShiftData, WorkingShift } from '@hrms/types'
+import type { CreateShiftData, UpdateShiftData, WorkingShift } from '@hrms/types'
 
 export class ShiftService {
   constructor(private user: CrmUserProfile) {}
@@ -191,28 +191,6 @@ export class ShiftService {
   }
 
   /**
-   * Compute the attendance remark based on check-in time and shift definition.
-   */
-  static computeShiftRemark(
-    checkInTime: Date,
-    shift: WorkingShift
-  ): ShiftRemarkType | string {
-    const [startH, startM] = shift.start_time.split(':').map(Number)
-    const shiftStart = new Date(checkInTime)
-    shiftStart.setHours(startH ?? 0, startM ?? 0, 0, 0)
-
-    const diffInMinutes = (checkInTime.getTime() - shiftStart.getTime()) / (1000 * 60)
-
-    if (diffInMinutes > shift.grace_minutes) {
-      return 'Arrived Late'
-    } else if (diffInMinutes < 0) {
-      return 'Arrived Early'
-    } else {
-      return 'Arrived On Time'
-    }
-  }
-
-  /**
    * Calculate shift duration in hours
    */
   static getShiftDurationHours(shift: WorkingShift): number {
@@ -220,7 +198,8 @@ export class ShiftService {
     const [endH, endM] = shift.end_time.split(':').map(Number)
     const startMinutes = (startH ?? 0) * 60 + (startM ?? 0)
     const endMinutes = (endH ?? 0) * 60 + (endM ?? 0)
-    return (endMinutes - startMinutes) / 60
+    // A night shift ends on the next day
+    return (endMinutes - startMinutes + (endMinutes <= startMinutes ? 24 * 60 : 0)) / 60
   }
 
   /**

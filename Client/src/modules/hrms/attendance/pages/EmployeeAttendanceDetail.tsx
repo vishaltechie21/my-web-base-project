@@ -10,7 +10,7 @@ import { EmployeeService } from '@shared/api/employeeService'
 import { ShiftService } from '@hrms/attendance/api/shiftService'
 import { BiometricService } from '@hrms/attendance/api/biometricService'
 import { useHolidayLookup } from '@hrms/attendance/hooks/useHolidayLookup'
-import { isOutsideEmployment, toDateKey } from '@hrms/attendance/utils/attendanceCalendar'
+import { isOutsideEmployment, isWeeklyOff, toDateKey } from '@hrms/attendance/utils/attendanceCalendar'
 import { WorkingDayPlanService } from '@hrms/attendance/api/workingDayPlanService'
 
 import type {
@@ -18,7 +18,6 @@ import type {
   AttendanceSummary,
   WorkingShift,
   WorkingDayPlan,
-  WeekDay,
   LeaveRequest
 } from '@hrms/types'
 
@@ -404,25 +403,22 @@ export default function EmployeeAttendanceDetail() {
   // The company holidays and weekly offs of the selected month, up to today
   const offDays = useMemo(() => {
     const [year = 2026, month = 1] = selectedMonth.split('-').map(Number)
-    const weeklyOffs = workingDayPlan ? WorkingDayPlanService.getHolidayDays(workingDayPlan) : []
     const today = toDateKey(new Date())
     const days: { date: string; label: string }[] = []
     for (let day = 1; day <= new Date(year, month, 0).getDate(); day++) {
-      const current = new Date(year, month - 1, day)
-      const date = toDateKey(current)
+      const date = toDateKey(new Date(year, month - 1, day))
       if (date > today) break
       if (isOutsideEmployment(employee, date)) continue
-      const weekDay = current.getDay() as WeekDay
       const holiday = holidayOn(date)
-      if (holiday || weeklyOffs.includes(weekDay)) days.push({ date, label: holiday || 'Off Day' })
+      if (holiday || isWeeklyOff(workingDayPlan, date)) days.push({ date, label: holiday || 'Off Day' })
     }
     return days
   }, [workingDayPlan, selectedMonth, employee, holidayOn])
 
-  // An "absent" on a holiday or before joining was put there by the auto-marking: it is no absence.
+  // An "absent" on a day off or before joining was put there by the auto-marking: it is no absence.
   const countedRecords = useMemo(
-    () => records.filter((r) => r.status !== 'absent' || !(holidayOn(r.date) || isOutsideEmployment(employee, r.date))),
-    [records, employee, holidayOn]
+    () => records.filter((r) => r.status !== 'absent' || !(holidayOn(r.date) || isWeeklyOff(workingDayPlan, r.date) || isOutsideEmployment(employee, r.date))),
+    [records, employee, holidayOn, workingDayPlan]
   )
 
   // Build merged table rows: attendance records + holiday rows for off days

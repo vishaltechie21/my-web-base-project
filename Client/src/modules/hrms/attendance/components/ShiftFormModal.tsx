@@ -31,8 +31,7 @@ export default function ShiftFormModal({ shift, shifts, saving, onClose, onSave 
     if (!form.shift_name.trim()) next['shift-name'] = 'Shift name is required'
     if (!form.start_time) next['shift-start'] = 'Start time is required'
     if (!form.end_time) next['shift-end'] = 'End time is required'
-    else if (form.start_time >= form.end_time)
-      next['shift-end'] = 'Must be after the start time. Overnight shifts are not supported.'
+    else if (form.start_time === form.end_time) next['shift-end'] = 'Must be different from the start time'
     if (form.grace_minutes === '' || !Number.isInteger(grace) || grace < 0 || grace > 120)
       next['shift-grace'] = 'Enter 0 to 120 minutes'
     setErrors(next)
@@ -104,7 +103,12 @@ export default function ShiftFormModal({ shift, shifts, saving, onClose, onSave 
           <FormField label="Start time" htmlFor="shift-start" required>
             <Input id="shift-start" type="time" value={form.start_time} onChange={set('start_time')} />
           </FormField>
-          <FormField label="End time" htmlFor="shift-end" required>
+          <FormField
+            label="End time"
+            htmlFor="shift-end"
+            required
+            hint={form.end_time && form.end_time < form.start_time ? 'Night shift: ends on the next day' : undefined}
+          >
             <Input id="shift-end" type="time" value={form.end_time} onChange={set('end_time')} />
           </FormField>
         </FormGrid>

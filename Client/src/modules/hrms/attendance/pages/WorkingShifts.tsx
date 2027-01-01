@@ -19,7 +19,7 @@ import { DAY_LABELS, WorkingDayPlanService } from '@hrms/attendance/api/workingD
 import ShiftFormModal from '@hrms/attendance/components/ShiftFormModal'
 import WorkingDayPlanFormModal from '@hrms/attendance/components/WorkingDayPlanFormModal'
 import { useShifts, useWorkingDayPlans } from '@hrms/attendance/hooks/useSchedules'
-import { formatShiftTime, onTimeUntil, shiftDuration } from '@hrms/attendance/utils/shiftTime'
+import { formatShiftTime, isOvernight, onTimeUntil, shiftDuration } from '@hrms/attendance/utils/shiftTime'
 import type { WeekDay, WorkingDayPlan, WorkingShift } from '@hrms/types'
 
 type PlanRow = WorkingDayPlan & { employee_count: number }
@@ -43,6 +43,7 @@ const SHIFT_COLUMNS: DataTableColumn<WorkingShift>[] = [
     cell: (shift) => (
       <span className="whitespace-nowrap">
         {formatShiftTime(shift.start_time)} – {formatShiftTime(shift.end_time)}
+        {isOvernight(shift) && ' (next day)'}
       </span>
     ),
   },

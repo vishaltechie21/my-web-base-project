@@ -1,6 +1,6 @@
 /**
  * Unified Accounts Module Types (Server).
- * Mirrors migrations 095_accounts_module_core_schema.sql and 099_accounts_cross_module_links.sql.
+ * Mirrors migrations_old/095_accounts_module_core_schema.sql and migrations_old/099_accounts_cross_module_links.sql.
  */
 
 export type AccLedgerCategory = 'asset' | 'liability' | 'equity' | 'income' | 'expense';

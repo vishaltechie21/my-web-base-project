@@ -9,7 +9,7 @@ import type { HmsDashboardStats } from '../types/hospital.js';
  * rows cross the wire. All of them are fired together with Promise.all rather
  * than awaited in sequence, so the page costs one round trip, not eleven.
  *
- * Each query is shaped to hit an index defined in migration 097:
+ * Each query is shaped to hit an index defined in old migration 097:
  *   - appointments today / pending -> idx_hms_appointments_org_live
  *   - outstanding invoices         -> idx_hms_invoices_outstanding
  *   - pending lab orders           -> idx_hms_lab_orders_pending
@@ -120,7 +120,7 @@ export class HospitalDashboardService {
         .eq('organization_id', organizationId)
         .in('status', ['ordered', 'sample_collected', 'in_progress']),
 
-      // Low stock + out-of-stock count using migration 098 generated column
+      // Low stock + out-of-stock count using old migration 098 generated column
       // so the Dashboard ALWAYS matches the Low Stock page.
       supabase
         .from('hms_inventory_items')

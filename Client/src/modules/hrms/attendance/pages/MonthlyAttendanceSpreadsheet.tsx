@@ -3,8 +3,8 @@ import type { CrmUserProfile } from '@shared/types/user'
 import type { AttendanceRecord, WorkingShift } from '@hrms/types'
 import type { LeaveRequest } from '@hrms/types'
 import { TableHeader } from '@shared/components/ui/TableHeader'
-import { useHolidayLookup } from '@hrms/attendance/hooks/useHolidayLookup'
-import { isOutsideEmployment } from '@hrms/attendance/utils/attendanceCalendar'
+import { useWorkCalendar } from '@hrms/attendance/hooks/useWorkCalendar'
+import { approvedLeaveDays, attendanceByDay, countDays, dayStatusOf, type DayBadge } from '@hrms/attendance/utils/dayStatus'
 
 interface MonthlyAttendanceSpreadsheetProps {
   employees: CrmUserProfile[]
@@ -21,12 +21,6 @@ interface MonthlyAttendanceSpreadsheetProps {
   onSelectEmployee?: (empId: string) => void
 }
 
-interface CellStatus {
-  badge: 'P' | 'A' | 'L' | 'HD' | 'LT' | 'WO' | 'H' | '-'
-  tooltip: string
-  workHours?: number | null
-}
-
 export default function MonthlyAttendanceSpreadsheet({
   employees,
   attendanceRecords,
@@ -41,7 +35,7 @@ export default function MonthlyAttendanceSpreadsheet({
   onViewModeChange,
   onSelectEmployee,
 }: MonthlyAttendanceSpreadsheetProps) {
-  const { holidayOn } = useHolidayLookup()
+  const { holidayOn, isWeeklyOffFor, isDayOff } = useWorkCalendar()
   const [selectedShiftFilter, setSelectedShiftFilter] = useState<string>('all')
 
   // Parse Year and Month
@@ -89,46 +83,8 @@ export default function MonthlyAttendanceSpreadsheet({
     onMonthChange(val)
   }
 
-  // Fast map lookups: user_id -> dateStr -> AttendanceRecord
-  const attendanceMap = useMemo(() => {
-    const map = new Map<string, Map<string, AttendanceRecord>>()
-    for (const record of attendanceRecords) {
-      if (!record.date || !record.user_id) continue
-      const dStr = record.date.includes('T') ? record.date.split('T')[0] : record.date
-      let userMap = map.get(record.user_id)
-      if (!userMap) {
-        userMap = new Map()
-        map.set(record.user_id, userMap)
-      }
-      userMap.set(dStr, record)
-    }
-    return map
-  }, [attendanceRecords])
-
-  // Fast map lookups: user_id -> Set of leave date strings (YYYY-MM-DD)
-  const leaveMap = useMemo(() => {
-    const map = new Map<string, Set<string>>()
-    for (const leave of leaves) {
-      if (leave.status !== 'approved' || !leave.user_id) continue
-      let userSet = map.get(leave.user_id)
-      if (!userSet) {
-        userSet = new Set()
-        map.set(leave.user_id, userSet)
-      }
-      if (leave.is_short_leave && leave.sl_date) {
-        userSet.add(leave.sl_date.split('T')[0])
-      } else if (leave.start_date && leave.end_date) {
-        const cur = new Date(leave.start_date)
-        const end = new Date(leave.end_date)
-        while (cur <= end) {
-          const s = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`
-          userSet.add(s)
-          cur.setDate(cur.getDate() + 1)
-        }
-      }
-    }
-    return map
-  }, [leaves])
+  const attendanceMap = useMemo(() => attendanceByDay(attendanceRecords), [attendanceRecords])
+  const leaveMap = useMemo(() => approvedLeaveDays(leaves), [leaves])
 
   // Filter employees by search and shift
   const filteredEmployees = useMemo(() => {
@@ -159,154 +115,18 @@ export default function MonthlyAttendanceSpreadsheet({
     })
   }, [employees, searchTerm, selectedShiftFilter])
 
-  // Helper to determine status of a single day cell for an employee
-  const getCellStatus = (emp: CrmUserProfile, dateStr: string, isSunday: boolean): CellStatus => {
-    const empId = emp.id
-    const holiday = holidayOn(dateStr)
-    const notEmployed = isOutsideEmployment(emp, dateStr)
-    // An "absent" on a holiday or before joining was put there by the auto-marking: it is no absence.
-    const saved = attendanceMap.get(empId)?.get(dateStr)
-    const record = saved?.status === 'absent' && (holiday || notEmployed) ? undefined : saved
-    const isFuture = dateStr > todayStr
-    const hasApprovedLeave = leaveMap.get(empId)?.has(dateStr)
+  const getCellStatus = (emp: CrmUserProfile, dateStr: string) =>
+    dayStatusOf(emp, dateStr, {
+      attendance: attendanceMap,
+      leaves: leaveMap,
+      calendar: { holidayOn, isWeeklyOffFor, isDayOff },
+      today: todayStr,
+    })
 
-    if (record) {
-      const statusLower = (record.status || '').toLowerCase()
-      const remarks = (record.remarks || '').toLowerCase()
-      const isLate = remarks.includes('late')
-
-      if (statusLower === 'present') {
-        if (isLate) {
-          return {
-            badge: 'LT',
-            tooltip: `Late Check-in${record.check_in_time ? ` at ${new Date(record.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`,
-            workHours: record.total_work_hours,
-          }
-        }
-        return {
-          badge: 'P',
-          tooltip: `Present${record.check_in_time ? ` (${new Date(record.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${record.check_out_time ? new Date(record.check_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Ongoing'})` : ''}`,
-          workHours: record.total_work_hours,
-        }
-      }
-
-      if (statusLower === 'half_day') {
-        return {
-          badge: 'HD',
-          tooltip: `Half Day${record.total_work_hours ? ` (${record.total_work_hours} hrs)` : ''}`,
-          workHours: record.total_work_hours,
-        }
-      }
-
-      if (statusLower === 'on_leave') {
-        return {
-          badge: 'L',
-          tooltip: `On Leave: ${record.remarks || 'Approved'}`,
-        }
-      }
-
-      if (statusLower === 'weekly_off') {
-        return { badge: 'WO', tooltip: 'Weekly Off' }
-      }
-
-      if (statusLower === 'holiday') {
-        return { badge: 'H', tooltip: holiday || 'Holiday' }
-      }
-
-      if (statusLower === 'absent') {
-        return {
-          badge: 'A',
-          tooltip: `Absent${record.remarks ? `: ${record.remarks}` : ''}`,
-        }
-      }
-    }
-
-    if (notEmployed) {
-      return { badge: '-', tooltip: 'Not employed on this day' }
-    }
-
-    if (holiday) {
-      return { badge: 'H', tooltip: `Holiday: ${holiday}` }
-    }
-
-    if (hasApprovedLeave) {
-      return {
-        badge: 'L',
-        tooltip: 'Approved Leave',
-      }
-    }
-
-    if (isSunday) {
-      return {
-        badge: 'WO',
-        tooltip: 'Weekly Off (Sunday)',
-      }
-    }
-
-    if (isFuture) {
-      return {
-        badge: '-',
-        tooltip: 'Upcoming date',
-      }
-    }
-
-    // Past working day without check-in or leave
-    return {
-      badge: 'A',
-      tooltip: 'Absent (No Record)',
-    }
-  }
-
-  // Calculate row summary totals for each employee
-  const employeeSummaries = useMemo(() => {
-    const summaryMap = new Map<
-      string,
-      {
-        present: number
-        absent: number
-        leave: number
-        halfDay: number
-        late: number
-        weeklyOff: number
-        totalPaidDays: number
-      }
-    >()
-
-    for (const emp of filteredEmployees) {
-      let present = 0
-      let absent = 0
-      let leave = 0
-      let halfDay = 0
-      let late = 0
-      let weeklyOff = 0
-
-      for (const day of dayList) {
-        const cell = getCellStatus(emp, day.dateStr, day.isSunday)
-        if (cell.badge === 'P') present++
-        else if (cell.badge === 'LT') {
-          present++
-          late++
-        } else if (cell.badge === 'HD') halfDay++
-        else if (cell.badge === 'L') leave++
-        else if (cell.badge === 'WO' || cell.badge === 'H') weeklyOff++
-        else if (cell.badge === 'A') absent++
-      }
-
-      const totalPaidDays = present + leave + halfDay * 0.5 + weeklyOff
-
-      summaryMap.set(emp.id, {
-        present,
-        absent,
-        leave,
-        halfDay,
-        late,
-        weeklyOff,
-        totalPaidDays,
-      })
-    }
-
-    return summaryMap
-  }, [filteredEmployees, dayList, attendanceMap, leaveMap, todayStr, holidayOn])
+  const employeeSummaries = useMemo(
+    () => new Map(filteredEmployees.map((emp) => [emp.id, countDays(dayList.map((day) => getCellStatus(emp, day.dateStr).badge))])),
+    [filteredEmployees, dayList, attendanceMap, leaveMap, todayStr, holidayOn, isWeeklyOffFor, isDayOff]
+  )
 
   // Daily column aggregates for footer
   const dailyAggregates = useMemo(() => {
@@ -317,7 +137,7 @@ export default function MonthlyAttendanceSpreadsheet({
       let countHD = 0
 
       for (const emp of filteredEmployees) {
-        const cell = getCellStatus(emp, day.dateStr, day.isSunday)
+        const cell = getCellStatus(emp, day.dateStr)
         if (cell.badge === 'P' || cell.badge === 'LT') countP++
         else if (cell.badge === 'A') countA++
         else if (cell.badge === 'L') countL++
@@ -332,7 +152,7 @@ export default function MonthlyAttendanceSpreadsheet({
         halfDay: countHD,
       }
     })
-  }, [dayList, filteredEmployees, attendanceMap, leaveMap, todayStr, holidayOn])
+  }, [dayList, filteredEmployees, attendanceMap, leaveMap, todayStr, holidayOn, isWeeklyOffFor, isDayOff])
 
   // Export to CSV Function
   const handleExportCSV = () => {
@@ -350,18 +170,10 @@ export default function MonthlyAttendanceSpreadsheet({
     ]
 
     const rows = filteredEmployees.map((emp) => {
-      const summary = employeeSummaries.get(emp.id) || {
-        present: 0,
-        absent: 0,
-        leave: 0,
-        halfDay: 0,
-        late: 0,
-        weeklyOff: 0,
-        totalPaidDays: 0,
-      }
+      const summary = employeeSummaries.get(emp.id) ?? countDays([])
 
       const dayCells = dayList.map((day) => {
-        const cell = getCellStatus(emp, day.dateStr, day.isSunday)
+        const cell = getCellStatus(emp, day.dateStr)
         return cell.badge
       })
 
@@ -390,7 +202,7 @@ export default function MonthlyAttendanceSpreadsheet({
   }
 
   // Render compact badge with tight fit, zero padding, and small font
-  const renderBadge = (badge: CellStatus['badge']) => {
+  const renderBadge = (badge: DayBadge) => {
     switch (badge) {
       case 'P':
         return (
@@ -691,15 +503,7 @@ export default function MonthlyAttendanceSpreadsheet({
             {/* Table Body */}
             <tbody className="divide-y divide-neutral-200/80 bg-white">
               {filteredEmployees.map((emp, index) => {
-                const summary = employeeSummaries.get(emp.id) || {
-                  present: 0,
-                  absent: 0,
-                  leave: 0,
-                  halfDay: 0,
-                  late: 0,
-                  weeklyOff: 0,
-                  totalPaidDays: 0,
-                }
+                const summary = employeeSummaries.get(emp.id) ?? countDays([])
 
                 const displayEmpId = emp.employee_id || emp.id.slice(0, 6).toUpperCase()
 
@@ -738,7 +542,7 @@ export default function MonthlyAttendanceSpreadsheet({
 
                     {/* Day Cells (1st to 31st) - padding removed, compact 28px width */}
                     {dayList.map((day) => {
-                      const cell = getCellStatus(emp, day.dateStr, day.isSunday)
+                      const cell = getCellStatus(emp, day.dateStr)
                       const isCurrentDay = day.dateStr === todayStr
 
                       return (

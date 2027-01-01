@@ -94,6 +94,7 @@ function createTableBuilder(tableName: string) {
   let selectClause = '*';
   const filters: Array<(row: Record<string, unknown>) => boolean> = [];
   const orders: Array<{ col: string; ascending: boolean }> = [];
+  let part: [number, number] | null = null;
   let limitCount: number | null = null;
 
   const getRowsRef = (): Array<Record<string, unknown>> => {
@@ -210,6 +211,7 @@ function createTableBuilder(tableName: string) {
         return 0;
       });
     }
+    if (part) matched = matched.slice(part[0], part[1] + 1);
     if (limitCount !== null) {
       matched = matched.slice(0, limitCount);
     }
@@ -274,6 +276,10 @@ function createTableBuilder(tableName: string) {
     },
     limit(n: number) {
       limitCount = n;
+      return builder;
+    },
+    range(from: number, to: number) {
+      part = [from, to];
       return builder;
     },
     async single() {

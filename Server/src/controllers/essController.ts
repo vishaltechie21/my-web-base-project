@@ -6,6 +6,8 @@ import { supabase } from '../config/database.js'
 import { hashPassword, verifyPassword } from '../utils/passwordHash.js'
 import { getClientIp } from '../utils/sessionUtils.js'
 import { getOrgPortalSetting } from './portalSettingsController.js'
+import { holidaysBetween } from '../utils/holidayCalendar.js'
+import { addDays, clockOutInstant, currentRecord, indiaClock, indiaInstant, type ShiftHours, workDate } from '../utils/shiftDay.js'
 
 const SENSITIVE_USER_COLUMNS = new Set([
   'password_hash',
@@ -65,8 +67,34 @@ function resolveOrgId(req: CustomRequest): string | null {
   return req.organizationId || (req.userRole === 'organization' ? req.userId || null : null)
 }
 
+interface AttendanceRow {
+  id: string
+  date: string
+  check_in_time: string | null
+  check_out_time: string | null
+  status: string
+  remarks: string | null
+  location?: string | null
+  break_duration_minutes?: number | null
+}
+
 function todayDateStr(): string {
-  return new Date().toISOString().slice(0, 10)
+  return indiaClock(new Date()).date
+}
+
+/** The shift of a person and the record a punch now belongs to. For a night shift that can be yesterday's. */
+async function getPunchDay(userId: string, now: Date, columns: string) {
+  const { date } = indiaClock(now)
+  const [{ data: user, error: userError }, { data: records, error }] = await Promise.all([
+    supabase.from('users').select('working_shifts:shift_id (start_time, end_time)').eq('id', userId).single(),
+    supabase.from('attendance').select(columns).eq('user_id', userId).in('date', [addDays(date, -1), date, addDays(date, 1)]),
+  ])
+  if (userError || error) throw userError || error
+  const shift = [user?.working_shifts].flat()[0] as ShiftHours | null | undefined
+  return {
+    date: workDate(now, shift),
+    record: currentRecord((records || []) as unknown as AttendanceRow[], now, shift),
+  }
 }
 
 function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -275,12 +303,7 @@ export class EssController {
         myTasksRes,
         orgUsersBdayRes,
       ] = await Promise.all([
-        supabase
-          .from('attendance')
-          .select('id, date, check_in_time, check_out_time, total_work_hours, status, attendance_source, remarks')
-          .eq('user_id', userId)
-          .eq('date', today)
-          .maybeSingle(),
+        getPunchDay(userId, now, 'id, date, check_in_time, check_out_time, total_work_hours, status, attendance_source, remarks'),
         supabase
           .from('attendance')
           .select('status, total_work_hours')
@@ -300,11 +323,8 @@ export class EssController {
           .limit(5),
         supabase
           .from('holidays')
-          .select('id, name, date')
-          .eq('organization_id', organizationId)
-          .gte('date', today)
-          .order('date', { ascending: true })
-          .limit(3),
+          .select('id, name, date, is_recurring')
+          .eq('organization_id', organizationId),
         supabase
           .from('support_tickets')
           .select('id, status, tags')
@@ -522,11 +542,11 @@ export class EssController {
       res.json({
         success: true,
         data: {
-          today: todayAttRes.data || null,
+          today: todayAttRes.record,
           month_summary: monthSummary,
           leave_balances: balancesRes.data || [],
           recent_leaves: recentLeavesRes.data || [],
-          upcoming_holidays: holidaysRes.data || [],
+          upcoming_holidays: holidaysBetween(holidaysRes.data || [], today, `${year + 1}-12-31`).slice(0, 3),
           open_tickets_count: (ticketsRes.data || []).length,
           announcements: activeNotices,
           celebrations: celebrations.slice(0, 8),
@@ -568,7 +588,6 @@ export class EssController {
       const { action, latitude, longitude, accuracy, outside_reason } = req.body || {}
       const now = new Date()
       const nowIso = now.toISOString()
-      const today = todayDateStr()
 
       // Check geofence config
       const fence = await getOrgPortalSetting<{
@@ -631,41 +650,51 @@ export class EssController {
         }
       }
 
-      const { data: existing } = await supabase
-        .from('attendance')
-        .select('*')
-        .eq('user_id', userId)
-        .eq('date', today)
-        .maybeSingle()
+      const { date: punchDate, record: existing } = await getPunchDay(userId, now, '*')
 
       const effectiveAction =
-        action === 'out' || (!action && existing && !existing.check_out_time) ? 'out' : 'in'
+        action === 'out' || (!action && existing?.check_in_time && !existing.check_out_time) ? 'out' : 'in'
 
       let record: Record<string, unknown> | null = null
 
       if (effectiveAction === 'in') {
-        if (existing) {
+        if (existing?.check_in_time) {
           res.json({ success: true, data: existing, already_checked_in: true })
           return
         }
-        const { data, error } = await supabase
-          .from('attendance')
-          .insert({
-            user_id: userId,
-            date: today,
-            check_in_time: nowIso,
-            status: 'present',
-            attendance_source: 'manual',
-            location: locationNote || null,
-            remarks: outsideFence ? String(outside_reason || '').trim() || 'Outside geofence' : null,
-            updated_at: nowIso,
+        // Only the automatic "absent" may be replaced by a late clock-in. What a person entered stays.
+        const wasAutoAbsent = existing?.status === 'absent' && existing.remarks === 'No Reason'
+        if (existing && !wasAutoAbsent) {
+          res.status(400).json({
+            success: false,
+            error: 'Your attendance for today is already entered. Please send a regularisation request to change it.',
           })
+          return
+        }
+        const remarks = [
+          wasAutoAbsent ? 'Clocked in after being marked absent' : '',
+          outsideFence ? String(outside_reason || '').trim() || 'Outside geofence' : '',
+        ].filter(Boolean).join(' | ')
+        const entry = {
+          user_id: userId,
+          date: punchDate,
+          check_in_time: nowIso,
+          status: 'present' as const,
+          attendance_source: 'manual' as const,
+          location: locationNote || null,
+          remarks: remarks || null,
+          updated_at: nowIso,
+        }
+        const { data, error } = await (existing
+          ? supabase.from('attendance').update(entry).eq('id', existing.id)
+          : supabase.from('attendance').insert(entry)
+        )
           .select()
           .single()
         if (error) throw error
         record = data as Record<string, unknown>
       } else {
-        if (!existing) {
+        if (!existing?.check_in_time) {
           res.status(400).json({ success: false, error: 'You must clock in before clocking out.' })
           return
         }
@@ -1352,10 +1381,8 @@ export class EssController {
           .single(),
         supabase
           .from('holidays')
-          .select('date, name')
-          .eq('organization_id', organizationId)
-          .gte('date', startStr)
-          .lte('date', endStr),
+          .select('id, name, date, is_recurring')
+          .eq('organization_id', organizationId),
         supabase
           .from('leave_requests')
           .select('start_date, end_date, leave_types (name)')
@@ -1367,14 +1394,11 @@ export class EssController {
 
       const plan = Array.isArray(me?.working_day_plans) ? me?.working_day_plans[0] : me?.working_day_plans
       const shift = Array.isArray(me?.working_shifts) ? me?.working_shifts[0] : me?.working_shifts
-      const workingDays: number[] = Array.isArray((plan as { working_days?: number[] } | null)?.working_days)
+      const workingDays: number[] = (plan as { working_days?: number[] } | null)?.working_days?.length
         ? ((plan as { working_days: number[] }).working_days)
         : [1, 2, 3, 4, 5, 6]
 
-      const holidayMap = new Map<string, { name: string }>()
-      for (const h of holidays || []) {
-        holidayMap.set(h.date, { name: h.name })
-      }
+      const holidayMap = new Map(holidaysBetween(holidays || [], startStr, endStr).map((h) => [h.date, h]))
 
       const days: Array<{
         date: string
@@ -2034,8 +2058,10 @@ export class EssController {
 
         if (kind === 'regularisation' && meta.date) {
           const regDate = String(meta.date)
-          const checkInIso = meta.requested_in ? `${regDate}T${String(meta.requested_in).slice(0, 5)}:00Z` : `${regDate}T09:30:00Z`
-          const checkOutIso = meta.requested_out ? `${regDate}T${String(meta.requested_out).slice(0, 5)}:00Z` : null
+          // The person types Indian times. A clock-out not later than the clock-in is the next morning.
+          const checkIn = indiaInstant(regDate, String(meta.requested_in || '09:30'))
+          const checkInIso = checkIn.toISOString()
+          const checkOutIso = meta.requested_out ? clockOutInstant(regDate, checkIn, String(meta.requested_out)).toISOString() : null
           const worked = checkOutIso ? countWorkedHours(checkInIso, checkOutIso) : null
           await supabase
             .from('attendance')

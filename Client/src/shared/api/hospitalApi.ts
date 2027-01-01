@@ -1,4 +1,4 @@
-import { createApiClient, toQueryString } from './apiClient';
+import { createApiClient, everyPage, toQueryString } from './apiClient';
 import type {
   HmsAppointment,
   HmsCounterItem,
@@ -287,15 +287,6 @@ export interface DispenseRequest {
 
 /** Matches the most rows the server returns at once for stock lists. */
 const STOCK_PAGE = 1000;
-
-/** Reads a whole list. The first page says how many more there are. */
-async function everyPage<T>(load: (page: number) => Promise<HmsPaginatedResult<T>>): Promise<T[]> {
-  const first = await load(1);
-  const rest = await Promise.all(
-    Array.from({ length: Math.max(0, (first.totalPages ?? 1) - 1) }, (_, index) => load(index + 2)),
-  );
-  return [first, ...rest].flatMap((result) => result.data ?? []);
-}
 
 export const hospitalPharmacyApi = {
   listMedicines: () => get<HmsPrescribableMedicine[]>('/pharmacy/medicines'),

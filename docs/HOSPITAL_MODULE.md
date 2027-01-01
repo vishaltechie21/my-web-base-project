@@ -12,8 +12,8 @@ The module will not work until its two migrations are applied.
 
 **Via the Supabase Dashboard** (SQL Editor → New query → paste → Run), in order:
 
-1. `Server/supabase/migrations/097_hospital_module_core_schema.sql`
-2. `Server/supabase/migrations/098_hospital_inventory_stock_rollup.sql`
+1. `Server/supabase/migrations_old/097_hospital_module_core_schema.sql`
+2. `Server/supabase/migrations_old/098_hospital_inventory_stock_rollup.sql`
 
 **Or via the CLI**, from the repo root:
 
@@ -94,11 +94,11 @@ each one was a real defect that would have cost data quality later.
   is short the request fails with `409` and **nothing is mutated**; partial
   allocations are rolled back by compensating writes.
 
-### The inventory rollup (migration 098)
+### The inventory rollup (old migration 098)
 
 PostgREST cannot `GROUP BY`, so listing items with their stock originally meant
 loading every item and every batch into Node and aggregating in memory — on the
-busiest screen in the module. Migration 098 keeps `total_quantity`,
+busiest screen in the module. Old migration 098 keeps `total_quantity`,
 `batch_count` and `nearest_expiry` on the item row, maintained by a trigger on
 `hms_inventory_batches`. Reads become one indexed, paginated, sortable query.
 

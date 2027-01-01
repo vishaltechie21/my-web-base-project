@@ -15,6 +15,25 @@ export interface ApiEnvelope<T> {
   totalPages?: number;
 }
 
+/** Pages asked for at the same time. */
+const PAGES_AT_ONCE = 6;
+/** No screen or report shows more pages than this. */
+const MAX_PAGES = 200;
+
+/** Reads a whole list. The first page says how many more there are. */
+export async function everyPage<T>(load: (page: number) => Promise<{ data: T[]; totalPages: number }>): Promise<T[]> {
+  const first = await load(1);
+  const pages = first.totalPages ?? 1;
+  if (pages > MAX_PAGES) throw new Error('There is too much to show at once. Choose a shorter period.');
+  const rows = [...(first.data ?? [])];
+  for (let start = 2; start <= pages; start += PAGES_AT_ONCE) {
+    const count = Math.min(PAGES_AT_ONCE, pages - start + 1);
+    const parts = await Promise.all(Array.from({ length: count }, (_, index) => load(start + index)));
+    rows.push(...parts.flatMap((part) => part.data ?? []));
+  }
+  return rows;
+}
+
 /** Leaves out what is empty, so a cleared filter is not sent. */
 export function toQueryString(query?: object): string {
   if (!query) return '';

@@ -2,7 +2,7 @@
  * Hospital Management (HMS) module types.
  *
  * Field names mirror the `hms_*` tables in
- * Server/supabase/migrations/097_hospital_module_core_schema.sql exactly, so a
+ * Server/supabase/migrations_old/097_hospital_module_core_schema.sql exactly, so a
  * row from Supabase can be cast without remapping.
  *
  * Staff (doctors, nurses, lab techs, pharmacists, reception) are rows in the

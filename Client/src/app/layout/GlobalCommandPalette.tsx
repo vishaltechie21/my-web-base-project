@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { usePermissions } from '@core/auth/permissions-context'
 import { visibleFactoryNav } from '@shared/utils/factoryNav'
 import { visibleHospitalNav } from '@shared/utils/hospitalNav'
+import { visibleReports, type ReportModule } from '@shared/utils/reportMenus'
+import { useFeatures } from '@shared/hooks/useFeatures'
 import type { ModuleType } from '@app/providers/module-context'
 
 export interface CommandItem {
@@ -109,9 +111,6 @@ const COMMAND_ITEMS: CommandItem[] = [
   { id: 'acc-p-inv', label: 'Purchase Invoice (F9)', path: '/accounts/purchase/purchase-invoice', module: 'accounts', section: 'Purchase', icon: 'fa-file-invoice', keywords: 'pi f9 vendor bill' },
   { id: 'acc-m-led', label: 'Ledgers (Chart of Accounts)', path: '/accounts/masters/ledgers', module: 'accounts', section: 'Masters', icon: 'fa-address-book', keywords: 'coa seed accounts' },
   { id: 'acc-m-bank', label: 'Bank Ledgers', path: '/accounts/masters/banks', module: 'accounts', section: 'Masters', icon: 'fa-building-columns', keywords: 'hdfc icici rera' },
-  { id: 'acc-r-tb', label: 'Trial Balance', path: '/accounts/reports/trial-balance', module: 'accounts', section: 'Reports', icon: 'fa-scale-balanced', keywords: 'debit credit balanced' },
-  { id: 'acc-r-pl', label: 'Profit & Loss', path: '/accounts/reports/profit-loss', module: 'accounts', section: 'Reports', icon: 'fa-chart-pie', keywords: 'income expense pnl' },
-  { id: 'acc-r-bs', label: 'Balance Sheet', path: '/accounts/reports/balance-sheet', module: 'accounts', section: 'Reports', icon: 'fa-building', keywords: 'assets liabilities equity' },
 ]
 
 export interface GlobalCommandPaletteProps {
@@ -132,7 +131,8 @@ export default function GlobalCommandPalette({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const activeItemRef = useRef<HTMLButtonElement | null>(null)
 
-  const { hasPermission } = usePermissions()
+  const { user, hasPermission } = usePermissions()
+  const { hasFeature } = useFeatures()
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -160,6 +160,18 @@ export default function GlobalCommandPalette({
         keywords: item.keywords,
       }))
     )
+    // The reports of the hospital and the factory are in their own lists above.
+    const reportItems: CommandItem[] = (['crm', 'hrms', 'accounts'] satisfies ReportModule[]).flatMap((module) =>
+      visibleReports(module, { user, hasPermission, hasFeature }).map((item) => ({
+        id: item.to,
+        label: item.label,
+        path: item.to,
+        module,
+        section: 'Reports',
+        icon: item.icon.replace('fa-solid ', ''),
+        keywords: item.keywords,
+      }))
+    )
     const sharedItems: CommandItem[] = [
       {
         id: 'shared-whatsapp',
@@ -173,7 +185,7 @@ export default function GlobalCommandPalette({
     ]
     const accessible = [
       ...sharedItems,
-      ...[...COMMAND_ITEMS, ...hospitalItems, ...factoryItems].filter((item) => allowedModules[item.module]),
+      ...[...COMMAND_ITEMS, ...reportItems, ...hospitalItems, ...factoryItems].filter((item) => allowedModules[item.module]),
     ]
     if (!q) return accessible.slice(0, 24)
 
@@ -181,7 +193,7 @@ export default function GlobalCommandPalette({
       const hay = `${item.label} ${item.section} ${item.module} ${item.path} ${item.keywords ?? ''}`.toLowerCase()
       return q.split(/\s+/).every((part) => hay.includes(part))
     })
-  }, [query, allowedModules, hasPermission])
+  }, [query, allowedModules, user, hasPermission, hasFeature])
 
   useEffect(() => {
     if (open) {

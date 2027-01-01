@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useProfile } from '@shared/hooks/useProfile'
 import { usePortalSettings } from '@hrms/portal/hooks/usePortalSettings'
+import { punchState } from '@hrms/self-service/utils/punchState'
 import { EssService } from '../api/essService'
 import { StatCardRow } from '@shared/components/StatCards'
 import PageHeader from '@shared/components/ui/PageHeader'
@@ -81,14 +82,7 @@ export default function MyHome() {
   const geofenceEnabled = Boolean(portalSettings?.punch_geofence?.enabled)
 
   const today = home?.today || null
-  const isClockedIn = Boolean(today && !today.check_out_time)
-  const isCompleted = Boolean(today && today.check_out_time)
-  const clockInLabel = today?.check_in_time
-    ? new Date(today.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : null
-  const clockOutLabel = today?.check_out_time
-    ? new Date(today.check_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : null
+  const { isClockedIn, isCompleted, isMarkedAbsent, clockInLabel, clockOutLabel } = punchState(today)
 
   const submitPunch = async (coords?: { latitude: number; longitude: number; accuracy: number } | null, reason?: string) => {
     setPunchLoading(true)
@@ -250,7 +244,7 @@ export default function MyHome() {
                     {clockInLabel} – {clockOutLabel} ({Number(today?.total_work_hours || 0).toFixed(1)}h)
                   </span>
                 ) : (
-                  <span className="text-neutral-400">Not punched in today</span>
+                  <span className="text-neutral-400">{isMarkedAbsent ? 'Marked absent today' : 'Not punched in today'}</span>
                 )}
               </div>
             </div>

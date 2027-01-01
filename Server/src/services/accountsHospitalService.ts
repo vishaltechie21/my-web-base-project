@@ -1,8 +1,8 @@
 /**
  * Accounts <-> Hospital Management (HMS) Integration Service.
  *
- * Bridges HMS billing/pharmacy/doctor tables (migrations 097 & 098) into the
- * single double-entry Accounts core (migrations 095 & 099) following Indian
+ * Bridges HMS billing/pharmacy/doctor tables (old migrations 097 & 098) into the
+ * single double-entry Accounts core (old migrations 095 & 099) following Indian
  * healthcare GST & TDS rules:
  *   - Core OPD/IPD/Lab care: GST-exempt (Notif. 12/2017-CT Rate Sl. No. 74)
  *   - Non-ICU room rent > Rs 5,000/day: 5% GST (no ITC) on full room charge

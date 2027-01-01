@@ -52,6 +52,7 @@ export default function AccountsRoutes() {
       <Route path="/accounts/controls/:subpage" element={<VoucherListPage />} />
       <Route path="/accounts/approvals/:type" element={<VoucherListPage />} />
       <Route path="/accounts/masters/:entity" element={<MastersListPage />} />
+      <Route path="/accounts/reports" element={<AccountsReportsPage />} />
       <Route path="/accounts/reports/:reportId" element={<AccountsReportsPage />} />
       <Route path="/accounts/settings/:subpage" element={<MastersListPage />} />
     </Routes>

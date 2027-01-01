@@ -16,6 +16,9 @@ export type PrintDocumentKey =
   | 'hospital_report'
   | 'factory_document'
   | 'factory_bill'
+  | 'factory_report'
+  | 'crm_report'
+  | 'hrms_report'
   | 'payslip'
   | 'form16'
   | 'accounts_report'
@@ -118,6 +121,16 @@ const BASE_SETTINGS: PrintSettings = {
   hiddenSections: [],
 }
 
+/** Short and long side of each paper. A roll has no length of its own. */
+export const PAPER_MM: Record<PrintSettings['paper'], [number, number]> = {
+  A4: [210, 297],
+  A5: [148, 210],
+  Letter: [216, 279],
+  Legal: [216, 356],
+  '80mm': [80, 200],
+  '58mm': [58, 200],
+}
+
 const APP_LOGO = '/icons/v-logo-512.png'
 
 export const PRINT_DOCUMENTS: PrintDocument[] = [
@@ -215,7 +228,7 @@ export const PRINT_DOCUMENTS: PrintDocument[] = [
     label: 'Hospital Reports',
     group: 'Hospital',
     icon: 'fa-solid fa-chart-column',
-    description: 'Sales reports and the scheduled drug register, when printed.',
+    description: 'Everything in the Reports menu, sales reports and the scheduled drug register, when printed.',
     defaults: { orientation: 'landscape', showPrintedOn: true },
     sections: [],
     sampleColumns: ['Date', 'Bills', 'Billed', 'Collected'],
@@ -245,6 +258,36 @@ export const PRINT_DOCUMENTS: PrintDocument[] = [
       { id: 'hsn', label: 'GST by HSN code' },
     ],
     sampleColumns: ['Product', 'HSN', 'Quantity', 'Rate', 'Amount'],
+  },
+  {
+    key: 'factory_report',
+    label: 'Factory Reports',
+    group: 'Factory',
+    icon: 'fa-solid fa-chart-column',
+    description: 'Everything in the Reports menu of the factory.',
+    defaults: { showPrintedOn: true },
+    sections: [],
+    sampleColumns: ['Product', 'Quantity', 'Sales', 'Cost'],
+  },
+  {
+    key: 'crm_report',
+    label: 'CRM Reports',
+    group: 'CRM',
+    icon: 'fa-solid fa-chart-column',
+    description: 'Everything in the Reports menu of the CRM.',
+    defaults: { showPrintedOn: true },
+    sections: [],
+    sampleColumns: ['Lead', 'Source', 'Status', 'Person'],
+  },
+  {
+    key: 'hrms_report',
+    label: 'HRMS Reports',
+    group: 'HRMS',
+    icon: 'fa-solid fa-chart-column',
+    description: 'Everything in the Reports menu of HRMS.',
+    defaults: { showPrintedOn: true },
+    sections: [],
+    sampleColumns: ['Employee', 'Department', 'Days', 'Net pay'],
   },
   {
     key: 'payslip',

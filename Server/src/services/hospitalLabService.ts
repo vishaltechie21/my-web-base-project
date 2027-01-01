@@ -49,8 +49,8 @@ import { requireOrganizationId, type HospitalScope } from './hospitalPharmacySer
 type Json = Record<string, unknown>;
 
 /** Where the lab's columns and functions come from. */
-export const LAB_MIGRATION = '104_hospital_lab_reports.sql';
-export const LAB_UPDATE_MIGRATION = '105_vishray_lab_simple_updates.sql';
+export const LAB_MIGRATION = 'migrations_old/104_hospital_lab_reports.sql';
+export const LAB_UPDATE_MIGRATION = 'migrations_old/105_vishray_lab_simple_updates.sql';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The catalogue is loaded whole by the screens that search it. */
@@ -440,7 +440,7 @@ export class HospitalLabService {
         changed_by: params.actorId,
       });
     } catch {
-      // History logging is non-blocking; migration 105 creates the table.
+      // History logging is non-blocking; old migration 105 creates the table.
     }
   }
 

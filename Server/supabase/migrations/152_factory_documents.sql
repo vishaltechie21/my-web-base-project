@@ -1,124 +1,9 @@
--- 107: the Factory module. Four tables; everything else it needs already exists.
--- See docs/FACTORY_MODULE_PLAN.md. Safe to run more than once.
---
--- Only fn_fac_post_document and fn_fac_cancel_document may change stock.
+-- 152_factory_documents.sql
+-- Factory: stock moves, documents and masters
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
+BEGIN;
 
--- 1. MASTERS: every "list of things" (material, article, place, worker, setting)
-CREATE TABLE IF NOT EXISTS public.fac_masters (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  kind text NOT NULL CHECK (kind ~ '^[a-z][a-z_]{1,30}$'),
-  code text NOT NULL,
-  name text NOT NULL,
-  unit text NULL,
-  reorder_level numeric(14,3) NOT NULL DEFAULT 0 CHECK (reorder_level >= 0),
-  parent_id uuid NULL,
-  party_ledger_id uuid NULL REFERENCES public.acc_ledgers(id),
-  user_id uuid NULL REFERENCES public.users(id) ON DELETE SET NULL,
-  data jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(data) = 'object'),
-  is_active boolean NOT NULL DEFAULT true,
-  version integer NOT NULL DEFAULT 1,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organization_id, kind, code),
-  UNIQUE (organization_id, id),
-  FOREIGN KEY (organization_id, parent_id) REFERENCES public.fac_masters (organization_id, id)
-);
-CREATE INDEX IF NOT EXISTS idx_fac_masters_list ON public.fac_masters (organization_id, kind, name) WHERE is_active;
-CREATE INDEX IF NOT EXISTS idx_fac_masters_name ON public.fac_masters USING gin (name gin_trgm_ops);
-
--- 2. DOCUMENTS: every paper the factory writes (order, work order, GRN, challan...)
-CREATE TABLE IF NOT EXISTS public.fac_documents (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  kind text NOT NULL CHECK (kind ~ '^[a-z][a-z_]{1,30}$'),
-  doc_no text NOT NULL,
-  doc_date date NOT NULL DEFAULT CURRENT_DATE,
-  due_date date NULL,
-  status text NOT NULL DEFAULT 'open' CHECK (status IN ('draft', 'open', 'done', 'cancelled')),
-  progress numeric(5,1) NOT NULL DEFAULT 0,
-  party_ledger_id uuid NULL REFERENCES public.acc_ledgers(id),
-  parent_id uuid NULL,
-  voucher_id uuid NULL REFERENCES public.acc_vouchers(id),
-  total_qty numeric(14,3) NOT NULL DEFAULT 0,
-  total_amount numeric(16,2) NOT NULL DEFAULT 0,
-  lines jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(lines) = 'array'),
-  data jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(data) = 'object'),
-  request_key uuid NOT NULL,
-  version integer NOT NULL DEFAULT 1,
-  created_by uuid NULL REFERENCES public.users(id) ON DELETE SET NULL,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organization_id, kind, doc_no),
-  UNIQUE (organization_id, request_key),
-  UNIQUE (organization_id, id),
-  FOREIGN KEY (organization_id, parent_id) REFERENCES public.fac_documents (organization_id, id)
-);
-CREATE INDEX IF NOT EXISTS idx_fac_documents_list ON public.fac_documents (organization_id, kind, doc_date DESC, id);
-CREATE INDEX IF NOT EXISTS idx_fac_documents_open ON public.fac_documents (organization_id, kind, due_date) WHERE status = 'open';
-CREATE INDEX IF NOT EXISTS idx_fac_documents_party ON public.fac_documents (organization_id, party_ledger_id) WHERE party_ledger_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_fac_documents_parent ON public.fac_documents (parent_id) WHERE parent_id IS NOT NULL;
-
--- 3. MOVEMENTS: append-only. One row = one item, one size, one place, + or -.
-CREATE TABLE IF NOT EXISTS public.fac_movements (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  organization_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  document_id uuid NOT NULL,
-  moved_on date NOT NULL,
-  item_id uuid NOT NULL,
-  size text NOT NULL DEFAULT '',
-  lot text NOT NULL DEFAULT '',
-  place_id uuid NOT NULL,
-  qty numeric(14,3) NOT NULL CHECK (qty <> 0),
-  value numeric(16,2) NOT NULL DEFAULT 0,
-  worker_id uuid NULL,
-  pay_amount numeric(12,2) NOT NULL DEFAULT 0,
-  reason text NULL,
-  reverses_id bigint NULL UNIQUE REFERENCES public.fac_movements(id),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (organization_id, document_id) REFERENCES public.fac_documents (organization_id, id),
-  FOREIGN KEY (organization_id, item_id) REFERENCES public.fac_masters (organization_id, id),
-  FOREIGN KEY (organization_id, place_id) REFERENCES public.fac_masters (organization_id, id),
-  FOREIGN KEY (organization_id, worker_id) REFERENCES public.fac_masters (organization_id, id)
-);
-CREATE INDEX IF NOT EXISTS idx_fac_movements_document ON public.fac_movements (document_id);
-CREATE INDEX IF NOT EXISTS idx_fac_movements_item ON public.fac_movements (organization_id, item_id, moved_on DESC);
-CREATE INDEX IF NOT EXISTS idx_fac_movements_date ON public.fac_movements (organization_id, moved_on DESC);
-CREATE INDEX IF NOT EXISTS idx_fac_movements_worker ON public.fac_movements (organization_id, worker_id, moved_on) WHERE worker_id IS NOT NULL;
-
--- 4. STOCK: the balance now. Written only by the functions below.
-CREATE TABLE IF NOT EXISTS public.fac_stock (
-  organization_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  item_id uuid NOT NULL,
-  size text NOT NULL DEFAULT '',
-  lot text NOT NULL DEFAULT '',
-  place_id uuid NOT NULL,
-  qty numeric(14,3) NOT NULL CHECK (qty >= 0),
-  value numeric(16,2) NOT NULL DEFAULT 0 CHECK (value >= 0),
-  first_in date NOT NULL,
-  expires_on date NULL,
-  PRIMARY KEY (organization_id, item_id, size, lot, place_id),
-  FOREIGN KEY (organization_id, item_id) REFERENCES public.fac_masters (organization_id, id),
-  FOREIGN KEY (organization_id, place_id) REFERENCES public.fac_masters (organization_id, id)
-);
-CREATE INDEX IF NOT EXISTS idx_fac_stock_place ON public.fac_stock (organization_id, place_id) WHERE qty > 0;
-
--- Only the API (service role) may touch these: RLS on, no policy.
-ALTER TABLE public.fac_masters ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.fac_documents ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.fac_movements ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.fac_stock ENABLE ROW LEVEL SECURITY;
-
--- Let Accounts accept entries that come from the factory.
-ALTER TABLE public.acc_vouchers DROP CONSTRAINT IF EXISTS acc_vouchers_source_module_check;
-ALTER TABLE public.acc_vouchers ADD CONSTRAINT acc_vouchers_source_module_check
-  CHECK (source_module IN ('manual', 'crm', 'hrms', 'hospital', 'factory'));
-ALTER TABLE public.acc_integration_events DROP CONSTRAINT IF EXISTS acc_integration_events_source_module_check;
-ALTER TABLE public.acc_integration_events ADD CONSTRAINT acc_integration_events_source_module_check
-  CHECK (source_module IN ('crm', 'hrms', 'hospital', 'factory'));
+SET LOCAL check_function_bodies = off;
 
 -- Applies one movement to the ledger and to the balance. Returns its value.
 CREATE OR REPLACE FUNCTION public.fn_fac_move(
@@ -166,12 +51,12 @@ BEGIN
   RETURN v_value;
 END $$;
 
--- Adds (or, with -1, takes back) what a child document finished on its parent's lines.
+-- As in 110, and for customer orders and what comes back from a dispatch.
 CREATE OR REPLACE FUNCTION public.fn_fac_progress(p_org uuid, p_parent uuid, p_done jsonb, p_sign int, p_tolerance numeric)
 RETURNS void LANGUAGE plpgsql AS $$
-DECLARE v_lines jsonb; v_status text; v_over text; v_progress numeric;
+DECLARE v_lines jsonb; v_status text; v_over text; v_progress numeric; v_kind text;
 BEGIN
-  SELECT lines, status INTO v_lines, v_status FROM public.fac_documents
+  SELECT lines, status, kind INTO v_lines, v_status, v_kind FROM public.fac_documents
   WHERE id = p_parent AND organization_id = p_org FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Linked document not found' USING ERRCODE = 'P0002'; END IF;
   IF v_status IN ('draft', 'cancelled') THEN RAISE EXCEPTION 'Linked document is %', v_status USING ERRCODE = 'P0001'; END IF;
@@ -185,27 +70,69 @@ BEGIN
   SELECT l->>'line' INTO v_over FROM jsonb_array_elements(v_lines) l
   WHERE (l->>'done')::numeric > (l->>'qty')::numeric * (1 + p_tolerance / 100) LIMIT 1;
   IF v_over IS NOT NULL AND p_sign > 0 THEN
-    RAISE EXCEPTION 'Line % would be more than ordered', v_over USING ERRCODE = 'P0001';
+    RAISE EXCEPTION 'Line % would be more than %', v_over, CASE WHEN v_kind IN ('jobwork_out', 'dispatch') THEN 'was sent' ELSE 'ordered' END USING ERRCODE = 'P0001';
   END IF;
 
-  SELECT round(avg(LEAST((l->>'done')::numeric / (l->>'qty')::numeric, 1)) * 100, 1) INTO v_progress
+  -- Cut off, not rounded: 2,999 of 3,000 must not close the order.
+  SELECT trunc(CASE WHEN v_kind IN ('work_order', 'sales_order', 'dispatch')
+      THEN sum(LEAST((l->>'done')::numeric, (l->>'qty')::numeric)) / sum((l->>'qty')::numeric)
+      ELSE avg(LEAST((l->>'done')::numeric / (l->>'qty')::numeric, 1)) END * 100, 1) INTO v_progress
   FROM jsonb_array_elements(v_lines) l;
   UPDATE public.fac_documents SET lines = v_lines, progress = v_progress,
-    status = CASE WHEN v_progress >= 100 THEN 'done' ELSE 'open' END,
+    -- What came back from a dispatch is noted on it, but it stays done.
+    status = CASE WHEN v_kind = 'dispatch' THEN status WHEN v_progress >= 100 THEN 'done' ELSE 'open' END,
     version = version + 1, updated_at = now() WHERE id = p_parent;
 END $$;
 
--- Turns what a person enters into exact movements, using the stock as it is right now:
---   "set_qty"     a counted quantity becomes the difference from the balance
---   "any_lot"     an outgoing quantity is taken from the oldest lots first
+-- 112: sending goods to customers. A dispatch takes finished products out of stock, a
+-- return brings them back at the cost they left with, and bills and credit notes go
+-- through the voucher functions of Accounts (099). No new tables. Run after 111.
+-- Safe to run more than once.
+
+-- Writing
+
+-- As in 110, and two more:
+--   "set_qty" with "any_lot"  counted in all lots together
+--   "return_of"               comes back from a dispatch, with the lot and cost it left with
 CREATE OR REPLACE FUNCTION public.fn_fac_resolve_moves(p_org uuid, p_moves jsonb)
 RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE
   v_out jsonb := '[]'; v_move jsonb; v_row public.fac_stock; v_have public.fac_stock;
-  v_left numeric; v_take numeric; v_cost numeric;
+  v_left numeric; v_take numeric; v_cost numeric; v_sent jsonb := '[]'; n bigint; v_back record;
 BEGIN
   FOR v_move IN SELECT m FROM jsonb_array_elements(p_moves) m LOOP
-    IF v_move ? 'set_qty' THEN
+    -- Counted in all lots together: what is missing leaves the oldest, what is extra has no lot.
+    IF v_move ? 'set_qty' AND COALESCE((v_move->>'any_lot')::boolean, false) THEN
+      SELECT (v_move->>'set_qty')::numeric - COALESCE(sum(qty), 0), sum(value) / NULLIF(sum(qty), 0) INTO v_left, v_cost FROM public.fac_stock
+      WHERE organization_id = p_org AND item_id = (v_move->>'item_id')::uuid AND size = COALESCE(v_move->>'size', '')
+        AND place_id = (v_move->>'place_id')::uuid;
+      CONTINUE WHEN v_left = 0;
+      v_move := (v_move - 'set_qty') || jsonb_build_object('qty', v_left);
+      IF v_left > 0 THEN
+        v_move := (v_move - 'any_lot') || jsonb_build_object('unit_cost', COALESCE((v_move->>'unit_cost')::numeric, v_cost,
+          (SELECT sum(value) / NULLIF(sum(qty), 0) FROM public.fac_stock WHERE organization_id = p_org AND item_id = (v_move->>'item_id')::uuid), 0));
+      END IF;
+    END IF;
+
+    IF v_move ? 'return_of' THEN
+      v_left := (v_move->>'qty')::numeric;
+      FOR v_back IN
+        SELECT o.lot, sum(o.value) / sum(o.qty) AS cost, -sum(o.qty) - COALESCE((
+          SELECT sum(r.qty) FROM public.fac_movements r JOIN public.fac_documents d ON d.id = r.document_id
+          WHERE d.parent_id = (v_move->>'return_of')::uuid AND d.kind = 'sales_return' AND r.item_id = (v_move->>'item_id')::uuid
+            AND r.size = COALESCE(v_move->>'size', '') AND r.lot = o.lot), 0) AS qty
+        FROM public.fac_movements o WHERE o.organization_id = p_org AND o.document_id = (v_move->>'return_of')::uuid
+          AND o.item_id = (v_move->>'item_id')::uuid AND o.size = COALESCE(v_move->>'size', '') AND o.reverses_id IS NULL
+        GROUP BY o.lot ORDER BY max(o.id) DESC
+      LOOP
+        v_take := LEAST(v_left, v_back.qty);
+        CONTINUE WHEN v_take <= 0;
+        v_out := v_out || jsonb_build_array((v_move - 'return_of') || jsonb_build_object('lot', v_back.lot, 'qty', v_take, 'unit_cost', v_back.cost));
+        v_left := v_left - v_take;
+      END LOOP;
+      IF v_left > 0 THEN RAISE EXCEPTION 'More comes back than was sent' USING ERRCODE = 'P0001'; END IF;
+
+    ELSIF v_move ? 'set_qty' THEN
       v_have := NULL;
       SELECT * INTO v_have FROM public.fac_stock
       WHERE organization_id = p_org AND item_id = (v_move->>'item_id')::uuid AND size = COALESCE(v_move->>'size', '')
@@ -246,7 +173,19 @@ BEGIN
       v_out := v_out || jsonb_build_array(v_move);
     END IF;
   END LOOP;
-  RETURN v_out;
+
+  FOR v_move, n IN SELECT m, o FROM jsonb_array_elements(v_out) WITH ORDINALITY AS t(m, o) LOOP
+    IF v_move ? 'to_place_id' THEN
+      v_sent := v_sent || jsonb_build_array(
+        (v_move - 'to_place_id' - 'unit_charge') || jsonb_build_object('group', 'sent' || n),
+        (v_move - 'to_place_id' - 'unit_charge') || jsonb_build_object('group', 'sent' || n, 'absorb', true,
+          'place_id', v_move->'to_place_id', 'qty', -(v_move->>'qty')::numeric,
+          'extra_cost', round(-(v_move->>'qty')::numeric * COALESCE((v_move->>'unit_charge')::numeric, 0), 2),
+          'expires_on', (SELECT expires_on FROM public.fac_stock WHERE organization_id = p_org AND item_id = (v_move->>'item_id')::uuid
+            AND size = COALESCE(v_move->>'size', '') AND lot = COALESCE(v_move->>'lot', '') AND place_id = (v_move->>'place_id')::uuid)));
+    ELSE v_sent := v_sent || jsonb_build_array(v_move); END IF;
+  END LOOP;
+  RETURN v_sent;
 END $$;
 
 -- Saves a document and all its effects, or nothing.
@@ -322,7 +261,7 @@ BEGIN
   RETURN v_doc;
 END $$;
 
--- Cancels by writing the opposite rows. Nothing is ever deleted.
+-- Cancels by writing the opposite rows. Nothing is ever deleted. `fn_fac_undo_wages` is in 111.
 CREATE OR REPLACE FUNCTION public.fn_fac_cancel_document(p_org uuid, p_actor uuid, p_id uuid, p_reason text)
 RETURNS public.fac_documents LANGUAGE plpgsql AS $$
 DECLARE v_doc public.fac_documents; m public.fac_movements; v_closed date;
@@ -334,7 +273,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.fac_documents WHERE parent_id = p_id AND status <> 'cancelled') THEN
     RAISE EXCEPTION 'Cancel the entries made from this document first' USING ERRCODE = 'P0001';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.acc_vouchers WHERE organization_id = p_org AND status <> 'cancelled'
+  -- What a wage sheet did to salaries and Accounts was done with it, so it is undone with it.
+  IF v_doc.kind = 'wage_sheet' THEN PERFORM public.fn_fac_undo_wages(p_org, p_actor, p_id, p_reason);
+  ELSIF EXISTS (SELECT 1 FROM public.acc_vouchers WHERE organization_id = p_org AND status <> 'cancelled'
              AND (id = v_doc.voucher_id OR (source_module = 'factory' AND source_entity_id = p_id))) THEN
     RAISE EXCEPTION 'Cancel its invoice in Accounts first' USING ERRCODE = 'P0001';
   END IF;
@@ -351,6 +292,9 @@ BEGIN
   END LOOP;
   IF v_doc.parent_id IS NOT NULL AND jsonb_array_length(COALESCE(v_doc.data->'finishes', '[]')) > 0 THEN
     PERFORM public.fn_fac_progress(p_org, v_doc.parent_id, v_doc.data->'finishes', -1, 0);
+  END IF;
+  IF jsonb_array_length(COALESCE(v_doc.data->'order_finishes', '[]')) > 0 THEN
+    PERFORM public.fn_fac_progress(p_org, (SELECT parent_id FROM public.fac_documents WHERE id = v_doc.parent_id), v_doc.data->'order_finishes', -1, 0);
   END IF;
   UPDATE public.fac_documents SET status = 'cancelled', version = version + 1, updated_at = now(),
     data = data || jsonb_build_object('cancel_reason', p_reason) WHERE id = p_id RETURNING * INTO v_doc;
@@ -385,7 +329,12 @@ BEGIN
   RETURN v_doc;
 END $$;
 
--- Adds or changes one entry of a list. A blank code gets the next free number.
+-- 111: wages. A wage sheet closes a period: it adds up the piece work already entered,
+-- takes daily wages, extras and advances, and pays each worker once. No new tables.
+-- Uses the salary tables of 096 and the voucher functions of 099. Run after 110.
+-- Safe to run more than once.
+
+-- As in 107, and a worker can be linked to the login of an employee.
 CREATE OR REPLACE FUNCTION public.fn_fac_save_master(
   p_org uuid, p_kind text, p_row jsonb, p_prefix text DEFAULT 'M', p_id uuid DEFAULT NULL, p_version integer DEFAULT NULL
 ) RETURNS public.fac_masters LANGUAGE plpgsql AS $$
@@ -416,15 +365,26 @@ BEGIN
     END LOOP;
   END IF;
 
+  IF p_row->>'user_id' IS NOT NULL THEN
+    IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = (p_row->>'user_id')::uuid AND organization_id = p_org) THEN
+      RAISE EXCEPTION 'Choose an employee of this company' USING ERRCODE = 'P0001';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.fac_masters WHERE organization_id = p_org AND user_id = (p_row->>'user_id')::uuid AND id IS DISTINCT FROM p_id) THEN
+      RAISE EXCEPTION 'This employee is already linked to %', (SELECT name FROM public.fac_masters
+        WHERE organization_id = p_org AND user_id = (p_row->>'user_id')::uuid AND id IS DISTINCT FROM p_id LIMIT 1) USING ERRCODE = 'P0001';
+    END IF;
+  END IF;
+
   BEGIN
     IF p_id IS NULL THEN
-      INSERT INTO public.fac_masters (organization_id, kind, code, name, unit, reorder_level, data)
+      INSERT INTO public.fac_masters (organization_id, kind, code, name, unit, reorder_level, user_id, data)
       VALUES (p_org, p_kind, v_code, btrim(p_row->>'name'), p_row->>'unit', COALESCE((p_row->>'reorder_level')::numeric, 0),
-        jsonb_strip_nulls(COALESCE(p_row->'data', '{}'))) RETURNING * INTO v_new;
+        (p_row->>'user_id')::uuid, jsonb_strip_nulls(COALESCE(p_row->'data', '{}'))) RETURNING * INTO v_new;
     ELSE
       UPDATE public.fac_masters SET
         code = COALESCE(v_code, code), name = COALESCE(NULLIF(btrim(p_row->>'name'), ''), name),
         unit = CASE WHEN p_row ? 'unit' THEN p_row->>'unit' ELSE unit END,
+        user_id = CASE WHEN p_row ? 'user_id' THEN (p_row->>'user_id')::uuid ELSE user_id END,
         reorder_level = COALESCE((p_row->>'reorder_level')::numeric, reorder_level),
         data = jsonb_strip_nulls(data || COALESCE(p_row->'data', '{}')), is_active = COALESCE((p_row->>'is_active')::boolean, is_active),
         version = version + 1, updated_at = now()
@@ -484,27 +444,12 @@ BEGIN
   RETURN jsonb_build_object('created', v_created, 'updated', v_updated, 'document_id', v_doc.id);
 END $$;
 
--- The browser must not call these directly, only the API.
-DO $$
-DECLARE f regprocedure;
-BEGIN
+-- Only the server may call these functions
+DO $$ DECLARE f regprocedure; BEGIN
   FOR f IN SELECT oid::regprocedure FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'fn\_fac\_%' LOOP
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC, anon, authenticated', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', f);
   END LOOP;
 END $$;
 
--- The add-on, and a plan that holds nothing else, the way 101 did it for Hospital.
-INSERT INTO public.subscription_catalog (item_type, key, name, description, price, icon, category, is_active)
-SELECT 'addon', 'factory', 'Factory Management',
-       'Material stock, purchase orders, goods receipts, issues and stock counts for a factory.',
-       0, 'fas fa-industry', 'crm', true
-ON CONFLICT (key) DO NOTHING;
-
-INSERT INTO public.subscription_catalog (item_type, key, name, description, price, included_modules, max_users, display_order, is_active)
-SELECT 'plan', 'factory-only', 'Factory Only',
-       'Factory module only: materials, buying, stock and stock counts.',
-       0, ARRAY['factory']::text[], 0, 50, true
-ON CONFLICT (key) DO NOTHING;
-
-NOTIFY pgrst, 'reload schema';
+COMMIT;

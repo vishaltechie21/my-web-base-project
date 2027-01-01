@@ -1,4 +1,5 @@
 import { findFactoryPage } from '@shared/utils/factoryNav'
+import { findReportPage, isReportsHome } from '@shared/utils/reportMenus'
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { adminPageInfo } from '@app/layout/adminPageInfo'
@@ -53,6 +54,9 @@ function getTabRouteKey(path: string): string {
   if (pathname === '/hrms/attendance/today' || pathname === '/hrms/today-attendance') {
     return '/hrms/attendance/today'
   }
+  // The reports of a module share one tab: people go through them one after another.
+  if (findReportPage(pathname)) return pathname.replace(/\/[^/]+$/, '/:report')
+  if (isReportsHome(pathname)) return `${pathname}/:report`
   if (pathname === '/hrms/payroll' || pathname === '/hrms/payroll/dashboard') {
     return '/hrms/payroll'
   }
@@ -73,10 +77,10 @@ function getTabRouteKey(path: string): string {
   return pathname
 }
 
-/** Refreshes names saved in the browser before the page had a proper one. */
+/** Refreshes names saved in the browser before the page had a proper one, or when a tab moves on to another report. */
 function normalizeTabMeta(tab: WorkspaceTab): WorkspaceTab {
   const pathname = normalizePathname(tab.path)
-  if (pathname === '/hr/leaves' || pathname.startsWith('/hrms/leaves') || (!tab.isPinned && adminPageInfo(pathname))) {
+  if (pathname === '/hr/leaves' || pathname.startsWith('/hrms/leaves') || findReportPage(pathname) || (!tab.isPinned && adminPageInfo(pathname))) {
     const resolved = resolveRouteInfo(tab.path)
     if (tab.title !== resolved.title || tab.icon !== resolved.icon) {
       return {
@@ -141,6 +145,9 @@ function resolveRouteInfo(path: string): { title: string; icon: string } {
 
   const adminPage = adminPageInfo(normalizedPath)
   if (adminPage) return adminPage
+
+  const reportPage = findReportPage(normalizedPath)
+  if (reportPage) return { title: reportPage.label, icon: reportPage.icon }
 
   // CRM Routes
   if (normalizedPath === '/dashboard') return { title: 'Dashboard', icon: 'fas fa-chart-pie' }

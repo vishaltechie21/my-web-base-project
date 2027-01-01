@@ -555,7 +555,7 @@ export interface HmsInventoryItem {
   reorder_level: number;
   hsn_code: string | null;
   gst_rate: number;
-  /** Missing until migration 103 has been run. */
+  /** Missing until old migration 103 has been run. */
   barcode?: string | null;
   rack_location?: string | null;
   schedule_type?: HmsDrugSchedule;

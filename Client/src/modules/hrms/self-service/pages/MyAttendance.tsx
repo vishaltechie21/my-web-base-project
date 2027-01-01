@@ -4,9 +4,10 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { usePortalSettings } from '@hrms/portal/hooks/usePortalSettings'
 import { AttendanceService } from '@hrms/attendance/api/attendanceService'
 import { LeaveService } from '@hrms/leaves/api/leaveService'
-import { useHolidayLookup } from '@hrms/attendance/hooks/useHolidayLookup'
-import { isOutsideEmployment } from '@hrms/attendance/utils/attendanceCalendar'
+import { useWorkCalendar } from '@hrms/attendance/hooks/useWorkCalendar'
+import { toDateKey } from '@hrms/attendance/utils/attendanceCalendar'
 import MonthlyAttendanceSpreadsheet from '@hrms/attendance/pages/MonthlyAttendanceSpreadsheet'
+import { punchState } from '@hrms/self-service/utils/punchState'
 import { EssService } from '../api/essService'
 import { StatCardRow } from '@shared/components/StatCards'
 import PageHeader from '@shared/components/ui/PageHeader'
@@ -29,7 +30,7 @@ function getBrowserLocation(): Promise<{ latitude: number; longitude: number; ac
 
 export default function MyAttendance() {
   const { data: profile } = useProfile()
-  const { holidayOn } = useHolidayLookup()
+  const { isDayOff } = useWorkCalendar()
   const { data: portalSettings } = usePortalSettings()
   const queryClient = useQueryClient()
 
@@ -43,7 +44,7 @@ export default function MyAttendance() {
   // Regularisation modal state
   const [regOpen, setRegOpen] = useState(false)
   const [regForm, setRegForm] = useState({
-    date: new Date().toISOString().slice(0, 10),
+    date: toDateKey(new Date()),
     kind: 'MISSED_PUNCH' as 'MISSED_PUNCH' | 'STATUS' | 'ON_DUTY',
     requested_in: '09:30',
     requested_out: '18:30',
@@ -106,16 +107,15 @@ export default function MyAttendance() {
     enabled: Boolean(profile?.id && tab === 'roster'),
   })
 
-  const todayStr = new Date().toISOString().slice(0, 10)
-  const todayRecord = attendanceRecords.find((r) => String(r.date).slice(0, 10) === todayStr)
-  const isClockedIn = Boolean(todayRecord && !todayRecord.check_out_time)
-  const isCompleted = Boolean(todayRecord && todayRecord.check_out_time)
-  const clockInLabel = todayRecord?.check_in_time
-    ? new Date(todayRecord.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : null
-  const clockOutLabel = todayRecord?.check_out_time
-    ? new Date(todayRecord.check_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : null
+  // Same request as the portal home. The server knows whether last night's shift is still running.
+  const { data: home } = useQuery({
+    queryKey: ['ess-home', profile?.id],
+    queryFn: () => EssService.getHome(),
+    enabled: Boolean(profile?.id),
+  })
+  const todayStr = toDateKey(new Date())
+  const todayRecord = home?.today
+  const { isClockedIn, isCompleted, isMarkedAbsent, clockInLabel, clockOutLabel } = punchState(todayRecord)
 
   const submitPunch = async (coords?: { latitude: number; longitude: number; accuracy: number } | null, reason?: string) => {
     setPunching(true)
@@ -169,10 +169,7 @@ export default function MyAttendance() {
 
   const presentCount = attendanceRecords.filter((r) => r.status === 'present').length
   const halfDayCount = attendanceRecords.filter((r) => r.status === 'half_day').length
-  const absentCount = attendanceRecords.filter((r) => {
-    const date = String(r.date).slice(0, 10)
-    return r.status === 'absent' && !holidayOn(date) && !isOutsideEmployment(profile, date)
-  }).length
+  const absentCount = attendanceRecords.filter((r) => r.status === 'absent' && !isDayOff(profile, String(r.date).slice(0, 10))).length
   const totalHours = attendanceRecords.reduce((acc, r) => acc + (Number(r.total_work_hours) || 0), 0)
 
   return (
@@ -211,6 +208,8 @@ export default function MyAttendance() {
               <StatusBadge label="CLOCKED IN" tone="teal" />
             ) : isCompleted ? (
               <StatusBadge label="COMPLETED" tone="neutral" />
+            ) : isMarkedAbsent ? (
+              <StatusBadge label="ABSENT" tone="rose" />
             ) : (
               <StatusBadge label="NOT PUNCHED" tone="amber" />
             )}

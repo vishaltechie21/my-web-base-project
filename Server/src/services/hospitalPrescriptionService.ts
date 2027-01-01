@@ -581,7 +581,7 @@ export class HospitalPrescriptionService {
       .eq('prescription_id', id)
       .neq('status', 'cancelled')
       .order('ordered_at', { ascending: true });
-    // Nothing comes back until the database has migration 104, and the
+    // Nothing comes back until the database has old migration 104, and the
     // prescription must still open.
     return (data ?? []).map(({ items, ...order }) => {
       const lines = [...items].sort((a, b) => a.line_no - b.line_no);

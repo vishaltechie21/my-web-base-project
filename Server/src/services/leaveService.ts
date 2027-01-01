@@ -1,3 +1,4 @@
+import { minutesLeftInShift } from "../utils/shiftDay.js";
 import { supabase } from "../config/database.js";
 import { HierarchyService } from "../authorization/HierarchyService.js";
 import {
@@ -217,11 +218,7 @@ export class LeaveService {
     let slHours = leaveType.max_hours_per_leave || 2;
 
     if (shift) {
-      const [slH, slM] = data.sl_start_time.split(":").map(Number);
-      const [shiftEndH, shiftEndM] = shift.end_time.split(":").map(Number);
-      const slMinutes = (slH || 0) * 60 + (slM || 0);
-      const shiftEndMinutes = (shiftEndH || 0) * 60 + (shiftEndM || 0);
-      const remainingShiftMinutes = shiftEndMinutes - slMinutes;
+      const remainingShiftMinutes = minutesLeftInShift(shift, data.sl_start_time);
       if (remainingShiftMinutes <= 0) throw new Error("No shift time remaining");
       slHours = Math.min(slHours, remainingShiftMinutes / 60);
     }

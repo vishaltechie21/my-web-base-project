@@ -1,4 +1,5 @@
 import React from 'react'
+import { REPORT_MENUS } from '@shared/utils/reportMenus'
 import DualRailModuleSidebar, { type SidebarSection } from './DualRailModuleSidebar'
 
 const ACCOUNTS_SECTIONS: SidebarSection[] = [
@@ -99,13 +100,7 @@ const ACCOUNTS_SECTIONS: SidebarSection[] = [
     shortLabel: 'Reports',
     icon: 'fa-solid fa-chart-line',
     items: [
-      { to: '/accounts/reports/trial-balance', label: 'Trial Balance', icon: 'fa-solid fa-scale-balanced' },
-      { to: '/accounts/reports/profit-loss', label: 'Profit & Loss', icon: 'fa-solid fa-file-invoice-dollar' },
-      { to: '/accounts/reports/balance-sheet', label: 'Balance Sheet', icon: 'fa-solid fa-building' },
-      { to: '/accounts/reports/cash-flow', label: 'Cash Flow', icon: 'fa-solid fa-money-bill-transfer' },
-      { to: '/accounts/reports/day-book', label: 'Day Book', icon: 'fa-solid fa-calendar-check' },
-      { to: '/accounts/reports/receivables-ageing', label: 'Receivables Ageing', icon: 'fa-solid fa-clock' },
-      { to: '/accounts/reports/payables-ageing', label: 'Payables Ageing', icon: 'fa-solid fa-hand-holding-dollar' },
+      ...REPORT_MENUS.accounts,
       { to: '/accounts/audit/audit-trail-pack', label: 'MCA Rule 3(1) Audit', badge: 'MCA', icon: 'fa-solid fa-fingerprint' },
     ],
   },

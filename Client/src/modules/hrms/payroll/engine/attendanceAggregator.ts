@@ -1,3 +1,4 @@
+import { workingDaysOf } from '@hrms/attendance/utils/attendanceCalendar';
 import type { MonthlyAttendanceAggregate, PayrollSettings } from '../types';
 
 export interface AttendanceRowInput {
@@ -109,12 +110,7 @@ export function computeEmployeeMonthlyAttendance(
     }
   }
 
-  // Default working days: Mon-Sat [1,2,3,4,5,6] (Sunday = Weekly Off)
-  const workingDaysSet = new Set<number>(
-    workingDayPlan?.working_days && workingDayPlan.working_days.length > 0
-      ? workingDayPlan.working_days
-      : [1, 2, 3, 4, 5, 6]
-  );
+  const workingDaysSet = new Set<number>(workingDaysOf(workingDayPlan));
 
   // Build attendance lookup by YYYY-MM-DD
   const attMap = new Map<string, AttendanceRowInput>();
@@ -274,10 +270,11 @@ export function computeEmployeeMonthlyAttendance(
       continue;
     }
 
-    const isFutureDay = dateStr > todayDateStr;
-    if (isFutureDay) {
+    // Today is not over: somebody without a check-in yet may still come, or work a later shift.
+    const isDayOver = dateStr < todayDateStr;
+    if (!isDayOver) {
       upcomingDays += 1;
-      // Upcoming scheduled working days in current/future month count as payable baseline unless absent is later recorded
+      // Today and later working days count as payable unless an absence is recorded
       presentDays += 1;
       continue;
     }

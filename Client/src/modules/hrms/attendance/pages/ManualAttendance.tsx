@@ -259,6 +259,14 @@ export default function ManualAttendance() {
           }
         } else {
           if (existingRecords.length > 0) {
+            // A night shift ends on the next morning. More than 16 hours of work is a typing mistake.
+            const checkIn = existingRecords[0].check_in_time ? new Date(existingRecords[0].check_in_time) : null
+            if (checkIn && actionDateTime <= checkIn) {
+              actionDateTime.setDate(actionDateTime.getDate() + 1)
+              if (actionDateTime.getTime() - checkIn.getTime() > 16 * 60 * 60 * 1000) {
+                throw new Error('The check-out time is before the check-in time.')
+              }
+            }
             await attendanceService.updateAttendance(existingRecords[0].id, {
               check_out_time: actionDateTime.toISOString(),
               remarks: form.remarks || undefined
