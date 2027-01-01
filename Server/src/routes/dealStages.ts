@@ -7,7 +7,8 @@ const router = Router();
 
 router.use(extractUserFromHeaders);
 
-router.get('/:organizationId', authz.orgLeadStatus.view, DealStageController.get);
+// The names of the stages are on every deal, so everyone in the company may read them.
+router.get('/:organizationId', DealStageController.get);
 router.put('/:organizationId', authz.orgLeadStatus.manage, DealStageController.put);
 
 export default router;

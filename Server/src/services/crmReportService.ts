@@ -5,6 +5,8 @@ import { ServiceError, readAllRows } from '../utils/serviceHelpers.js';
 import { CallLogScopeService } from './callLogScopeService.js';
 import { LeadAccessService } from './LeadAccessService.js';
 import { effectiveOrganizationId, type LeadAccessContext } from './leadAccess.js';
+import { labelOf } from './dealStageRules.js';
+import { DealStageService } from './dealStageService.js';
 
 type Query = Record<string, unknown>;
 
@@ -38,6 +40,7 @@ async function leadScope(ctx: LeadAccessContext) {
 export class CrmReportService {
   private static async readLeads(ctx: LeadAccessContext, period: { from: string; to: string } | null) {
     const visible = await leadScope(ctx);
+    const stages = await DealStageService.getStages(effectiveOrganizationId(ctx));
     type Row = LeadName & {
       id: string; lead_source: string | null; status: string | null; project_interested: string | null; is_deal: boolean | null;
       deal_stage: string | null; deal_value: number | null; deal_start_date: string | null; created_at: string; person: Named;
@@ -59,6 +62,7 @@ export class CrmReportService {
       person: row.person?.name ?? null,
       is_deal: Boolean(row.is_deal),
       stage: row.deal_stage,
+      stage_label: row.deal_stage && labelOf(row.deal_stage, stages),
       value: Number(row.deal_value ?? 0),
       deal_date: row.deal_start_date,
       created_at: row.created_at,

@@ -499,6 +499,8 @@ export class LeadsService {
 
     if (error) {
       console.error('Supabase updateLead error:', error);
+      // A database that still has the fixed list of six stages.
+      if (error.code === '23514' && stages) throw new Error('This stage needs a database update first: 115_crm_deal_stages.sql');
       throw new Error(error.message || 'Failed to update lead');
     }
 
