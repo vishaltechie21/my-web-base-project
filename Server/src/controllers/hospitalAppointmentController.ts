@@ -13,6 +13,7 @@ import {
   type HospitalRescheduleInput,
   type HospitalTodayFilters,
 } from '../services/hospitalAppointmentService.js';
+import { sendError } from '../utils/sendError.js';
 
 // ---------------------------------------------------------------------------
 // Request helpers
@@ -87,30 +88,6 @@ function readBodyString(req: Request, ...keys: string[]): string | null {
   return null;
 }
 
-function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (
-    error &&
-    typeof error === 'object' &&
-    typeof (error as { message?: unknown }).message === 'string'
-  ) {
-    return (error as { message: string }).message;
-  }
-  return 'Internal server error';
-}
-
-/** Service errors carry the HTTP status they want; anything else is a 500. */
-function fail(res: Response, error: unknown): void {
-  let status = 500;
-  if (error && typeof error === 'object' && 'status' in error) {
-    const candidate = (error as { status?: unknown }).status;
-    if (typeof candidate === 'number' && candidate >= 400 && candidate <= 599) {
-      status = candidate;
-    }
-  }
-  res.status(status).json({ success: false, error: messageOf(error) });
-}
-
 // ---------------------------------------------------------------------------
 // Controller
 // ---------------------------------------------------------------------------
@@ -156,7 +133,7 @@ export class HospitalAppointmentController {
         totalPages: result.totalPages,
       });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -196,7 +173,7 @@ export class HospitalAppointmentController {
         totalPages: result.totalPages,
       });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -224,7 +201,7 @@ export class HospitalAppointmentController {
 
       res.json({ success: true, data: appointment });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -249,7 +226,7 @@ export class HospitalAppointmentController {
 
       res.status(201).json({ success: true, data: appointment });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -277,7 +254,7 @@ export class HospitalAppointmentController {
 
       res.json({ success: true, data: appointment });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -315,7 +292,7 @@ export class HospitalAppointmentController {
 
       res.json({ success: true, data: appointment });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -347,7 +324,7 @@ export class HospitalAppointmentController {
         cancelled_appointment_id: result.cancelled_appointment_id,
       });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -373,7 +350,7 @@ export class HospitalAppointmentController {
 
       res.json({ success: true, data: appointment });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 }

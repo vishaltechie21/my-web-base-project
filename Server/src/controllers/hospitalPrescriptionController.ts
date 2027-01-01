@@ -16,6 +16,7 @@ import type {
 } from '../services/hospitalPrescriptionService.js';
 import type { HmsPrescription, HmsPrescriptionWithItems } from '../types/hospital.js';
 import { isServiceError } from '../utils/serviceHelpers.js';
+import { sendError } from '../utils/sendError.js';
 
 /**
  * Prescriptions for the Hospital Management module.
@@ -103,18 +104,6 @@ function buildFilters(query: Request['query']): PrescriptionListFilters {
   return filters;
 }
 
-function handleError(res: Response, error: unknown): void {
-  if (isServiceError(error)) {
-    res.status(error.statusCode).json({ success: false, error: error.message });
-    return;
-  }
-
-  res.status(500).json({
-    success: false,
-    error: error instanceof Error ? error.message : 'Internal server error',
-  });
-}
-
 /**
  * Sends the tests chosen on a finished prescription to the lab, with their
  * bill. If that fails the prescription stays saved, the tests stay on it, and
@@ -173,7 +162,7 @@ export class HospitalPrescriptionController {
       const data = await HospitalPrescriptionService.listUsedTerms(organizationId);
       res.json({ success: true, data });
     } catch (error) {
-      handleError(res, error);
+      sendError(res, error);
     }
   }
 
@@ -197,7 +186,7 @@ export class HospitalPrescriptionController {
 
       res.json({ success: true, data: result });
     } catch (error) {
-      handleError(res, error);
+      sendError(res, error);
     }
   }
 
@@ -224,7 +213,7 @@ export class HospitalPrescriptionController {
 
       res.json({ success: true, data: result });
     } catch (error) {
-      handleError(res, error);
+      sendError(res, error);
     }
   }
 
@@ -259,7 +248,7 @@ export class HospitalPrescriptionController {
 
       res.json({ success: true, data: prescription });
     } catch (error) {
-      handleError(res, error);
+      sendError(res, error);
     }
   }
 
@@ -295,7 +284,7 @@ export class HospitalPrescriptionController {
 
       res.status(201).json({ success: true, data: prescription && (await orderTests(req, prescription)) });
     } catch (error) {
-      handleError(res, error);
+      sendError(res, error);
     }
   }
 
@@ -335,7 +324,7 @@ export class HospitalPrescriptionController {
 
       res.json({ success: true, data: await orderTests(req, prescription) });
     } catch (error) {
-      handleError(res, error);
+      sendError(res, error);
     }
   }
 
@@ -380,7 +369,7 @@ export class HospitalPrescriptionController {
 
       res.json({ success: true, data: await orderTests(req, prescription) });
     } catch (error) {
-      handleError(res, error);
+      sendError(res, error);
     }
   }
 }

@@ -19,7 +19,9 @@
  *     `idx_hms_patients_org_mobile`).
  *   * Medical history fans out into four parallel queries — never one per row.
  */
-import { sanitizeSearchTerm, paginate, ServiceError } from '../utils/serviceHelpers.js';
+import { hasOwn, sanitizeSearchTerm, paginate, ServiceError } from '../utils/serviceHelpers.js';
+import { date, fail, wholeNumber } from '../utils/inputChecks.js';
+import { indiaClock } from '../utils/shiftDay.js';
 import { supabase } from '../config/database.js';
 import {
   HMS_APPOINTMENT_DETAIL_SELECT,
@@ -117,7 +119,11 @@ interface EmbeddedDoctorUser {
 
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
-const MAX_UHID_ATTEMPTS = 3;
+/** Every try lets at least one registration through, so this is how many can start together. */
+const MAX_UHID_ATTEMPTS = 12;
+const MAX_RETRY_WAIT_MS = 40;
+const MAX_AGE = 130;
+const GENDERS = ['male', 'female', 'other', 'unknown'];
 const UHID_PREFIX = 'UH';
 const UHID_DIGITS = 6;
 
@@ -238,6 +244,23 @@ function validatePostalCode(value: unknown): void {
   const cleaned = String(value).trim();
   if (!/^\d{6}$/.test(cleaned)) {
     throw new HospitalPatientError('PIN code must be exactly 6 digits', 400);
+  }
+}
+
+/** Checks the age, birth date and gender that are in `payload`. A blank is kept as `null`. */
+function checkPerson(payload: Record<string, unknown>): void {
+  if (hasOwn(payload, 'date_of_birth')) {
+    const born = date(payload['date_of_birth'], 'The date of birth');
+    if (born && born > indiaClock(new Date()).date) fail('The date of birth is in the future');
+    payload['date_of_birth'] = born;
+  }
+  if (hasOwn(payload, 'age_years')) {
+    const age = payload['age_years'];
+    payload['age_years'] = age === null || age === undefined || age === '' ? null : wholeNumber(age, 'Age', MAX_AGE);
+  }
+  if (hasOwn(payload, 'gender')) {
+    payload['gender'] ||= 'unknown';
+    if (!GENDERS.includes(String(payload['gender']))) fail('Choose the gender from the list');
   }
 }
 
@@ -407,6 +430,7 @@ export class HospitalPatientService {
     const payload = pickColumns(input, PATIENT_WRITABLE_COLUMNS);
     payload['full_name'] = fullName;
     payload['mobile'] = mobile;
+    checkPerson(payload);
     payload['organization_id'] = organizationId;
     payload['registered_by'] = actorId;
     payload['updated_at'] = new Date().toISOString();
@@ -439,6 +463,7 @@ export class HospitalPatientService {
       }
 
       // Another registration took the number between the read and the insert.
+      await new Promise((resolve) => setTimeout(resolve, Math.random() * MAX_RETRY_WAIT_MS));
       if (attempt === MAX_UHID_ATTEMPTS - 1) {
         throw new HospitalPatientError(
           'Could not allocate a UHID because of concurrent registrations. Please retry.',
@@ -476,6 +501,7 @@ export class HospitalPatientService {
     if (Object.prototype.hasOwnProperty.call(payload, 'postal_code')) {
       validatePostalCode(payload['postal_code']);
     }
+    checkPerson(payload);
 
     payload['updated_at'] = new Date().toISOString();
 

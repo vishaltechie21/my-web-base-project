@@ -27,6 +27,7 @@
 import { round2, roundRate, sanitizeSearch, resolvePage, paginate, ServiceError } from '../utils/serviceHelpers.js';
 import { resolveOrganizationScope, type OrganizationScope } from '../utils/requestScope.js';
 import { supabase } from '../config/database.js';
+import { date } from '../utils/inputChecks.js';
 import { toServiceError } from '../utils/databaseErrors.js';
 import { HospitalBillingService } from './hospitalBillingService.js';
 import type {
@@ -917,10 +918,8 @@ export class HospitalPharmacyService {
     if (itemError) throw itemError;
     if (!item) throw new PharmacyServiceError('Inventory item not found', 404);
 
-    const expiryDate =
-      typeof input.expiry_date === 'string' && input.expiry_date.trim().length > 0
-        ? input.expiry_date.trim()
-        : null;
+    const expiryDate = date(input.expiry_date, 'The expiry date');
+    const receivedOn = date(input.received_on, 'The day it was received') ?? todayIso();
 
     const { data: existingBatch, error: existingError } = await supabase
       .from('hms_inventory_batches')
@@ -960,7 +959,7 @@ export class HospitalPharmacyService {
           cost_price: costPrice,
           mrp,
           supplier: input.supplier ?? null,
-          received_on: input.received_on ?? todayIso(),
+          received_on: receivedOn,
           status: 'out_of_stock',
         })
         .select('id')

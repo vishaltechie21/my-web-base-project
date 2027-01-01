@@ -5,10 +5,10 @@ import { AuthorizationService } from '../authorization/AuthorizationService.js';
 import { loadAuthContext } from '../authorization/authContextLoader.js';
 import {
   HospitalDoctorService,
-  HospitalDoctorServiceError,
 } from '../services/hospitalDoctorService.js';
 import { HospitalPublicBookingService } from '../services/hospitalPublicBookingService.js';
 import { isServiceError } from '../utils/serviceHelpers.js';
+import { sendError } from '../utils/sendError.js';
 
 /**
  * HTTP layer for /api/hospital/doctors.
@@ -68,18 +68,6 @@ function resolveScope(req: Request): RequestScope | null {
   }
 
   return { userId, organizationId: typed.organizationId || userId };
-}
-
-function sendError(res: Response, error: unknown): void {
-  if (error instanceof HospitalDoctorServiceError) {
-    res.status(error.statusCode).json({ success: false, error: error.message });
-    return;
-  }
-  console.error('[HospitalDoctorController] Unexpected error:', error);
-  res.status(500).json({
-    success: false,
-    error: error instanceof Error ? error.message : 'Internal server error',
-  });
 }
 
 export class HospitalDoctorController {

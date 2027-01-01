@@ -12,6 +12,7 @@ import {
   HospitalPatientService,
   type HospitalPatientListFilters,
 } from '../services/hospitalPatientService.js';
+import { sendError } from '../utils/sendError.js';
 
 // ---------------------------------------------------------------------------
 // Request helpers
@@ -94,30 +95,6 @@ function requireParam(req: Request, res: Response, name: string): string | null 
   return value.trim();
 }
 
-function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (
-    error &&
-    typeof error === 'object' &&
-    typeof (error as { message?: unknown }).message === 'string'
-  ) {
-    return (error as { message: string }).message;
-  }
-  return 'Internal server error';
-}
-
-/** Service errors carry the HTTP status they want; anything else is a 500. */
-function fail(res: Response, error: unknown): void {
-  let status = 500;
-  if (error && typeof error === 'object' && 'status' in error) {
-    const candidate = (error as { status?: unknown }).status;
-    if (typeof candidate === 'number' && candidate >= 400 && candidate <= 599) {
-      status = candidate;
-    }
-  }
-  res.status(status).json({ success: false, error: messageOf(error) });
-}
-
 // ---------------------------------------------------------------------------
 // Controller
 // ---------------------------------------------------------------------------
@@ -157,7 +134,7 @@ export class HospitalPatientController {
         totalPages: result.totalPages,
       });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -181,7 +158,7 @@ export class HospitalPatientController {
 
       res.json({ success: true, data: patient });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -211,7 +188,7 @@ export class HospitalPatientController {
 
       res.status(201).json({ success: true, data: patient });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -235,7 +212,7 @@ export class HospitalPatientController {
 
       res.json({ success: true, data: patient });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -258,7 +235,7 @@ export class HospitalPatientController {
 
       res.json({ success: true, data: patient, message: 'Patient deactivated' });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -298,7 +275,7 @@ export class HospitalPatientController {
 
       res.json({ success: true, data: history });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -322,7 +299,7 @@ export class HospitalPatientController {
 
       res.status(201).json({ success: true, data: contact });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -346,7 +323,7 @@ export class HospitalPatientController {
 
       res.json({ success: true, data: contact });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 
@@ -369,7 +346,7 @@ export class HospitalPatientController {
 
       res.json({ success: true, data: { id: deletedId }, message: 'Contact deleted' });
     } catch (error) {
-      fail(res, error);
+      sendError(res, error);
     }
   }
 }

@@ -10,7 +10,6 @@ import { Request, Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
 import {
   HospitalPharmacyService,
-  PharmacyServiceError,
   resolveHospitalScope,
 } from '../services/hospitalPharmacyService.js';
 import type {
@@ -20,6 +19,7 @@ import type {
   ReceiveStockInput,
   StockAdjustInput,
 } from '../services/hospitalPharmacyService.js';
+import { sendError } from '../utils/sendError.js';
 
 function asString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
@@ -37,19 +37,6 @@ function resolveScope(req: Request, res: Response): HospitalScope | null {
   }
 
   return resolveHospitalScope(userRole, userId, typed.organizationId, req.query['organizationId']);
-}
-
-function sendError(res: Response, error: unknown): void {
-  if (error instanceof PharmacyServiceError) {
-    const body: Record<string, unknown> = { success: false, error: error.message };
-    if (error.details) body['details'] = error.details;
-    res.status(error.statusCode).json(body);
-    return;
-  }
-  res.status(500).json({
-    success: false,
-    error: error instanceof Error ? error.message : 'Internal server error',
-  });
 }
 
 export class HospitalPharmacyController {
