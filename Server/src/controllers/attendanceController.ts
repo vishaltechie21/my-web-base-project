@@ -6,6 +6,9 @@ import {
   assertPersonalHrmsSelfAccess,
   excludeHrmsTeamOnlyFromIds,
 } from '../authorization/hrmsTeamOnly.js';
+import { assertManagesStaff, ATTENDANCE_PERMISSIONS, companyOf, findStaff, personToWriteFor } from '../authorization/hrmsCompany.js';
+import type { CustomRequest } from '../middleware/auth.js';
+import { sendError } from '../utils/sendError.js';
 
 function getRequestContext(req: Request): { userId: string | null; userRole: string | null } {
   const typed = req as any;
@@ -13,6 +16,12 @@ function getRequestContext(req: Request): { userId: string | null; userRole: str
     userId: typed.userId ?? null,
     userRole: typed.userRole ?? null
   };
+}
+
+/** Only those who look after staff correct a record, and only in their own company. */
+async function assertMayCorrect(req: Request, attendanceId: string): Promise<void> {
+  await assertManagesStaff(req as CustomRequest, ATTENDANCE_PERMISSIONS);
+  await findStaff(req as CustomRequest, await AttendanceService.ownerOf(attendanceId));
 }
 
 export class AttendanceController {
@@ -27,7 +36,7 @@ export class AttendanceController {
         res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const targetUserId = req.query.userId as string || userId;
+      const targetUserId = (await findStaff(req as CustomRequest, req.query.userId || userId)).id;
       if (userRole === 'agent' && targetUserId !== userId) {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
@@ -42,7 +51,7 @@ export class AttendanceController {
       const data = await AttendanceService.getAttendanceRecords(targetUserId, startDate, endDate);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      sendError(res, error);
     }
   }
 
@@ -65,7 +74,7 @@ export class AttendanceController {
       }
 
       const userIds = userIdsQuery.split(',').map(id => id.trim()).filter(Boolean);
-      const rosterUserIds = await excludeHrmsTeamOnlyFromIds(userIds);
+      const rosterUserIds = await excludeHrmsTeamOnlyFromIds(userIds, companyOf(req as CustomRequest));
       
       if (userRole === 'agent' && (rosterUserIds.length > 1 || rosterUserIds[0] !== userId)) {
         res.status(403).json({ success: false, error: 'Permission denied' });
@@ -78,7 +87,7 @@ export class AttendanceController {
       const data = await AttendanceService.getBulkAttendanceRecords(rosterUserIds, startDate, endDate);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      sendError(res, error);
     }
   }
 
@@ -93,16 +102,18 @@ export class AttendanceController {
         res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const targetUserId = req.body.userId || userId;
+      const targetUserId = await personToWriteFor(req as CustomRequest, req.body.userId, ATTENDANCE_PERMISSIONS);
       const personalAccess = await assertPersonalHrmsSelfAccess(targetUserId, userId);
       if (!personalAccess.allowed) {
         res.status(403).json({ success: false, error: personalAccess.message });
         return;
       }
+      // Marking a day as leave or half day is for those who look after staff.
+      if (req.body.status) await assertManagesStaff(req as CustomRequest, ATTENDANCE_PERMISSIONS);
       const data = await AttendanceService.markAttendance(targetUserId, req.body);
       res.status(201).json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      sendError(res, error);
     }
   }
 
@@ -128,7 +139,7 @@ export class AttendanceController {
       }
 
       const userIds = userIdsQuery.split(',').map(id => id.trim()).filter(Boolean);
-      const rosterUserIds = await excludeHrmsTeamOnlyFromIds(userIds);
+      const rosterUserIds = await excludeHrmsTeamOnlyFromIds(userIds, companyOf(req as CustomRequest));
       
       const results: Record<string, any> = {};
       
@@ -146,7 +157,7 @@ export class AttendanceController {
 
       res.json({ success: true, data: results });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      sendError(res, error);
     }
   }
 
@@ -161,7 +172,7 @@ export class AttendanceController {
         res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const targetUserId = req.body.userId || userId;
+      const targetUserId = await personToWriteFor(req as CustomRequest, req.body.userId, ATTENDANCE_PERMISSIONS);
       const personalAccess = await assertPersonalHrmsSelfAccess(targetUserId, userId);
       if (!personalAccess.allowed) {
         res.status(403).json({ success: false, error: personalAccess.message });
@@ -171,7 +182,7 @@ export class AttendanceController {
       const data = await AttendanceService.markCheckOut(targetUserId, attendanceId, checkOutTime, options);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      sendError(res, error);
     }
   }
 
@@ -186,7 +197,7 @@ export class AttendanceController {
         res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const targetUserId = req.query.userId as string || userId;
+      const targetUserId = (await findStaff(req as CustomRequest, req.query.userId || userId)).id;
       const personalAccess = await assertPersonalHrmsSelfAccess(targetUserId, userId);
       if (!personalAccess.allowed) {
         res.status(403).json({ success: false, error: personalAccess.message });
@@ -197,7 +208,7 @@ export class AttendanceController {
       const data = await AttendanceService.getAttendanceSummary(targetUserId, month, year);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      sendError(res, error);
     }
   }
 
@@ -218,10 +229,11 @@ export class AttendanceController {
         res.status(400).json({ success: false, error: 'Status is required' });
         return;
       }
+      await assertMayCorrect(req, id as string);
       const data = await AttendanceService.updateAttendanceStatus(id as string, status as string, remarks as string);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      sendError(res, error);
     }
   }
 
@@ -237,10 +249,11 @@ export class AttendanceController {
         return;
       }
       const { id } = req.params;
+      await assertMayCorrect(req, id as string);
       const data = await AttendanceService.updateAttendance(id as string, req.body);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      sendError(res, error);
     }
   }
 
@@ -259,11 +272,11 @@ export class AttendanceController {
       }
 
       // 1. Find the user_id for this employeeId (string code like MG02)
-      const { data: userData, error: userError } = await supabase
-        .from('users')
-        .select('id, name, employee_id')
-        .ilike('employee_id', employeeId)
-        .maybeSingle();
+      const company = companyOf(req as CustomRequest);
+      let search = supabase.from('users').select('id, name, employee_id').ilike('employee_id', employeeId);
+      // Two companies may use the same code.
+      if (company) search = search.eq('organization_id', company);
+      const { data: userData, error: userError } = await search.maybeSingle();
 
       if (userError || !userData) {
         res.status(404).json({ success: false, message: `Employee with ID ${employeeId} not found` });
@@ -363,11 +376,7 @@ export class AttendanceController {
 
     } catch (error) {
       console.error('Error in getProcessedAttendance:', error);
-      res.status(500).json({
-        success: false,
-        error: 'Internal server error',
-        message: error instanceof Error ? error.message : 'Unknown error'
-      });
+      sendError(res, error);
     }
   }
 }

@@ -16,6 +16,7 @@
  *     (`idx_hms_appointments_org_scheduled`, `idx_hms_appointments_org_live`).
  */
 import { paginate, ServiceError } from '../utils/serviceHelpers.js';
+import { amount } from '../utils/inputChecks.js';
 import { supabase } from '../config/database.js';
 import { HospitalBillingService } from './hospitalBillingService.js';
 import type {
@@ -168,7 +169,7 @@ export function toAppointmentDetail(row: HmsAppointmentRow): HmsAppointmentDetai
 
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
-const MAX_NUMBER_ATTEMPTS = 3;
+const MAX_NUMBER_ATTEMPTS = 12;
 
 /** Only columns the schema indexes behind `organization_id`. */
 const SORTABLE_COLUMNS = new Set(['scheduled_at']);
@@ -288,6 +289,13 @@ function requireString(value: unknown, field: string): string {
     throw new HospitalAppointmentError(`${field} is required`, 400);
   }
   return value.trim();
+}
+
+/** The fee, when one is sent. */
+function checkFee(payload: Record<string, unknown>): void {
+  if (payload['consultation_fee'] !== undefined) {
+    payload['consultation_fee'] = amount(payload['consultation_fee'], 'The consultation fee', 2);
+  }
 }
 
 function optionalString(value: unknown): string | null {
@@ -477,6 +485,7 @@ export class HospitalAppointmentService {
     payload['organization_id'] = resolvedOrgId;
     payload['created_by'] = actorId;
     payload['updated_at'] = new Date().toISOString();
+    checkFee(payload);
 
     // Auto-fill consultation_fee from the doctor profile when omitted or zero
     const providedFee = Number(input['consultation_fee']);
@@ -561,6 +570,7 @@ export class HospitalAppointmentService {
     if (Object.keys(payload).length === 0) {
       throw new HospitalAppointmentError('No updatable fields were supplied', 400);
     }
+    checkFee(payload);
 
     if (typeof payload['scheduled_at'] === 'string') {
       if (Number.isNaN(new Date(payload['scheduled_at']).getTime())) {

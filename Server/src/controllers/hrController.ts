@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { HrService } from '../services/hrService.js';
+import { sendError } from '../utils/sendError.js';
 
 type AuthenticatedRequest = Request & {
   userId?: string | null;
@@ -245,10 +246,7 @@ export class HrController {
       await HrService.updateLeaveRequestStatus(hrId, leaveRequestId, status, reason);
       res.json({ success: true, message: `Leave request ${status}` });
     } catch (error) {
-      res.status(400).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to update leave request',
-      });
+      sendError(res, error);
     }
   }
 

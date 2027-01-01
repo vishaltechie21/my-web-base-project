@@ -20,6 +20,7 @@ const MAX_LINES = 200;
 export interface PlanItem {
   id: string;
   name: string;
+  unit?: string;
   is_active: boolean;
   /** Products only. */
   sizes?: string[];

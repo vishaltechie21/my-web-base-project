@@ -1,6 +1,8 @@
 import { supabase } from '../config/database.js';
 import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
 import { UserProvisioningService } from '../authorization/UserProvisioningService.js';
+import { LeaveService } from './leaveService.js';
+import { ServiceError } from '../utils/serviceHelpers.js';
 
 interface HrUserRecord {
   id: string;
@@ -377,42 +379,13 @@ export class HrService {
       throw new Error('No employees assigned to this HR');
     }
 
-    const { data: leaveRequest, error: leaveError } = await supabase
-      .from('leave_requests')
-      .select('id, user_id, status')
-      .eq('id', requestId)
-      .single();
-
-    if (leaveError || !leaveRequest) {
-      throw new Error('Leave request not found');
+    const request = await LeaveService.findRequest(requestId);
+    if (request.user_id === hrId || !employeeIds.includes(request.user_id)) {
+      throw new ServiceError('You cannot decide this leave request', 403);
     }
 
-    if (!employeeIds.includes(leaveRequest.user_id)) {
-      throw new Error('Unauthorized to update this leave request');
-    }
-
-    const updatePayload: {
-      status: LeaveStatus;
-      updated_at: string;
-      approved_by: string;
-      approved_at: string | null;
-      rejection_reason: string | null;
-    } = {
-      status,
-      updated_at: new Date().toISOString(),
-      approved_by: hrId,
-      approved_at: status === 'approved' ? new Date().toISOString() : null,
-      rejection_reason: status === 'rejected' ? (reason ?? 'Rejected by HR') : null,
-    };
-
-    const { error } = await supabase
-      .from('leave_requests')
-      .update(updatePayload)
-      .eq('id', requestId);
-
-    if (error) {
-      throw new Error(error.message || 'Failed to update leave status');
-    }
+    if (status === 'approved') await LeaveService.approveLeave(request, hrId);
+    else await LeaveService.rejectLeave(request, hrId, reason ?? 'Rejected by HR');
   }
 
   static async getAttendanceForHr(hrId: string, filters?: AttendanceFilter): Promise<AttendanceRecord[]> {

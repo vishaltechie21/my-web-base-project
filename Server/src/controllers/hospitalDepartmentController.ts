@@ -2,8 +2,8 @@ import { Request, Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
 import {
   HospitalDepartmentService,
-  HospitalDepartmentServiceError,
 } from '../services/hospitalDepartmentService.js';
+import { sendError } from '../utils/sendError.js';
 
 /**
  * HTTP layer for /api/hospital/departments.
@@ -63,18 +63,6 @@ function resolveScope(req: Request): RequestScope | null {
   }
 
   return { userId, organizationId: typed.organizationId || userId };
-}
-
-function sendError(res: Response, error: unknown): void {
-  if (error instanceof HospitalDepartmentServiceError) {
-    res.status(error.statusCode).json({ success: false, error: error.message });
-    return;
-  }
-  console.error('[HospitalDepartmentController] Unexpected error:', error);
-  res.status(500).json({
-    success: false,
-    error: error instanceof Error ? error.message : 'Internal server error',
-  });
 }
 
 export class HospitalDepartmentController {

@@ -1,12 +1,13 @@
 import { Request, Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
-import { HospitalIpdError, HospitalIpdService } from '../services/hospitalIpdService.js';
+import { HospitalIpdService } from '../services/hospitalIpdService.js';
 import type {
   HmsAdmissionStatus,
   HmsAdmissionType,
   HmsBedStatus,
   HmsWardType,
 } from '../types/hospitalIpd.js';
+import { sendError } from '../utils/sendError.js';
 
 /**
  * HTTP layer for /api/hospital/ipd.
@@ -66,18 +67,6 @@ function resolveScope(req: Request): RequestScope | null {
   }
 
   return { userId, organizationId: typed.organizationId || userId };
-}
-
-function sendError(res: Response, error: unknown): void {
-  if (error instanceof HospitalIpdError) {
-    res.status(error.status).json({ success: false, error: error.message });
-    return;
-  }
-  console.error('[HospitalIpdController] Unexpected error:', error);
-  res.status(500).json({
-    success: false,
-    error: error instanceof Error ? error.message : 'Internal server error',
-  });
 }
 
 /** Narrow a free-text query parameter to one of a known set, or undefined. */

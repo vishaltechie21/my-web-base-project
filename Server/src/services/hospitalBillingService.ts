@@ -25,6 +25,7 @@
 import { roundRate, sanitizeSearch, resolvePage, paginate, ServiceError } from '../utils/serviceHelpers.js';
 import { resolveOrganizationScope, type OrganizationScope } from '../utils/requestScope.js';
 import { supabase } from '../config/database.js';
+import { date, isRealDate } from '../utils/inputChecks.js';
 import type {
   HmsEncounterType,
   HmsInvoice,
@@ -71,6 +72,8 @@ function requireOrganizationId(scope: HospitalScope): string {
 const FETCH_CHUNK = 1000;
 /** UNIQUE (organization_id, invoice_no / receipt_no) collisions are retried. */
 const NUMBER_RETRIES = 3;
+/** How often a payment is checked again when another one on the same bill was faster. */
+const HOLD_ATTEMPTS = 5;
 
 const INVOICE_ITEM_TYPES: readonly HmsInvoiceItemType[] = [
   'consultation',
@@ -141,6 +144,14 @@ function toNumber(value: unknown, fallback = 0): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+/** Like `toNumber`, for what a person typed: words are refused, not read as 0. */
+function typedNumber(value: unknown, label: string, fallback = 0): number {
+  const number = toNumber(value, NaN);
+  if (!Number.isNaN(number)) return number;
+  if (value === null || value === undefined || value === '') return fallback;
+  throw new BillingServiceError(`${label} must be a number`, 400);
+}
+
 /** Rupees -> whole paisa. All invoice arithmetic happens on these integers. */
 function toPaisa(value: unknown, fallback = 0): number {
   return Math.round(toNumber(value, fallback) * 100);
@@ -151,12 +162,13 @@ function fromPaisa(paisa: number): number {
   return Math.round(paisa) / 100;
 }
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+function paymentStatusOf(paidPaisa: number, grandTotalPaisa: number, wasRefunded: boolean): HmsPaymentStatus {
+  if (paidPaisa > 0) return paidPaisa >= grandTotalPaisa ? 'paid' : 'partial';
+  return wasRefunded ? 'refunded' : 'unpaid';
 }
 
-function isIsoDate(value: unknown): value is string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
 }
 
 /** Strip characters that would otherwise act as wildcards / PostgREST syntax. */
@@ -287,11 +299,6 @@ interface ComputedTotals {
   grand_total: number;
 }
 
-interface PaymentRollup {
-  amount_paid: number;
-  payment_status: HmsPaymentStatus;
-}
-
 // ---------------------------------------------------------------------------
 // Service
 // ---------------------------------------------------------------------------
@@ -334,25 +341,25 @@ export class HospitalBillingService {
         );
       }
 
-      const quantity = toNumber(raw.quantity, 1);
+      const quantity = typedNumber(raw.quantity, `Line ${position}: quantity`, 1);
       if (!(quantity > 0)) {
         throw new BillingServiceError(`Line ${position}: quantity must be greater than 0`, 400);
       }
-      const unitPrice = toNumber(raw.unit_price);
+      const unitPrice = typedNumber(raw.unit_price, `Line ${position}: the price`);
       if (unitPrice < 0) {
         throw new BillingServiceError(`Line ${position}: unit_price cannot be negative`, 400);
       }
 
       const grossPaisa = Math.round(quantity * unitPrice * 100);
 
-      const rawLineDiscountPaisa = toPaisa(raw.discount_amount);
+      const rawLineDiscountPaisa = toPaisa(typedNumber(raw.discount_amount, `Line ${position}: the discount`));
       if (rawLineDiscountPaisa < 0) {
         throw new BillingServiceError(`Line ${position}: discount_amount cannot be negative`, 400);
       }
       // CHECK (line_total >= 0): a discount never takes a line below zero.
       const discountPaisa = Math.min(rawLineDiscountPaisa, grossPaisa);
 
-      const gstRate = toNumber(raw.gst_rate);
+      const gstRate = typedNumber(raw.gst_rate, `Line ${position}: GST`);
       if (gstRate < 0 || gstRate > 100) {
         throw new BillingServiceError(`Line ${position}: gst_rate must be between 0 and 100`, 400);
       }
@@ -365,7 +372,7 @@ export class HospitalBillingService {
       // is only honoured for lines that carry no rate (e.g. imported figures).
       const lineTaxPaisa = raw.tax_inclusive
         ? payablePaisa - taxablePaisa
-        : gstRate > 0 ? Math.round((taxablePaisa * gstRate) / 100) : toPaisa(raw.tax_amount);
+        : gstRate > 0 ? Math.round((taxablePaisa * gstRate) / 100) : toPaisa(typedNumber(raw.tax_amount, `Line ${position}: the tax`));
       if (lineTaxPaisa < 0) {
         throw new BillingServiceError(`Line ${position}: tax_amount cannot be negative`, 400);
       }
@@ -405,7 +412,7 @@ export class HospitalBillingService {
       seen.add(line.line_no);
     }
 
-    const discountPercent = toNumber(header.discount_percent);
+    const discountPercent = typedNumber(header.discount_percent, 'The discount');
     if (discountPercent < 0 || discountPercent > 100) {
       throw new BillingServiceError('discount_percent must be between 0 and 100', 400);
     }
@@ -416,13 +423,13 @@ export class HospitalBillingService {
     const headerDiscountPaisa =
       discountPercent > 0
         ? Math.round((subtotalPaisa * discountPercent) / 100)
-        : toPaisa(header.discount_amount);
+        : toPaisa(typedNumber(header.discount_amount, 'The discount'));
     if (headerDiscountPaisa < 0) {
       throw new BillingServiceError('discount_amount cannot be negative', 400);
     }
 
     const totalDiscountPaisa = lineDiscountPaisa + headerDiscountPaisa;
-    const roundOffPaisa = toPaisa(header.round_off);
+    const roundOffPaisa = toPaisa(typedNumber(header.round_off, 'The round-off'));
     const grandTotalPaisa = subtotalPaisa - totalDiscountPaisa + taxPaisa + roundOffPaisa;
 
     if (grandTotalPaisa < 0) {
@@ -513,62 +520,26 @@ export class HospitalBillingService {
   // -------------------------------------------------------------------------
 
   /**
-   * Recompute `amount_paid` from the payments table -- SUM(non-refund) minus
-   * SUM(refund) -- and set `payment_status` from it. Never incremented: a
-   * running counter drifts as soon as a write is retried.
+   * Sets what is paid, while the bill is still as it was read. `false` when another
+   * payment, a change or a cancellation was faster.
    */
-  private static async recalculatePaymentState(
-    organizationId: string,
-    invoiceId: string,
-    grandTotal: number
-  ): Promise<PaymentRollup> {
-    let paidPaisa = 0;
-    let refundPaisa = 0;
-    let offset = 0;
-
-    for (;;) {
-      const { data, error } = await supabase
-        .from('hms_payments')
-        .select('amount, is_refund')
-        .eq('organization_id', organizationId)
-        .eq('invoice_id', invoiceId)
-        .order('created_at', { ascending: true })
-        .range(offset, offset + FETCH_CHUNK - 1);
-      if (error) throw error;
-
-      const chunk = (data ?? []) as unknown as Array<{ amount: number; is_refund: boolean }>;
-      for (const row of chunk) {
-        if (row.is_refund) refundPaisa += toPaisa(row.amount);
-        else paidPaisa += toPaisa(row.amount);
-      }
-
-      if (chunk.length < FETCH_CHUNK) break;
-      offset += FETCH_CHUNK;
-    }
-
-    const netPaisa = Math.max(0, paidPaisa - refundPaisa);
-    const amountPaid = fromPaisa(netPaisa);
-    const grandTotalPaisa = toPaisa(grandTotal);
-
-    let paymentStatus: HmsPaymentStatus;
-    if (netPaisa > 0 && netPaisa >= grandTotalPaisa) paymentStatus = 'paid';
-    else if (netPaisa > 0) paymentStatus = 'partial';
-    else if (refundPaisa > 0) paymentStatus = 'refunded';
-    else paymentStatus = 'unpaid';
-
+  private static async movePaid(
+    invoice: HmsInvoiceWithItems,
+    paidPaisa: number,
+    status: HmsPaymentStatus
+  ): Promise<boolean> {
     // amount_due is GENERATED ALWAYS -- it is never part of this update.
-    const { error: updateError } = await supabase
+    const { data, error } = await supabase
       .from('hms_invoices')
-      .update({
-        amount_paid: amountPaid,
-        payment_status: paymentStatus,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', invoiceId)
-      .eq('organization_id', organizationId);
-    if (updateError) throw updateError;
-
-    return { amount_paid: amountPaid, payment_status: paymentStatus };
+      .update({ amount_paid: fromPaisa(paidPaisa), payment_status: status, updated_at: new Date().toISOString() })
+      .eq('id', invoice.id)
+      .eq('organization_id', invoice.organization_id)
+      .eq('amount_paid', invoice.amount_paid)
+      .eq('grand_total', invoice.grand_total)
+      .is('cancelled_at', null)
+      .select('id');
+    if (error) throw error;
+    return data.length > 0;
   }
 
   /** `true` when the invoice already has payments (or refunds) against it. */
@@ -628,8 +599,8 @@ export class HospitalBillingService {
       }
       query = query.eq('encounter_type', encounter);
     }
-    if (isIsoDate(filters.from)) query = query.gte('invoice_date', filters.from);
-    if (isIsoDate(filters.to)) query = query.lte('invoice_date', filters.to);
+    if (isRealDate(filters.from)) query = query.gte('invoice_date', filters.from);
+    if (isRealDate(filters.to)) query = query.lte('invoice_date', filters.to);
 
     const search = sanitizeSearch(filters.search);
     if (search) query = query.ilike('invoice_no', `%${search}%`);
@@ -671,8 +642,8 @@ export class HospitalBillingService {
     if (typeof filters.patientId === 'string' && filters.patientId.trim()) {
       query = query.eq('patient_id', filters.patientId.trim());
     }
-    if (isIsoDate(filters.from)) query = query.gte('invoice_date', filters.from);
-    if (isIsoDate(filters.to)) query = query.lte('invoice_date', filters.to);
+    if (isRealDate(filters.from)) query = query.gte('invoice_date', filters.from);
+    if (isRealDate(filters.to)) query = query.lte('invoice_date', filters.to);
 
     const { data, error, count } = await query;
     if (error) throw error;
@@ -758,7 +729,8 @@ export class HospitalBillingService {
       );
     }
 
-    const invoiceDate = isIsoDate(input.invoice_date) ? input.invoice_date : todayIso();
+    const invoiceDate = date(input.invoice_date, 'The bill date') ?? todayIso();
+    const dueDate = date(input.due_date, 'The due date');
     const totals = HospitalBillingService.computeTotals(input.items ?? [], input);
 
     const header = {
@@ -770,7 +742,7 @@ export class HospitalBillingService {
       lab_order_id: input.lab_order_id ?? null,
       encounter_type: encounterType,
       invoice_date: invoiceDate,
-      due_date: isIsoDate(input.due_date) ? input.due_date : null,
+      due_date: dueDate,
       subtotal: totals.subtotal,
       discount_percent: totals.discount_percent,
       discount_amount: totals.discount_amount,
@@ -924,13 +896,12 @@ export class HospitalBillingService {
       payload['encounter_type'] = encounterType;
     }
     if (input.invoice_date !== undefined) {
-      if (!isIsoDate(input.invoice_date)) {
-        throw new BillingServiceError('invoice_date must be an ISO date (YYYY-MM-DD)', 400);
-      }
-      payload['invoice_date'] = input.invoice_date;
+      const invoiceDate = date(input.invoice_date, 'The bill date');
+      if (!invoiceDate) throw new BillingServiceError('Enter the bill date', 400);
+      payload['invoice_date'] = invoiceDate;
     }
     if (input.due_date !== undefined) {
-      payload['due_date'] = isIsoDate(input.due_date) ? input.due_date : null;
+      payload['due_date'] = date(input.due_date, 'The due date');
     }
     if (input.doctor_id !== undefined) payload['doctor_id'] = input.doctor_id ?? null;
     if (input.appointment_id !== undefined) payload['appointment_id'] = input.appointment_id ?? null;
@@ -1004,7 +975,7 @@ export class HospitalBillingService {
       );
     }
 
-    const { error } = await supabase
+    const { data: cancelled, error } = await supabase
       .from('hms_invoices')
       .update({
         cancelled_at: new Date().toISOString(),
@@ -1013,8 +984,13 @@ export class HospitalBillingService {
         updated_at: new Date().toISOString(),
       })
       .eq('id', invoiceId)
-      .eq('organization_id', organizationId);
+      .eq('organization_id', organizationId)
+      .eq('amount_paid', existing.amount_paid)
+      .select('id');
     if (error) throw error;
+    if (cancelled.length === 0) {
+      throw new BillingServiceError('A payment was just recorded on this invoice; open it again', 409);
+    }
 
     return HospitalBillingService.getInvoiceById(scope, invoiceId);
   }
@@ -1029,40 +1005,6 @@ export class HospitalBillingService {
     input: RecordPaymentInput,
     isRefund: boolean
   ): Promise<{ payment: HmsPayment; invoice: HmsInvoiceWithItems }> {
-    const existing = await HospitalBillingService.getInvoiceById(scope, invoiceId);
-    const organizationId = existing.organization_id;
-
-    if (existing.cancelled_at) {
-      throw new BillingServiceError(
-        `This invoice is cancelled; no ${isRefund ? 'refund' : 'payment'} can be recorded against it`,
-        409
-      );
-    }
-
-    const amountPaisa = toPaisa(input.amount);
-    if (amountPaisa <= 0) {
-      // Mirrors CHECK (amount > 0) on hms_payments.
-      throw new BillingServiceError('amount must be greater than 0', 422);
-    }
-
-    if (isRefund) {
-      const alreadyPaidPaisa = toPaisa(existing.amount_paid);
-      if (amountPaisa > alreadyPaidPaisa) {
-        throw new BillingServiceError(
-          `Refund of ${fromPaisa(amountPaisa)} exceeds the ${fromPaisa(alreadyPaidPaisa)} paid on this invoice`,
-          422
-        );
-      }
-    } else {
-      const amountDuePaisa = toPaisa(existing.amount_due);
-      if (amountPaisa > amountDuePaisa) {
-        throw new BillingServiceError(
-          `Payment of ${fromPaisa(amountPaisa)} exceeds the outstanding ${fromPaisa(amountDuePaisa)} on this invoice`,
-          422
-        );
-      }
-    }
-
     const paymentMethod =
       input.payment_method === undefined ? 'cash' : String(input.payment_method);
     if (!PAYMENT_METHODS.includes(paymentMethod as HmsPaymentMethod)) {
@@ -1077,6 +1019,14 @@ export class HospitalBillingService {
         ? new Date(input.paid_at).toISOString()
         : new Date().toISOString();
 
+    const amountPaisa = toPaisa(input.amount);
+    if (amountPaisa <= 0) {
+      // Mirrors CHECK (amount > 0) on hms_payments.
+      throw new BillingServiceError('amount must be greater than 0', 422);
+    }
+    const existing = await HospitalBillingService.holdOnInvoice(scope, invoiceId, amountPaisa, isRefund);
+    const organizationId = existing.organization_id;
+
     const base = {
       organization_id: organizationId,
       invoice_id: invoiceId,
@@ -1090,45 +1040,91 @@ export class HospitalBillingService {
       collected_by: scope.actorId,
     };
 
-    let payment: HmsPayment | null = null;
+    try {
+      const payment = await HospitalBillingService.saveWithReceiptNo(base);
+      return { payment, invoice: await HospitalBillingService.getInvoiceById(scope, invoiceId) };
+    } catch (error) {
+      await HospitalBillingService.releaseFromInvoice(scope, existing, amountPaisa, isRefund);
+      throw error;
+    }
+  }
+
+  /**
+   * Counts an amount on the bill before its receipt is written. The update only
+   * works while `amount_paid` is still what was read, so of two people who take the
+   * same money (or a double click) one is first, and the other is checked again
+   * against what is left.
+   */
+  private static async holdOnInvoice(
+    scope: HospitalScope,
+    invoiceId: string,
+    amountPaisa: number,
+    isRefund: boolean
+  ): Promise<HmsInvoiceWithItems> {
+    for (let attempt = 0; attempt < HOLD_ATTEMPTS; attempt += 1) {
+      const invoice = await HospitalBillingService.getInvoiceById(scope, invoiceId);
+      if (invoice.cancelled_at) {
+        throw new BillingServiceError(
+          `This invoice is cancelled; no ${isRefund ? 'refund' : 'payment'} can be recorded against it`,
+          409
+        );
+      }
+      const paidPaisa = toPaisa(invoice.amount_paid);
+      const duePaisa = toPaisa(invoice.amount_due);
+      if (isRefund && amountPaisa > paidPaisa) {
+        throw new BillingServiceError(
+          `Refund of ${fromPaisa(amountPaisa)} exceeds the ${fromPaisa(paidPaisa)} paid on this invoice`,
+          422
+        );
+      }
+      if (!isRefund && amountPaisa > duePaisa) {
+        throw new BillingServiceError(
+          `Payment of ${fromPaisa(amountPaisa)} exceeds the outstanding ${fromPaisa(duePaisa)} on this invoice`,
+          422
+        );
+      }
+
+      const nextPaisa = isRefund ? paidPaisa - amountPaisa : paidPaisa + amountPaisa;
+      const status = paymentStatusOf(nextPaisa, toPaisa(invoice.grand_total), isRefund);
+      if (await HospitalBillingService.movePaid(invoice, nextPaisa, status)) return invoice;
+    }
+    throw new BillingServiceError('Somebody else is taking a payment on this bill. Please try again.', 409);
+  }
+
+  /** Takes a held amount off again when its receipt could not be saved. */
+  private static async releaseFromInvoice(
+    scope: HospitalScope,
+    before: HmsInvoiceWithItems,
+    amountPaisa: number,
+    isRefund: boolean
+  ): Promise<void> {
+    for (let attempt = 0; attempt < HOLD_ATTEMPTS; attempt += 1) {
+      const invoice = await HospitalBillingService.getInvoiceById(scope, before.id);
+      const nextPaisa = toPaisa(invoice.amount_paid) + (isRefund ? amountPaisa : -amountPaisa);
+      const status = nextPaisa > 0 ? paymentStatusOf(nextPaisa, toPaisa(invoice.grand_total), false) : before.payment_status;
+      if (await HospitalBillingService.movePaid(invoice, nextPaisa, status)) return;
+    }
+    console.error('A payment failed and its amount is still on invoice', before.id);
+  }
+
+  private static async saveWithReceiptNo(payment: Record<string, unknown> & { organization_id: string; paid_at: string }): Promise<HmsPayment> {
     let lastError: unknown = null;
-
     for (let attempt = 0; attempt < NUMBER_RETRIES; attempt += 1) {
-      const receiptNo = await HospitalBillingService.nextReceiptNo(organizationId, paidAt, attempt);
-
+      const receiptNo = await HospitalBillingService.nextReceiptNo(payment.organization_id, payment.paid_at, attempt);
       const { data, error } = await supabase
         .from('hms_payments')
-        .insert({ ...base, receipt_no: receiptNo })
+        .insert({ ...payment, receipt_no: receiptNo })
         .select('*')
         .single();
-
-      if (!error) {
-        payment = data as unknown as HmsPayment;
-        break;
-      }
+      if (!error) return data as unknown as HmsPayment;
       if (!isUniqueViolation(error)) throw error;
       lastError = error;
     }
-
-    if (!payment) {
-      throw new BillingServiceError(
-        'Could not allocate a receipt number after several attempts; please retry',
-        409,
-        lastError
-      );
-    }
-
-    // Recomputed from the payments table, never incremented.
-    await HospitalBillingService.recalculatePaymentState(
-      organizationId,
-      invoiceId,
-      toNumber(existing.grand_total)
+    throw new BillingServiceError(
+      'Could not allocate a receipt number after several attempts; please retry',
+      409,
+      lastError
     );
-
-    return {
-      payment,
-      invoice: await HospitalBillingService.getInvoiceById(scope, invoiceId),
-    };
   }
 
   // -------------------------------------------------------------------------

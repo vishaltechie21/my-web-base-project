@@ -38,6 +38,8 @@ import {
   ServiceError,
 } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
+import { amount, fail, instant } from '../utils/inputChecks.js';
+import { indiaClock } from '../utils/shiftDay.js';
 import { firstEmbedded } from './hospitalAppointmentService.js';
 import type { HmsPaginatedResult } from '../types/hospital.js';
 import type {
@@ -577,7 +579,7 @@ export class HospitalIpdService {
         ward_id: input.ward_id,
         bed_number: bedNumber,
         status: input.status ?? 'available',
-        daily_charge: input.daily_charge ?? 0,
+        daily_charge: amount(input.daily_charge, 'The daily charge', 2),
         notes: input.notes?.trim() || null,
         is_active: input.is_active ?? true,
       })
@@ -606,7 +608,7 @@ export class HospitalIpdService {
       patch['bed_number'] = bedNumber;
     }
     if (input.status !== undefined) patch['status'] = input.status;
-    if (input.daily_charge !== undefined) patch['daily_charge'] = input.daily_charge;
+    if (input.daily_charge !== undefined) patch['daily_charge'] = amount(input.daily_charge, 'The daily charge', 2);
     if (input.notes !== undefined) patch['notes'] = input.notes?.trim() || null;
     if (input.is_active !== undefined) patch['is_active'] = input.is_active;
 
@@ -788,6 +790,10 @@ export class HospitalIpdService {
   ): Promise<HmsAdmissionDetail> {
     const orgId = requireOrganization(organizationId);
     if (!input.patient_id) throw new HospitalIpdError('A patient is required');
+    const admitted = instant(input.admitted_at, 'The admission') ?? new Date();
+    const expected = instant(input.expected_discharge_at, 'The expected discharge');
+    // The form sends a day without a time, so the same day is fine.
+    if (expected && indiaClock(expected).date < indiaClock(admitted).date) fail('The expected discharge is before the admission');
 
     await Promise.all([
       HospitalIpdService.assertInOrg('hms_patients', orgId, input.patient_id, 'Patient'),
@@ -808,7 +814,7 @@ export class HospitalIpdService {
     }
 
     const admissionNo = await HospitalIpdService.nextAdmissionNo(orgId);
-    const admittedAt = input.admitted_at ?? new Date().toISOString();
+    const admittedAt = admitted.toISOString();
 
     const { data, error } = await supabase
       .from('hms_admissions')
@@ -820,7 +826,7 @@ export class HospitalIpdService {
         admitting_doctor_id: input.admitting_doctor_id || null,
         department_id: input.department_id || null,
         admitted_at: admittedAt,
-        expected_discharge_at: input.expected_discharge_at || null,
+        expected_discharge_at: expected?.toISOString() ?? null,
         status: 'admitted',
         admission_type: input.admission_type ?? 'planned',
         reason: input.reason?.trim() || null,
@@ -911,7 +917,10 @@ export class HospitalIpdService {
     admissionId: string,
     input: HmsDischargeInput = {}
   ): Promise<HmsAdmissionDetail> {
-    const dischargedAt = input.discharged_at ?? new Date().toISOString();
+    const discharged = instant(input.discharged_at, 'The discharge') ?? new Date();
+    const stay = await HospitalIpdService.getAdmission(organizationId, admissionId);
+    if (discharged < new Date(stay.admitted_at)) fail('The discharge is before the admission');
+    const dischargedAt = discharged.toISOString();
 
     const patch: Record<string, unknown> = {
       status: input.status ?? 'discharged',

@@ -24,6 +24,14 @@ export function normalizeRole(role: unknown): string | null {
   return value || null;
 }
 
+/** Every role the database knows. */
+const KNOWN_ROLES = new Set([...PRIVILEGED_ROLES, ...SELF_SIGNUP_ROLES, 'hr', 'manager', 'other']);
+
+export function isKnownRole(role: unknown): boolean {
+  const value = normalizeRole(role);
+  return value !== null && KNOWN_ROLES.has(value);
+}
+
 export function isPrivilegedRole(role: unknown): boolean {
   const value = normalizeRole(role);
   return value !== null && PRIVILEGED_ROLES.has(value);
