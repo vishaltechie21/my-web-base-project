@@ -1,5 +1,7 @@
 import { supabase } from '../config/database.js';
 import { HierarchyService } from '../authorization/HierarchyService.js';
+import { labelOf, stageWithoutUnits } from './dealStageRules.js';
+import { DealStageService } from './dealStageService.js';
 import {
   Project,
   ProjectWithPlots,
@@ -1216,13 +1218,17 @@ export class ProjectsService {
       const loserLeadIds = losers.map(l => l.lead_id).filter(Boolean) as string[];
 
       if (loserLeadIds.length > 0) {
-        await supabase.from('leads').update({
-          deal_stage: 'Side Visit',
+        const stages = await DealStageService.getStages(project.organization_id);
+        const nextStage = stageWithoutUnits(stages);
+        const nextLabel = labelOf(nextStage, stages);
+        const { error: stageError } = await supabase.from('leads').update({
+          deal_stage: nextStage,
           plot_id: null,
           primary_plot_id: null,
           plot_ids: [],
           updated_at: new Date().toISOString()
         }).in('id', loserLeadIds).neq('deal_stage', 'Closed Won').neq('deal_stage', 'Closed Lost');
+        if (stageError) console.error('Deals that lost their unit could not be moved back:', stageError);
 
         // Create timeline events and notifications for losers
         for (const loser of losers) {
@@ -1234,7 +1240,7 @@ export class ProjectsService {
             event_type: 'status_change',
             event_subtype: 'status_updated',
             title: isStrongHoldStatus ? 'Unit Put on Strong Hold by Another' : 'Unit Sold to Someone Else',
-            description: `Deal stage changed to Side Visit because unit ${plotData.plot_number} ${lossReason}.`,
+            description: `Deal stage changed to ${nextLabel} because unit ${plotData.plot_number} ${lossReason}.`,
             metadata: { plot_id: plotId, plot_number: plotData.plot_number, audit_log: true },
             priority: 'high',
             created_at: new Date().toISOString()
@@ -1246,7 +1252,7 @@ export class ProjectsService {
               await supabase.from('notification').insert({
                 user_id: loser.agent_id,
                 title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
-                body: `You have lost the hold on unit ${plotData.plot_number} for your lead. Deal stage updated to Side Visit.`,
+                body: `You have lost the hold on unit ${plotData.plot_number} for your lead. Deal stage updated to ${nextLabel}.`,
                 type: 'unit_status_changed',
                 priority: 'high',
                 lead_id: loser.lead_id,

@@ -30,7 +30,7 @@ const PAGES: Record<string, string> = {
   'hospital Medicine': '/hospital/pharmacy/items', 'hospital Medicine stock': '/hospital/pharmacy/items', 'hospital Dispense': '/hospital/pharmacy/movements',
   'hospital Lab test': '/hospital/lab/tests', 'hospital Lab order': '/hospital/lab/orders',
 }
-const HOME: Record<string, string> = { hrms: '/hrms', factory: '/factory/dashboard', hospital: '/hospital/dashboard' }
+const HOME: Record<string, string> = { hrms: '/hrms', factory: '/factory/dashboard', hospital: '/hospital/dashboard', crm: '/deals' }
 
 const app = `http://127.0.0.1:${process.env.UI_PORT}`
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -118,7 +118,7 @@ async function take(result: Result) {
       header{padding:18px 24px 16px;border-bottom:1px solid #d1d5db} h1{font-size:20px;margin:0 0 10px}
       dl{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;margin:0} dt{color:#6b7280} dd{margin:0;overflow-wrap:anywhere} .red{color:#b91c1c;font-weight:700}
       p{margin:10px 0 0;color:#6b7280} img{display:block;width:1280px}
-    </style><header><h1>${escape(`${result.module === 'hrms' ? 'HRMS' : result.module[0].toUpperCase() + result.module.slice(1)}, ${result.area}: ${result.case}`)}</h1><dl>
+    </style><header><h1>${escape(`${['hrms', 'crm'].includes(result.module) ? result.module.toUpperCase() : result.module[0].toUpperCase() + result.module.slice(1)}, ${result.area}: ${result.case}`)}</h1><dl>
       ${line('Sent', withoutIds(result.input).slice(0, 330))}${line('Expected', result.expected)}${line('Got', answer, true)}</dl>
       <p>${marked ? 'The app after this entry. The entry is in the red frame.' : 'The page of the app for this entry.'}</p></header><img src="data:image/jpeg;base64,${screen}">`)
     await card.screenshot({ path: path.join(pictures, `${result.id}.jpg`), type: 'jpeg', quality: 82, fullPage: true })

@@ -25,6 +25,7 @@ WITH marks(file, kind, name, col) AS (VALUES
   ('112_factory_dispatch.sql', 'function', 'fn_fac_post_bill', NULL),
   ('113_factory_reports.sql', 'function', 'fn_fac_costs', NULL),
   ('114_hrms_departments_by_company.sql', 'column', 'departments', 'organization_id'),
+  ('115_crm_deal_stages.sql', 'function', 'fn_crm_check_deal_stage', NULL),
   ('20260712090000_database_studio.sql', 'table', 'database_studio_audit_logs', NULL),
   ('20261115_portal_settings.sql', 'table', 'portal_settings', NULL)
 )

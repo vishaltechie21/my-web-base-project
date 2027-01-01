@@ -4,6 +4,8 @@
 import { schedule, type ScheduledTask } from 'node-cron';
 import type { Server as SocketIOServer } from 'socket.io';
 import { supabase } from '../config/database.js';
+import { FIRST_STAGE, stageWithoutUnits } from './dealStageRules.js';
+import { DealStageService } from './dealStageService.js';
 
 interface QuotationExpiryMetadata {
   expiry_date: string;
@@ -461,7 +463,7 @@ export class QuotationExpiryService {
       // Get current lead data BEFORE making any changes to check deal stage and determine stage reversion
       const { data: currentLead } = await supabase
         .from('leads')
-        .select('plot_id, primary_plot_id, plot_ids, deal_stage, full_name')
+        .select('plot_id, primary_plot_id, plot_ids, deal_stage, full_name, organization_id')
         .eq('id', leadId)
         .single();
 
@@ -511,7 +513,7 @@ export class QuotationExpiryService {
           e.title === 'Deal Stage Changed to Site Visit' ||
           (e.metadata && typeof e.metadata === 'object' && 'new_stage' in e.metadata && (e.metadata as QuotationExpiryMetadata).new_stage === 'Site Visit')
         );
-        newStage = siteVisitEvent ? 'Site Visit' : 'Qualified';
+        newStage = siteVisitEvent ? stageWithoutUnits(await DealStageService.getStages(currentLead.organization_id)) : FIRST_STAGE;
       }
 
       // Update quotation if deal is in Quotation stage and units are being released

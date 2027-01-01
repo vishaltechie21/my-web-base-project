@@ -3,11 +3,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { suite, type Suite } from './client.mts'
+import { crmCases } from './cases/crm.mts'
 import { factoryCases } from './cases/factory.mts'
 import { hospitalCases } from './cases/hospital.mts'
 import { hrmsCases } from './cases/hrms.mts'
 
-const MODULES: Record<string, (suite: Suite) => Promise<void>> = { hrms: hrmsCases, factory: factoryCases, hospital: hospitalCases }
+const MODULES: Record<string, (suite: Suite) => Promise<void>> = { hrms: hrmsCases, factory: factoryCases, hospital: hospitalCases, crm: crmCases }
 const asked = process.argv.slice(2).filter((name) => name in MODULES)
 
 const results = (

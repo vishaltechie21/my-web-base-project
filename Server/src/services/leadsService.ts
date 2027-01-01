@@ -1,6 +1,8 @@
 import { supabase } from '../config/database.js';
 import { assertCanViewLead, type LeadAccessContext } from './leadAccess.js';
 import { LeadAccessService } from './LeadAccessService.js';
+import { FIRST_STAGE, isActive, VISIT_STAGE } from './dealStageRules.js';
+import { DealStageService, stageEvent } from './dealStageService.js';
 import { shouldAutoAssignLeadToCreator } from '../authorization/leadAuthorization.js';
 import {
   assertLeadRecord,
@@ -142,7 +144,10 @@ export class LeadsService {
     const updatePayload: Record<string, unknown> = {};
     if (!lead.is_deal) updatePayload.is_deal = true;
     const stage = lead.deal_stage as string | null | undefined;
-    if (!stage || stage === 'Qualified') updatePayload.deal_stage = 'Site Visit';
+    if (!stage || stage === FIRST_STAGE) {
+      const stages = await DealStageService.getStages(lead.organization_id as string | null);
+      if (isActive(VISIT_STAGE, stages)) updatePayload.deal_stage = VISIT_STAGE;
+    }
 
     if (Object.keys(updatePayload).length === 0) return lead;
 
@@ -482,6 +487,11 @@ export class LeadsService {
     if (name) cleanUpdateData.full_name = name;
     if (source) cleanUpdateData.lead_source = source;
 
+    const oldStage = (existing as { deal_stage?: string | null }).deal_stage;
+    const newStage = cleanUpdateData.deal_stage as string | null | undefined;
+    const company = (existing as { organization_id?: string | null }).organization_id ?? null;
+    const stages = newStage && newStage !== oldStage ? await DealStageService.assertCanMoveTo(company, newStage) : null;
+
     const { data, error } = await supabase.from('leads')
       .update(cleanUpdateData)
       .eq('id', id)
@@ -513,24 +523,10 @@ export class LeadsService {
       });
     }
 
-    const oldStage = (existing as any).deal_stage;
-    const newStage = cleanUpdateData.deal_stage;
-
-    if (newStage && newStage !== oldStage) {
-      await supabase.from('timeline_events').insert({
-        lead_id: id,
-        organization_id: (existing as any).organization_id,
-        agent_id: userId,
-        event_type: 'status_change',
-        event_subtype: 'stage_updated',
-        title: `Deal Stage changed from ${oldStage || 'Qualified'} to ${newStage}`,
-        description: `Deal stage was updated to ${newStage}`,
-        metadata: {
-          old_stage: oldStage || 'Qualified',
-          new_stage: newStage
-        },
-        is_system: true
-      });
+    if (newStage && stages) {
+      await supabase
+        .from('timeline_events')
+        .insert(stageEvent({ leadId: id, organizationId: company, actorId: userId, from: oldStage, to: newStage, stages }));
     }
 
     return data;

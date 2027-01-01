@@ -82,7 +82,6 @@ CREATE TABLE IF NOT EXISTS public.leads (
     'Proposal Sent', 'Requires Approval', 'Converted', 'Rejected', 'Junk Lead', 'Do Not Contact',
     'Qualified', 'Lost Lead', 'Location Issue'
   )),
-  CONSTRAINT leads_deal_stage_check CHECK (deal_stage IN ('Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost')),
   CONSTRAINT chk_leads_ad_platform CHECK (ad_platform IS NULL OR ad_platform IN (
     'google_ads', 'meta_ads', 'linkedin_ads', 'twitter_ads', 'tiktok_ads', 'pinterest_ads',
     'snapchat_ads', 'website'
@@ -130,5 +129,33 @@ CREATE INDEX IF NOT EXISTS leads_plot_ids_gin_idx ON public.leads USING gin (plo
 CREATE INDEX IF NOT EXISTS leads_form_data_idx ON public.leads USING gin (form_data);
 CREATE INDEX IF NOT EXISTS idx_leads_org_created ON public.leads (organization_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_assigned_created ON public.leads (assigned_to, created_at DESC);
+
+-- The six usual stages, and those a company added for itself (saved in portal_settings).
+CREATE OR REPLACE FUNCTION public.fn_crm_check_deal_stage() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NEW.deal_stage IS NULL
+    OR NEW.deal_stage IN ('Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost')
+    OR (TG_OP = 'UPDATE' AND NEW.deal_stage IS NOT DISTINCT FROM OLD.deal_stage)
+    OR EXISTS (
+      SELECT 1 FROM public.portal_settings s
+      WHERE s.organization_id = NEW.organization_id AND s.key = 'crm_deal_stages'
+        AND s.value -> 'stages' @> jsonb_build_array(jsonb_build_object('key', NEW.deal_stage))
+    )
+  THEN RETURN NEW; END IF;
+  RAISE EXCEPTION 'The deal stage "%" does not exist in this company', NEW.deal_stage USING ERRCODE = '23514';
+END $$;
+
+-- The old check is found by what it says, because it may have another name.
+DO $$ DECLARE r record; BEGIN
+  FOR r IN SELECT conname FROM pg_constraint
+    WHERE conrelid = 'public.leads'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%deal_stage%Site Visit%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.leads DROP CONSTRAINT %I', r.conname);
+  END LOOP;
+END $$;
+
+CREATE OR REPLACE TRIGGER trg_leads_check_deal_stage BEFORE INSERT OR UPDATE OF deal_stage ON public.leads
+  FOR EACH ROW EXECUTE FUNCTION public.fn_crm_check_deal_stage();
 
 COMMIT;

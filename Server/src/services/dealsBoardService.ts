@@ -1,6 +1,8 @@
 import { supabase } from '../config/database.js'
 import type { LeadAccessContext } from './leadAccess.js'
 import { LeadAccessService } from './LeadAccessService.js'
+import { CLOSED_STAGES, DEFAULT_STAGES, FIRST_STAGE, isClosedStage } from './dealStageRules.js'
+import { DealStageService } from './dealStageService.js'
 
 export type DealsViewType = 'all' | 'won' | 'lost' | 'reopen'
 
@@ -220,6 +222,8 @@ export class DealsBoardService {
     quotationCount: number
     negotiationCount: number
     otherDealsCount: number
+    /** Every open stage of the company, by its key. */
+    stageCounts: Record<string, number>
   }> {
     const dealsScope = await resolveDealsScope(profile)
 
@@ -237,30 +241,27 @@ export class DealsBoardService {
       return q
     }
 
-    const [totalResult, qualifiedResult, siteVisitResult, quotationResult, negotiationResult, otherDealsResult] =
-      await Promise.all([
-        getBase(),
-        getBase().or('deal_stage.eq.Qualified,deal_stage.is.null'),
-        getBase().eq('deal_stage', 'Site Visit'),
-        getBase().eq('deal_stage', 'Quotation'),
-        getBase().eq('deal_stage', 'Negotiation'),
-        getBase().in('deal_stage', ['Closed Won', 'Closed Lost']),
-      ])
-
-    const totalCount = totalResult.count || 0
-    const qualified = qualifiedResult.count || 0
-    const siteVisit = siteVisitResult.count || 0
-    const quotation = quotationResult.count || 0
-    const negotiation = negotiationResult.count || 0
-    const otherDeals = otherDealsResult.count || 0
+    const company = profile.organization_id || (profile.role === 'organization' ? profile.id : null)
+    const stages = [...DEFAULT_STAGES, ...(await DealStageService.getStages(company)).filter(({ active }) => active)]
+    const keys = [...new Set(stages.map(({ key }) => key))].filter((key) => !isClosedStage(key))
+    const [total, closed, ...open] = await Promise.all([
+      getBase(),
+      getBase().in('deal_stage', CLOSED_STAGES),
+      ...keys.map((key) =>
+        // A deal without a stage counts as the first one.
+        key === FIRST_STAGE ? getBase().or(`deal_stage.eq.${FIRST_STAGE},deal_stage.is.null`) : getBase().eq('deal_stage', key)
+      ),
+    ])
+    const stageCounts = Object.fromEntries(keys.map((key, index) => [key, open[index]?.count ?? 0]))
 
     return {
-      totalDealsCount: totalCount || 0,
-      qualifiedCount: qualified || 0,
-      siteVisitCount: siteVisit || 0,
-      quotationCount: quotation || 0,
-      negotiationCount: negotiation || 0,
-      otherDealsCount: otherDeals || 0
+      totalDealsCount: total?.count ?? 0,
+      qualifiedCount: stageCounts[FIRST_STAGE] ?? 0,
+      siteVisitCount: stageCounts['Site Visit'] ?? 0,
+      quotationCount: stageCounts['Quotation'] ?? 0,
+      negotiationCount: stageCounts['Negotiation'] ?? 0,
+      otherDealsCount: closed?.count ?? 0,
+      stageCounts
     }
   }
 

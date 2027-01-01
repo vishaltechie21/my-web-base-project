@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import { FIRST_STAGE, stageWithoutUnits } from './dealStageRules.js';
+import { DealStageService } from './dealStageService.js';
 
 // Check both VITE_ prefixed (from .env) and non-prefixed (from backend env) versions
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
@@ -653,8 +655,8 @@ export const crmDataService = {
       if (!lead.is_deal) {
         updatePayload.is_deal = true;
       }
-      if (!lead.deal_stage || lead.deal_stage === 'Qualified') {
-        updatePayload.deal_stage = 'Site Visit';
+      if (!lead.deal_stage || lead.deal_stage === FIRST_STAGE) {
+        updatePayload.deal_stage = stageWithoutUnits(await DealStageService.getStages(lead.organization_id));
       }
 
       const { error: updateError } = await supabase
@@ -698,7 +700,7 @@ export const crmDataService = {
         success: true,
         message: 'Site visit created and lead converted to deal successfully.',
         leadId,
-        deal_stage: updatePayload.deal_stage || lead.deal_stage || 'Site Visit',
+        deal_stage: updatePayload.deal_stage || lead.deal_stage,
       };
     } catch (error) {
       console.error('Error in scheduleSiteVisitAndConvertLead:', error);

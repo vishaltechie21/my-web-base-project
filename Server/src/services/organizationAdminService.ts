@@ -126,6 +126,23 @@ async function findOrganization(organizationId: string): Promise<OrganizationRow
   return data as OrganizationRow;
 }
 
+const newOrganizationRow = ({ id, name }: OrganizationRow) => ({
+  id,
+  name,
+  // Two organizations may share a name, but not a slug.
+  slug: `${slugify(name, id)}-${id.slice(0, 8)}`,
+  owner_user_id: id,
+});
+
+/** Older companies have no row in `organizations`, and `portal_settings` needs one. */
+export async function ensureOrganizationRow(organizationId: string): Promise<void> {
+  const { data, error } = await supabase.from('organizations').select('id').eq('id', organizationId).maybeSingle();
+  if (error) throw error;
+  if (data) return;
+  const { error: insertError } = await supabase.from('organizations').insert(newOrganizationRow(await findOrganization(organizationId)));
+  if (insertError && insertError.code !== '23505') throw insertError;
+}
+
 /** What a platform administrator does to any organization. */
 export class OrganizationAdminService {
   static async list(): Promise<ManagedOrganization[]> {
@@ -175,14 +192,7 @@ export class OrganizationAdminService {
     const updatedAt = new Date().toISOString();
     const { error: settingsError } = existing
       ? await supabase.from('organizations').update({ settings, updated_at: updatedAt }).eq('id', organizationId)
-      : await supabase.from('organizations').insert({
-          id: organizationId,
-          name: organization.name,
-          // Two organizations may share a name, but not a slug.
-          slug: `${slugify(organization.name, organizationId)}-${organizationId.slice(0, 8)}`,
-          owner_user_id: organizationId,
-          settings,
-        });
+      : await supabase.from('organizations').insert({ ...newOrganizationRow(organization), settings });
     if (settingsError) throw settingsError;
 
     const { error } = await supabase

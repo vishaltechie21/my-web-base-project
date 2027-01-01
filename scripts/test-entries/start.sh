@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the entries of HRMS, Factory and Hospital against the real server routes,
+# Tests the entries of HRMS, Factory, Hospital and CRM against the real server routes,
 # on a throwaway local database. It never reads .env values and never touches Supabase.
 #
 #   npm run test:entries                        runs every case, results in test-results/entries.json
