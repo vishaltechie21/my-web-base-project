@@ -306,7 +306,7 @@ export default function ManualAttendance() {
             form.employee_id,
             new Date(selectedDate),
             'manual',
-            { remarks: finalRemarks || undefined }
+            { remarks: finalRemarks || undefined, status: form.status }
           )
           await attendanceService.updateAttendanceStatus(
             createdRecord.id,

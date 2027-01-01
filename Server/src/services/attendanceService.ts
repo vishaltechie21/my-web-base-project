@@ -1,7 +1,15 @@
 import { attendanceDay } from '../utils/attendanceDay.js';
-import { minutesAfterStart } from '../utils/shiftDay.js';
+import { amount, fail, instant, isUuid } from '../utils/inputChecks.js';
+import { indiaClock, minutesAfterStart } from '../utils/shiftDay.js';
 import { supabase } from '../config/database.js';
-import { readAllRows } from '../utils/serviceHelpers.js';
+import { readAllRows, ServiceError } from '../utils/serviceHelpers.js';
+
+const ALREADY_MARKED = 'Attendance already marked for this date';
+const ALREADY_LEFT = 'Check-out already marked for this attendance';
+/** What may be corrected on a record. Whose it is and which day it is for never change. */
+const EDITABLE = ['status', 'remarks', 'check_in_time', 'check_out_time', 'break_duration_minutes', 'total_work_hours'] as const;
+/** What a day can be marked as, besides present. */
+const DAY_STATUSES = ['present', 'absent', 'half_day', 'on_leave', 'short_leave'];
 
 export class AttendanceService {
   /**
@@ -41,9 +49,13 @@ export class AttendanceService {
   /**
    * Mark attendance (check-in)
    */
-  static async markAttendance(userId: string, data: { checkInTime: string; date?: string; source?: string; location?: string; biometric_device_id?: string; remarks?: string }): Promise<unknown> {
-    const { checkInTime, source = 'manual', location, biometric_device_id, remarks } = data;
+  static async markAttendance(userId: string, data: { checkInTime: string; date?: string; status?: string; source?: string; location?: string; biometric_device_id?: string; remarks?: string }): Promise<unknown> {
+    const { source = 'manual', location, biometric_device_id, remarks, status = 'present' } = data;
+    const checkInTime = (instant(data.checkInTime, 'The check-in') ?? fail('Enter the check-in time')).toISOString();
     const { date, weekday: dayOfWeek } = attendanceDay(checkInTime, data.date);
+    if (!DAY_STATUSES.includes(status)) fail('Choose the status from the list');
+    // Leave can be marked ahead. Nobody can already be at work on a later day.
+    if (status === 'present' && date > indiaClock(new Date()).date) fail('You cannot check in for a day that is not here yet');
 
     // 1. Working day validation
     const { data: userData, error: userError } = await supabase
@@ -52,7 +64,7 @@ export class AttendanceService {
       .eq('id', userId)
       .single();
 
-    if (userError) throw new Error('User not found');
+    if (userError) throw new ServiceError('Employee not found', 404);
 
     if (userData?.working_day_plan_id) {
       const { data: plan } = await supabase
@@ -64,7 +76,7 @@ export class AttendanceService {
       if (plan) {
         if (!plan.working_days.includes(dayOfWeek)) {
           const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-          throw new Error(`Cannot mark attendance on ${dayNames[dayOfWeek]} — it is a non-working day per your plan (${plan.plan_name}).`);
+          fail(`Cannot mark attendance on ${dayNames[dayOfWeek]} — it is a non-working day per your plan (${plan.plan_name}).`);
         }
       }
     }
@@ -75,11 +87,9 @@ export class AttendanceService {
       .select('id')
       .eq('user_id', userId)
       .eq('date', date)
-      .single();
+      .maybeSingle();
 
-    if (existing) {
-      throw new Error('Attendance already marked for this date');
-    }
+    if (existing) throw new ServiceError(ALREADY_MARKED, 409);
 
     // Calculate automatic remark if not provided
     let finalRemarks = remarks;
@@ -102,7 +112,7 @@ export class AttendanceService {
         date,
         check_in_time: checkInTime,
         attendance_source: source,
-        status: 'present',
+        status,
         biometric_device_id: biometric_device_id || null,
         location: location || null,
         remarks: finalRemarks || null,
@@ -111,6 +121,8 @@ export class AttendanceService {
       .select()
       .single();
 
+    // A double click: the other request saved the same day first.
+    if (error?.code === '23505') throw new ServiceError(ALREADY_MARKED, 409);
     if (error) throw error;
     return inserted;
   }
@@ -119,41 +131,37 @@ export class AttendanceService {
    * Mark check-out
    */
   static async markCheckOut(userId: string, attendanceId: string, checkOutTime: string, options?: { break_duration_minutes?: number; remarks?: string }): Promise<unknown> {
-    const { data: attendance, error: fetchError } = await supabase
-      .from('attendance')
-      .select('*')
-      .eq('id', attendanceId)
-      .eq('user_id', userId)
-      .single();
+    const checkOut = instant(checkOutTime, 'The check-out') ?? fail('Enter the check-out time');
+    const { data: attendance, error: fetchError } = isUuid(attendanceId)
+      ? await supabase.from('attendance').select('*').eq('id', attendanceId).eq('user_id', userId).maybeSingle()
+      : { data: null, error: null };
 
-    if (fetchError || !attendance) {
-      throw new Error('Attendance record not found');
-    }
-
-    if (attendance.check_out_time) {
-      throw new Error('Check-out already marked for this attendance');
-    }
+    if (fetchError) throw fetchError;
+    if (!attendance) throw new ServiceError('Attendance record not found', 404);
+    if (attendance.check_out_time) throw new ServiceError(ALREADY_LEFT, 409);
 
     // Calculate total work hours
     const checkIn = new Date(attendance.check_in_time);
-    const checkOut = new Date(checkOutTime);
-    const breakMinutes = options?.break_duration_minutes || 0;
+    if (checkOut <= checkIn) fail('The check-out time is before the check-in time');
+    const breakMinutes = amount(options?.break_duration_minutes, 'The break', 0);
     const workMinutes = (checkOut.getTime() - checkIn.getTime()) / (1000 * 60) - breakMinutes;
     const workHours = workMinutes / 60;
 
     const { data: updated, error } = await supabase
       .from('attendance')
       .update({
-        check_out_time: checkOutTime,
+        check_out_time: checkOut.toISOString(),
         break_duration_minutes: breakMinutes,
         total_work_hours: Math.round(workHours * 100) / 100,
         remarks: options?.remarks || attendance.remarks
       })
       .eq('id', attendanceId)
+      .is('check_out_time', null)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
+    if (!updated) throw new ServiceError(ALREADY_LEFT, 409);
     return updated;
   }
 
@@ -198,6 +206,16 @@ export class AttendanceService {
     return summary;
   }
 
+  /** Whose record this is. */
+  static async ownerOf(attendanceId: string): Promise<string> {
+    const { data, error } = isUuid(attendanceId)
+      ? await supabase.from('attendance').select('user_id').eq('id', attendanceId).maybeSingle()
+      : { data: null, error: null };
+    if (error) throw error;
+    if (!data) throw new ServiceError('Attendance record not found', 404);
+    return data.user_id;
+  }
+
   /**
    * Update attendance status
    */
@@ -208,7 +226,11 @@ export class AttendanceService {
   /**
    * Update attendance record (generic)
    */
-  static async updateAttendance(attendanceId: string, data: Partial<{ status: string; remarks: string | null; check_in_time: string; check_out_time: string; break_duration_minutes: number; total_work_hours: number }>): Promise<unknown> {
+  static async updateAttendance(attendanceId: string, input: Partial<{ status: string; remarks: string | null; check_in_time: string; check_out_time: string; break_duration_minutes: number; total_work_hours: number }>): Promise<unknown> {
+    const data: typeof input = Object.fromEntries(EDITABLE.filter((key) => input[key] !== undefined).map((key) => [key, input[key]]));
+    instant(data.check_in_time, 'The check-in');
+    instant(data.check_out_time, 'The check-out');
+
     // If times are being updated, we should recalculate work hours if possible
     if (data.check_in_time || data.check_out_time || data.remarks === null || data.remarks === undefined || data.remarks === '') {
       // Fetch current record to get missing time if only one is provided

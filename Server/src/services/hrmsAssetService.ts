@@ -7,6 +7,7 @@
  * Categories, locations, kits & AUP policy reuse `portal_settings` (`asset_config`).
  */
 import { supabase } from '../config/database.js';
+import { amount } from '../utils/inputChecks.js';
 import {
   paginate,
   resolvePage,
@@ -312,7 +313,7 @@ export class HrmsAssetService {
       status: pick(body['status'], VALID_STATUSES, 'available'),
       condition: pick(body['condition'], VALID_CONDITIONS, 'new'),
       purchase_date: str(body['purchase_date'], 20),
-      purchase_cost: Math.max(0, round2(num(body['purchase_cost'], 0))),
+      purchase_cost: amount(body['purchase_cost'], 'The price', 2),
       vendor_name: str(body['vendor_name'], 160),
       invoice_no: str(body['invoice_no'], 80),
       invoice_url: str(body['invoice_url'], 500),
@@ -359,7 +360,7 @@ export class HrmsAssetService {
     if ('asset_kind' in body) patch['asset_kind'] = pick(body['asset_kind'], VALID_KINDS, 'hardware');
     if ('condition' in body) patch['condition'] = pick(body['condition'], VALID_CONDITIONS, 'good');
     if ('status' in body) patch['status'] = pick(body['status'], VALID_STATUSES, 'available');
-    if ('purchase_cost' in body) patch['purchase_cost'] = Math.max(0, round2(num(body['purchase_cost'], 0)));
+    if ('purchase_cost' in body) patch['purchase_cost'] = amount(body['purchase_cost'], 'The price', 2);
     if ('useful_life_months' in body) patch['useful_life_months'] = Math.max(1, Math.floor(num(body['useful_life_months'], 36)));
     if ('salvage_percent' in body) patch['salvage_percent'] = Math.min(100, Math.max(0, num(body['salvage_percent'], 0)));
     if ('total_seats' in body) patch['total_seats'] = body['total_seats'] ? Math.max(1, Math.floor(num(body['total_seats'], 1))) : null;

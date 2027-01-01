@@ -18,7 +18,8 @@ router.get('/requests', authz.hrmsEmployee.access, LeaveController.getLeaveReque
 router.post('/approve', authz.hrms.leavesApprove, LeaveController.approveLeave);
 router.post('/reject', authz.hrms.leavesApprove, LeaveController.rejectLeave);
 
-router.post('/balances/initialize', authz.hrms.leavesApprove, LeaveController.initializeBalances);
+// Your own balance, or that of staff: the controller checks which.
+router.post('/balances/initialize', authz.hrmsEmployee.access, LeaveController.initializeBalances);
 router.post('/balances/override', authz.hrms.leavesApprove, LeaveController.overrideBalance);
 router.get('/balance', authz.hrmsEmployee.access, LeaveController.getLeaveBalance);
 router.get('/calendar', authz.hrmsEmployee.access, LeaveController.getLeaveCalendar);

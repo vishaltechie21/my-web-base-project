@@ -1,4 +1,5 @@
 import { supabase } from '../config/database.js';
+import { wholeNumber } from '../utils/inputChecks.js';
 
 /** An error the user can act on, with the status to answer. */
 const refuse = (status: number, message: string) => Object.assign(new Error(message), { status });
@@ -15,6 +16,7 @@ const fieldsOf = (input: Record<string, unknown> = {}) => {
     fields.name = String(fields.name ?? '').trim();
     if (!fields.name) throw refuse(400, 'Department name is required');
   }
+  if (fields.capacity !== undefined) fields.capacity = wholeNumber(fields.capacity, 'Capacity');
   return fields;
 };
 

@@ -79,6 +79,8 @@ export class AttendanceService {
       remarks?: string
       /** The working day, when it is not the date of the check-in (night shift). */
       date?: string
+      /** What the day is marked as, when it is not a day of work. Leave can be marked ahead. */
+      status?: string
     }
   ): Promise<AttendanceRecord> {
     try {

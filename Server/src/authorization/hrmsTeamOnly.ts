@@ -13,17 +13,21 @@ export async function getHrmsTeamOnlyFlag(userId: string): Promise<boolean> {
   return data?.hrms_team_only === true;
 }
 
-export async function excludeHrmsTeamOnlyFromIds(userIds: string[]): Promise<string[]> {
+/** `company` also leaves out people of other companies. */
+export async function excludeHrmsTeamOnlyFromIds(userIds: string[], company?: string | null): Promise<string[]> {
   if (userIds.length === 0) {
     return userIds;
   }
-  const { data, error } = await supabase
+  let query = supabase
     .from('users')
     .select('id')
     .in('id', userIds)
     .neq('hrms_team_only', true);
+  if (company) query = query.or(`id.eq.${company},organization_id.eq.${company},parent_id.eq.${company}`);
+  const { data, error } = await query;
 
   if (error) {
+    if (company) throw error;
     console.error('[hrmsTeamOnly] excludeHrmsTeamOnlyFromIds error:', error);
     return userIds;
   }

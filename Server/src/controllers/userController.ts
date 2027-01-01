@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import type { CustomRequest } from '../middleware/auth.js';
+import { isEmail } from '../utils/inputChecks.js';
 import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
 import crypto from 'crypto';
 import { UserProvisioningService } from '../authorization/UserProvisioningService.js';
@@ -18,6 +19,7 @@ import { stripPermissionsForFeatures } from '../authorization/roleEntitlementDef
 import {
   callerOrganization,
   canEditAccount,
+  isKnownRole,
   normalizeRole,
   refuseAssignment,
 } from '../authorization/userAssignment.js';
@@ -1166,6 +1168,14 @@ export class UserController {
         return;
       }
       const normalizedEmail = email.toLowerCase().trim();
+      if (!isEmail(normalizedEmail)) {
+        res.status(400).json({ success: false, error: 'Enter a valid email address' });
+        return;
+      }
+      if (role && !isKnownRole(role)) {
+        res.status(400).json({ success: false, error: 'Choose the role from the list' });
+        return;
+      }
 
       const { data: existing } = await supabase
         .from('users')
@@ -1548,6 +1558,11 @@ export class UserController {
         temp_password,
         ...updateFields
       } = req.body;
+
+      if (updateFields.email && !isEmail(String(updateFields.email).trim())) {
+        res.status(400).json({ success: false, error: 'Enter a valid email address' });
+        return;
+      }
 
       const { data: existingUser, error: existingError } = await supabase
         .from('users')

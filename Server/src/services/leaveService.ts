@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+import { companyOfPerson } from "../authorization/hrmsCompany.js";
+import { amount, clockTime, date, fail, isUuid, text } from "../utils/inputChecks.js";
+import { ServiceError } from "../utils/serviceHelpers.js";
 import { minutesLeftInShift } from "../utils/shiftDay.js";
 import { supabase } from "../config/database.js";
 import { HierarchyService } from "../authorization/HierarchyService.js";
@@ -14,6 +18,40 @@ import type {
   Holiday,
   CreateHolidayData
 } from "../types/hrms.js";
+
+/** What is sent to ask for leave. */
+export interface LeaveRequestInput {
+  leave_type_id: string;
+  start_date: string;
+  end_date: string;
+  reason: string;
+  sl_date?: string;
+  sl_start_time?: string;
+}
+
+/** Leave that counts. A refused or cancelled one leaves its days free. */
+const LIVE_STATUSES: LeaveRequestStatus[] = ["pending", "approved"];
+const REQUEST_ATTEMPTS = 3;
+const ALREADY_DECIDED = "This leave request has already been decided";
+
+const refuse = (message: string, status = 409): never => {
+  throw new ServiceError(message, status);
+};
+
+/** The fields of a holiday a person may set. */
+function holidayFields(input: Partial<CreateHolidayData>, isNew: boolean): Partial<CreateHolidayData> {
+  const fields: Partial<CreateHolidayData> = {};
+  if (isNew || input.name !== undefined) fields.name = text(input.name, 200) || fail("Enter the name of the holiday");
+  if (isNew || input.date !== undefined) fields.date = date(input.date, "The date") ?? fail("Choose the date of the holiday");
+  if (input.description !== undefined) fields.description = input.description;
+  if (input.is_recurring !== undefined) fields.is_recurring = input.is_recurring === true;
+  return fields;
+}
+
+/** One row per day, so a second one on the same day is refused by the database. */
+function holidayError(error: { code?: string }): unknown {
+  return error.code === "23505" ? new ServiceError("There is already a holiday on this day", 409) : error;
+}
 
 export class LeaveService {
   /**
@@ -43,8 +81,8 @@ export class LeaveService {
     const { data: leaveType, error } = await supabase
       .from("leave_types")
       .insert({
-        organization_id: organizationId,
         ...data,
+        organization_id: organizationId,
         is_active: true,
         updated_at: new Date().toISOString()
       })
@@ -56,41 +94,70 @@ export class LeaveService {
   }
 
   /**
-   * Request leave
+   * Request leave.
+   *
+   * Two requests at the same moment (a double click) do not see each other. Both
+   * work out the same id from the person's newest request, so the database takes
+   * only one. The other is checked again and then finds the first.
    */
-  static async requestLeave(userId: string, data: {
-    leave_type_id: string;
-    start_date: string;
-    end_date: string;
-    reason: string;
-    sl_date?: string;
-    sl_start_time?: string;
-  }): Promise<LeaveRequest> {
+  static async requestLeave(userId: string, data: LeaveRequestInput): Promise<LeaveRequest> {
+    for (let attempt = 0; attempt < REQUEST_ATTEMPTS; attempt += 1) {
+      const id = await this.nextRequestId(userId);
+      const row = await this.checkedRequest(userId, data);
+      const { data: saved, error } = await supabase
+        .from("leave_requests")
+        .insert({ ...row, id, user_id: userId, reason: text(data.reason, 2000), status: "pending", updated_at: new Date().toISOString() })
+        .select()
+        .single();
+      if (!error) return saved as LeaveRequest;
+      if (error.code !== "23505") throw error;
+    }
+    return refuse("Another leave request was sent at the same moment. Please try again.");
+  }
+
+  private static async nextRequestId(userId: string): Promise<string> {
+    const { data, count, error } = await supabase
+      .from("leave_requests")
+      .select("id", { count: "exact" })
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .limit(1);
+    if (error) throw error;
+    const hash = createHash("sha256").update(`${userId}|${count ?? 0}|${data?.[0]?.id ?? ""}`).digest("hex");
+    return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+  }
+
+  /** Checks a request against the rules of its leave type, and gives the values to save. */
+  private static async checkedRequest(userId: string, data: LeaveRequestInput): Promise<Record<string, unknown>> {
     const { data: user } = await supabase
       .from("users")
       .select("id, name, email, role, date_of_joining, organization_id, preferences, hrms_team_only")
       .eq("id", userId)
       .single();
     
-    if (!user) throw new Error("User not found");
+    if (!user) return refuse("Employee not found", 404);
     if (isHrmsTeamOnlyUser(user)) {
-      throw new Error("Personal leave requests are disabled for this account");
+      refuse("Personal leave requests are disabled for this account", 403);
     }
 
-    const { data: leaveType } = await supabase
-      .from("leave_types")
-      .select("*")
-      .eq("id", data.leave_type_id)
-      .single();
+    const { data: leaveType } = isUuid(data.leave_type_id)
+      ? await supabase
+          .from("leave_types")
+          .select("*")
+          .eq("id", data.leave_type_id)
+          .eq("organization_id", companyOfPerson(user))
+          .maybeSingle()
+      : { data: null };
 
-    if (!leaveType) throw new Error("Leave type not found");
+    if (!leaveType) return fail("Choose a leave type from the list");
 
     if (leaveType.probation_eligible === false) {
       const isProbation = user.preferences && (user.preferences as any).is_probation === true;
       const probationMonthsRequired = leaveType.probation_months_required || 3;
 
       if (isProbation) {
-        throw new Error(`${leaveType.name} is not available during probation period.`);
+        fail(`${leaveType.name} is not available during probation period.`);
       }
 
       if (user.date_of_joining) {
@@ -99,40 +166,35 @@ export class LeaveService {
         eligibleDate.setMonth(eligibleDate.getMonth() + probationMonthsRequired);
 
         if (new Date() < eligibleDate) {
-          throw new Error(`${leaveType.name} requires ${probationMonthsRequired} months of service.`);
+          fail(`${leaveType.name} requires ${probationMonthsRequired} months of service.`);
         }
       }
     }
 
     if (leaveType.is_short_leave) {
-      return await this.requestShortLeave(userId, data, leaveType as LeaveType);
+      return this.checkedShortLeave(userId, data, leaveType as LeaveType);
     }
 
-    const startDate = new Date(data.start_date);
-    const endDate = new Date(data.end_date);
-    
-    if (user.date_of_joining) {
-      const joiningDate = new Date(user.date_of_joining);
-      if (startDate < joiningDate) {
-        throw new Error(`Cannot request leave before joining date.`);
-      }
+    const firstDay = date(data.start_date, "The first day") ?? fail("Choose the first day of the leave");
+    const lastDay = date(data.end_date, "The last day") ?? fail("Choose the last day of the leave");
+    if (lastDay < firstDay) fail("The last day is before the first day");
+    if (user.date_of_joining && firstDay < String(user.date_of_joining).slice(0, 10)) {
+      fail("Leave cannot start before the joining date");
     }
 
-    if (startDate > endDate) throw new Error("End date must be after start date");
+    const startDate = new Date(firstDay);
+    const totalDays = Math.round((Date.parse(lastDay) - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1;
 
-    const timeDiff = endDate.getTime() - startDate.getTime();
-    const totalDays = Math.ceil(timeDiff / (1000 * 60 * 60 * 24)) + 1;
-
-    const { data: overlapping } = await supabase
+    const { data: overlapping, error: overlapError } = await supabase
       .from("leave_requests")
       .select("id")
       .eq("user_id", userId)
-      .neq("status", "rejected")
-      .lte("start_date", data.end_date)
-      .gte("end_date", data.start_date)
-      .maybeSingle();
-    
-    if (overlapping) throw new Error("Overlap with another leave request");
+      .in("status", LIVE_STATUSES)
+      .lte("start_date", lastDay)
+      .gte("end_date", firstDay)
+      .limit(1);
+    if (overlapError) throw overlapError;
+    if (overlapping.length > 0) refuse("There is already a leave request for one of these days");
 
     if (leaveType.max_days_per_month && leaveType.max_days_per_month > 0) {
       const reqMonth = startDate.getMonth();
@@ -151,7 +213,7 @@ export class LeaveService {
 
       const usedThisMonth = (monthlyRequests || []).reduce((sum, r) => sum + (r.total_days || 0), 0);
       if (usedThisMonth + totalDays > leaveType.max_days_per_month) {
-        throw new Error(`Monthly limit reached for ${leaveType.name}.`);
+        fail(`Monthly limit reached for ${leaveType.name}.`);
       }
     }
 
@@ -167,37 +229,37 @@ export class LeaveService {
     if (balance) {
       const available = (balance.allocated_days || 0) - (balance.used_days || 0);
       if (available < totalDays) {
-        throw new Error(`Insufficient leave balance. Available: ${available} days`);
+        fail(`Insufficient leave balance. Available: ${available} days`);
       }
     }
 
-    const { data: leaveRequest, error } = await supabase
-      .from("leave_requests")
-      .insert({
-        user_id: userId,
-        leave_type_id: data.leave_type_id,
-        start_date: data.start_date,
-        end_date: data.end_date,
-        total_days: totalDays,
-        reason: data.reason,
-        status: "pending",
-        is_short_leave: false,
-        updated_at: new Date().toISOString()
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-    return leaveRequest as LeaveRequest;
+    return {
+      leave_type_id: data.leave_type_id,
+      start_date: firstDay,
+      end_date: lastDay,
+      total_days: totalDays,
+      is_short_leave: false,
+    };
   }
 
-  private static async requestShortLeave(
+  private static async checkedShortLeave(
     userId: string,
-    data: any,
+    data: LeaveRequestInput,
     leaveType: LeaveType
-  ): Promise<LeaveRequest> {
-    if (!data.sl_date) throw new Error("Leave date is required for Short Leave");
-    if (!data.sl_start_time) throw new Error("Start time is required for Short Leave");
+  ): Promise<Record<string, unknown>> {
+    const day = date(data.sl_date, "The date") ?? fail("Leave date is required for Short Leave");
+    const startTime = data.sl_start_time ? clockTime(data.sl_start_time, "The start time") : fail("Start time is required for Short Leave");
+
+    const { data: same, error: sameError } = await supabase
+      .from("leave_requests")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("sl_date", day)
+      .eq("sl_start_time", startTime)
+      .in("status", LIVE_STATUSES)
+      .limit(1);
+    if (sameError) throw sameError;
+    if (same.length > 0) refuse("There is already a short leave request for this time");
 
     const { data: user } = await supabase
       .from("users")
@@ -218,32 +280,21 @@ export class LeaveService {
     let slHours = leaveType.max_hours_per_leave || 2;
 
     if (shift) {
-      const remainingShiftMinutes = minutesLeftInShift(shift, data.sl_start_time);
-      if (remainingShiftMinutes <= 0) throw new Error("No shift time remaining");
+      const remainingShiftMinutes = minutesLeftInShift(shift, startTime);
+      if (remainingShiftMinutes <= 0) fail("No shift time remaining");
       slHours = Math.min(slHours, remainingShiftMinutes / 60);
     }
 
-    const { data: leaveRequest, error } = await supabase
-      .from("leave_requests")
-      .insert({
-        user_id: userId,
-        leave_type_id: leaveType.id,
-        start_date: data.sl_date,
-        end_date: data.sl_date,
-        total_days: 1,
-        reason: data.reason,
-        status: "pending",
-        is_short_leave: true,
-        sl_date: data.sl_date,
-        sl_start_time: data.sl_start_time,
-        sl_hours: slHours,
-        updated_at: new Date().toISOString()
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-    return leaveRequest as LeaveRequest;
+    return {
+      leave_type_id: leaveType.id,
+      start_date: day,
+      end_date: day,
+      total_days: 1,
+      is_short_leave: true,
+      sl_date: day,
+      sl_start_time: startTime,
+      sl_hours: slHours,
+    };
   }
 
   static async getLeaveRequests(filters: {
@@ -351,29 +402,35 @@ export class LeaveService {
     return (data as LeaveRequest[]) || [];
   }
 
-  static async approveLeave(requestId: string, approverId: string): Promise<LeaveRequest> {
-    const { data: leaveRequest, error: fetchError } = await supabase
-      .from("leave_requests")
-      .select("*")
-      .eq("id", requestId)
-      .single();
+  /** One request, for the checks before it is decided or cancelled. */
+  static async findRequest(id: unknown): Promise<LeaveRequest> {
+    const { data, error } = isUuid(id)
+      ? await supabase.from("leave_requests").select("*").eq("id", id).maybeSingle()
+      : { data: null, error: null };
+    if (error) throw error;
+    return (data as LeaveRequest | null) ?? refuse("Leave request not found", 404);
+  }
 
-    if (fetchError || !leaveRequest) throw new Error("Leave request not found");
-    if (leaveRequest.status !== "pending") throw new Error("Request already processed");
-
+  /** Moves a request on, unless somebody else did so since it was read. */
+  private static async changeStatus(request: LeaveRequest, change: Record<string, unknown>): Promise<LeaveRequest> {
     const { data, error } = await supabase
       .from("leave_requests")
-      .update({
-        status: "approved",
-        approved_by: approverId,
-        approved_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      })
-      .eq("id", requestId)
+      .update({ ...change, updated_at: new Date().toISOString() })
+      .eq("id", request.id)
+      .eq("status", request.status)
       .select()
-      .single();
-
+      .maybeSingle();
     if (error) throw error;
+    return (data as LeaveRequest | null) ?? refuse(ALREADY_DECIDED);
+  }
+
+  static async approveLeave(leaveRequest: LeaveRequest, approverId: string): Promise<LeaveRequest> {
+    if (leaveRequest.status !== "pending") refuse(ALREADY_DECIDED);
+    const data = await this.changeStatus(leaveRequest, {
+      status: "approved",
+      approved_by: approverId,
+      approved_at: new Date().toISOString(),
+    });
 
     const currentYear = new Date().getFullYear();
     const { data: balance } = await supabase
@@ -403,35 +460,14 @@ export class LeaveService {
       );
     }
 
-    return data as LeaveRequest;
+    return data;
   }
 
-  static async cancelLeave(requestId: string, userId: string): Promise<LeaveRequest> {
-    const { data: leaveRequest, error: fetchError } = await supabase
-      .from("leave_requests")
-      .select("*")
-      .eq("id", requestId)
-      .single();
+  static async cancelLeave(leaveRequest: LeaveRequest): Promise<LeaveRequest> {
+    if (!LIVE_STATUSES.includes(leaveRequest.status)) refuse(ALREADY_DECIDED);
+    const data = await this.changeStatus(leaveRequest, { status: "cancelled" });
 
-    if (fetchError || !leaveRequest) throw new Error("Leave request not found");
-    if (leaveRequest.status === "rejected" || leaveRequest.status === "cancelled") {
-      throw new Error("Request already processed");
-    }
-
-    const oldStatus = leaveRequest.status;
-    const { data, error } = await supabase
-      .from("leave_requests")
-      .update({
-        status: "cancelled",
-        updated_at: new Date().toISOString()
-      })
-      .eq("id", requestId)
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    if (oldStatus === "approved") {
+    if (leaveRequest.status === "approved") {
       const currentYear = new Date().getFullYear();
       const { data: balance } = await supabase
         .from("leave_balances")
@@ -448,7 +484,7 @@ export class LeaveService {
           .eq("id", balance.id);
       }
     }
-    return data as LeaveRequest;
+    return data;
   }
 
   private static async handleSlAutoCheckout(
@@ -481,22 +517,14 @@ export class LeaveService {
     }
   }
 
-  static async rejectLeave(requestId: string, approverId: string, reason: string): Promise<LeaveRequest> {
-    const { data, error } = await supabase
-      .from("leave_requests")
-      .update({
-        status: "rejected",
-        approved_by: approverId,
-        approved_at: new Date().toISOString(),
-        rejection_reason: reason,
-        updated_at: new Date().toISOString()
-      })
-      .eq("id", requestId)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return data as LeaveRequest;
+  static async rejectLeave(leaveRequest: LeaveRequest, approverId: string, reason: string): Promise<LeaveRequest> {
+    if (leaveRequest.status !== "pending") refuse(ALREADY_DECIDED);
+    return this.changeStatus(leaveRequest, {
+      status: "rejected",
+      approved_by: approverId,
+      approved_at: new Date().toISOString(),
+      rejection_reason: reason,
+    });
   }
 
   static async getLeaveBalances(userId: string, year: number): Promise<LeaveBalance[]> {
@@ -514,7 +542,17 @@ export class LeaveService {
     return []; 
   }
 
-  static async deactivateLeaveType(id: string): Promise<'deleted' | 'deactivated'> {
+  /** Refuses a leave type or a holiday of another company. `null` is an administrator. */
+  private static async assertInCompany(table: "leave_types" | "holidays", company: string | null, id: string): Promise<void> {
+    let query = supabase.from(table).select("id").eq("id", id);
+    if (company) query = query.eq("organization_id", company);
+    const { data, error } = isUuid(id) ? await query.maybeSingle() : { data: null, error: null };
+    if (error) throw error;
+    if (!data) refuse(table === "holidays" ? "Holiday not found" : "Leave type not found", 404);
+  }
+
+  static async deactivateLeaveType(company: string | null, id: string): Promise<'deleted' | 'deactivated'> {
+    await this.assertInCompany("leave_types", company, id);
     // Try to hard delete first
     const { error: deleteError } = await supabase.from("leave_types").delete().eq("id", id);
     if (deleteError) {
@@ -529,7 +567,10 @@ export class LeaveService {
     return 'deleted';
   }
 
-  static async updateLeaveType(id: string, data: Partial<LeaveType>): Promise<LeaveType> {
+  static async updateLeaveType(company: string | null, id: string, input: Partial<LeaveType>): Promise<LeaveType> {
+    await this.assertInCompany("leave_types", company, id);
+    // A type never moves to another company.
+    const { id: _id, organization_id: _company, ...data } = input;
     const { data: updated, error } = await supabase.from("leave_types").update(data).eq("id", id).select().single();
     if (error) throw error;
     return updated as LeaveType;
@@ -548,23 +589,26 @@ export class LeaveService {
     const { data: holiday, error } = await supabase
       .from("holidays")
       .insert({
+        ...holidayFields(data, true),
         organization_id: organizationId,
-        created_by: userId,
-        ...data
+        created_by: userId
       })
       .select()
       .single();
-    if (error) throw error;
+    if (error) throw holidayError(error);
     return holiday as Holiday;
   }
 
-  static async updateHoliday(id: string, data: Partial<CreateHolidayData>): Promise<Holiday> {
-    const { data: updated, error } = await supabase.from("holidays").update(data).eq("id", id).select().single();
-    if (error) throw error;
+  static async updateHoliday(company: string | null, id: string, input: Partial<CreateHolidayData>): Promise<Holiday> {
+    await this.assertInCompany("holidays", company, id);
+    const fields = { ...holidayFields(input, false), updated_at: new Date().toISOString() };
+    const { data: updated, error } = await supabase.from("holidays").update(fields).eq("id", id).select().single();
+    if (error) throw holidayError(error);
     return updated as Holiday;
   }
 
-  static async deleteHoliday(id: string): Promise<void> {
+  static async deleteHoliday(company: string | null, id: string): Promise<void> {
+    await this.assertInCompany("holidays", company, id);
     const { error } = await supabase.from("holidays").delete().eq("id", id);
     if (error) throw error;
   }
@@ -582,7 +626,11 @@ export class LeaveService {
     }
   }
 
-  static async overrideLeaveBalance(userId: string, leaveTypeId: string, year: number, data: { allocated_days?: number; used_days?: number }): Promise<void> {
+  static async overrideLeaveBalance(userId: string, leaveTypeId: string, year: number, input: Record<string, unknown>): Promise<void> {
+    const data: Record<string, number> = {};
+    for (const key of ["allocated_days", "used_days", "carried_forward_days"]) {
+      if (input[key] !== undefined) data[key] = amount(input[key], "The number of days", 2);
+    }
     const { error } = await supabase.from("leave_balances").update(data).eq("user_id", userId).eq("leave_type_id", leaveTypeId).eq("year", year);
     if (error) throw error;
   }
