@@ -45,7 +45,11 @@ interface DealClosedWonModalProps {
   onClose: () => void
   onSuccess: () => void
   leadId: string
+  /** How the company calls this stage. */
+  stageName: string
   currentDealValue?: number | null
+  /** False when the company sells no units: only the amount is asked. */
+  asksForUnit: boolean
 }
 
 interface DealUnitDetail {
@@ -95,13 +99,15 @@ export default function DealClosedWonModal({
   onClose,
   onSuccess,
   leadId,
-  currentDealValue
+  stageName,
+  currentDealValue,
+  asksForUnit
 }: DealClosedWonModalProps) {
   const { hasFeature } = useFeatures()
   const { data: profile } = useProfile()
   const { hasPermission } = usePermissions()
   const { can } = useAuthorizationAccess()
-  const hasInventoryFeature = canSelectProjectInDealStage(profile ?? null, hasPermission, hasFeature, can)
+  const hasInventoryFeature = asksForUnit && canSelectProjectInDealStage(profile ?? null, hasPermission, hasFeature, can)
   const { logActivity } = useActivityLog()
   const [amount, setAmount] = useState('')
   const [unitSoldPrices, setUnitSoldPrices] = useState<Map<string, string>>(new Map()) // Map<unitId, price>
@@ -1153,7 +1159,7 @@ export default function DealClosedWonModal({
           html: `
             <div style="text-align: center; padding: 1rem 0;">
               <p style="font-size: 1.25rem; color: #059669; font-weight: 600; margin-bottom: 0.5rem;">
-                Deal Closed Won!
+                ${stageName}!
               </p>
               <p style="font-size: 1.5rem; color: #047857; font-weight: bold; margin: 1rem 0;">
                 ₹${Number(amount).toLocaleString('en-IN')}
@@ -1493,7 +1499,7 @@ export default function DealClosedWonModal({
         <FormField label="Stage">
           <div className="relative">
             <div className="absolute left-0 top-0 bottom-0 w-1 bg-success rounded-l-lg"></div>
-            <Input value="Closed Won" readOnly />
+            <Input value={stageName} readOnly />
           </div>
         </FormField>
       </div>

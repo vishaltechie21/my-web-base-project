@@ -806,6 +806,9 @@ export default function OrganizationDetails() {
             <Button size="sm" variant="secondary" icon="fas fa-shield-halved" to={`${LIST_PATH}/${organization.id}/access`}>
               Access
             </Button>
+            <Button size="sm" variant="secondary" icon="fas fa-list-check" to={`/deals/stages?organizationId=${organization.id}`}>
+              Deal Stages
+            </Button>
             <Button size="sm" variant="secondary" icon="fas fa-users" to={`${LIST_PATH}/${organization.id}/team`}>
               Team
             </Button>

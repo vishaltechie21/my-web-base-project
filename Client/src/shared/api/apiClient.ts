@@ -9,6 +9,8 @@ export interface ApiEnvelope<T> {
   success: boolean;
   data?: T;
   error?: string;
+  /** What the screen needs to ask further. On the error as `details`. */
+  details?: unknown;
   total?: number;
   page?: number;
   limit?: number;
@@ -71,7 +73,7 @@ export function createApiClient(modulePath: string) {
     // A gateway answered because the server behind it did not.
     if (response.status >= 502 && !payload) throw new NoReplyError('The server is not answering. Try again in a minute.');
     if (!response.ok || !payload?.success) {
-      throw new Error(payload?.error || `Request failed (${response.status} ${response.statusText})`);
+      throw Object.assign(new Error(payload?.error || `Request failed (${response.status} ${response.statusText})`), { details: payload?.details });
     }
     return payload;
   }

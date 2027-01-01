@@ -10,6 +10,8 @@ import type { ReopenRequest } from '@crm/deals/components/ReopenDealModal'
 import LeadProfileClickToCall from './LeadProfileClickToCall'
 import { usePermissions } from '@core/auth/permissions-context'
 import { isAssignedLeadOwner } from '@shared/utils/crmAccess'
+import { useDealStages } from '@shared/hooks/useDealStages'
+import { stageLabel } from '@shared/utils/dealStages'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.
@@ -37,6 +39,7 @@ export default function LeadProfileHeader({
     canEditLead,
     onEditLead
 }: LeadProfileHeaderProps) {
+    const { stages } = useDealStages(lead.organization_id)
     const { hasPermission } = usePermissions()
     const [actionsOpen, setActionsOpen] = React.useState(false)
 
@@ -557,7 +560,7 @@ export default function LeadProfileHeader({
                                 </select>
                             </div>
                         ) : (
-                            <span className="text-xs font-bold text-neutral-700 bg-neutral-100 border border-neutral-200 px-2 py-1 rounded-lg">{lead.deal_stage || 'Qualified'}</span>
+                            <span className="text-xs font-bold text-neutral-700 bg-neutral-100 border border-neutral-200 px-2 py-1 rounded-lg">{stageLabel(lead.deal_stage, stages)}</span>
                         )}
                     </div>
                 </div>

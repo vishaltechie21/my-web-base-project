@@ -13,6 +13,8 @@ interface DealQualifiedModalProps {
   onClose: () => void
   onSuccess: () => void
   leadId: string
+  /** How the company calls this stage. */
+  stageName: string
   currentProjectName?: string | null
 }
 
@@ -21,6 +23,7 @@ export default function DealQualifiedModal({
   onClose,
   onSuccess,
   leadId,
+  stageName,
   currentProjectName
 }: DealQualifiedModalProps) {
   const { data: profile } = useProfile()
@@ -299,7 +302,7 @@ export default function DealQualifiedModal({
         <FormField label="Stage">
           <div className="relative">
             <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-l-lg"></div>
-            <Input value="Qualified" readOnly />
+            <Input value={stageName} readOnly />
           </div>
         </FormField>
       </div>

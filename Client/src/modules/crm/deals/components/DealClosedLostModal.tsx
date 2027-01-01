@@ -33,6 +33,8 @@ interface DealClosedLostModalProps {
   onClose: () => void
   onSuccess: () => void
   leadId: string
+  /** How the company calls this stage. */
+  stageName: string
 }
 
 const normalizeLeadPlotIds = (lead?: {
@@ -69,7 +71,8 @@ export default function DealClosedLostModal({
   isOpen,
   onClose,
   onSuccess,
-  leadId
+  leadId,
+  stageName
 }: DealClosedLostModalProps) {
   const { hasFeature } = useFeatures()
   const { data: profile } = useProfile()
@@ -506,7 +509,7 @@ export default function DealClosedLostModal({
         <FormField label="Stage">
           <div className="relative">
             <div className="absolute left-0 top-0 bottom-0 w-1 bg-error rounded-l-lg"></div>
-            <Input value="Closed Lost" readOnly />
+            <Input value={stageName} readOnly />
           </div>
         </FormField>
       </div>

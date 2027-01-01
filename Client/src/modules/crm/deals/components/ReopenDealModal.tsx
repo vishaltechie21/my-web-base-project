@@ -8,6 +8,7 @@ import type { CreateNotificationRequest } from '@shared/types/notification'
 import type { Database, Json } from '@shared/types/db'
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '@shared/utils/inputSanitizers'
 import { Button, FormField, Modal, ModalActions, Select, Textarea } from '@shared/components/ui'
+import { openStages, stageLabel, type DealStage } from '@shared/utils/dealStages'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -26,6 +27,7 @@ interface ReopenDealModalProps {
     onClose: () => void
     onSuccess: () => void
     lead: Lead
+    stages: DealStage[]
     userRole: string | undefined
     latestReopenRequest: ReopenRequest | null
     onLatestRequestChange: (request: ReopenRequest | null) => void
@@ -36,6 +38,7 @@ export default function ReopenDealModal({
     onClose,
     onSuccess,
     lead,
+    stages,
     userRole,
     latestReopenRequest,
     onLatestRequestChange
@@ -43,6 +46,8 @@ export default function ReopenDealModal({
   const { data: profile } = useProfile()
     const [reopenDescription, setReopenDescription] = useState('')
     const [reopenSelectedStage, setReopenSelectedStage] = useState<string>('Qualified')
+    const nameOf = (key: string) => stageLabel(key, stages)
+    const choices = openStages(stages)
     const [isReopening, setIsReopening] = useState(false)
     const [descriptionError, setDescriptionError] = useState<string | null>(null)
 
@@ -60,14 +65,16 @@ export default function ReopenDealModal({
         if (isOpen) {
             if (latestReopenRequest) {
                 setReopenDescription(latestReopenRequest.reason)
-                setReopenSelectedStage(latestReopenRequest.requested_stage)
+                const { requested_stage } = latestReopenRequest
+                // A stage that was switched off since then is chosen again.
+                setReopenSelectedStage(openStages(stages).some(({ key }) => key === requested_stage) ? requested_stage : 'Qualified')
             } else {
                 // Reset to defaults if no pending request
                 setReopenDescription('')
                 setReopenSelectedStage('Qualified')
             }
         }
-    }, [isOpen, latestReopenRequest])
+    }, [isOpen, latestReopenRequest, stages])
 
     const handleClose = () => {
         setReopenDescription('')
@@ -197,7 +204,7 @@ export default function ReopenDealModal({
                     event_type: 'status_change',
                     event_subtype: 'status_updated',
                     title: 'Deal Reopen Request',
-                    description: `${userName} (${currentUserRole}) requested to reopen this deal. Reason: ${reopenDescription.trim()}. Requested stage: ${reopenSelectedStage}`,
+                    description: `${userName} (${currentUserRole}) requested to reopen this deal. Reason: ${reopenDescription.trim()}. Requested stage: ${nameOf(reopenSelectedStage)}`,
                     metadata: metadata as Json,
                     priority: 'high',
                     is_private: false
@@ -224,7 +231,7 @@ export default function ReopenDealModal({
                     try {
                         await timelineService.addTimelineNote({
                             event_id: eventId,
-                            content: `Reason for reopening: ${reopenDescription.trim()}\n\nRequested stage: ${reopenSelectedStage}`,
+                            content: `Reason for reopening: ${reopenDescription.trim()}\n\nRequested stage: ${nameOf(reopenSelectedStage)}`,
                             is_private: false
                         })
                     } catch (noteError) {
@@ -286,7 +293,7 @@ export default function ReopenDealModal({
                     event_type: 'status_change',
                     event_subtype: 'status_updated',
                     title: 'Deal Reopened',
-                    description: `Deal reopened by ${userName} (Organization). Moved from "${oldStage}" to "${reopenSelectedStage}". ${latestReopenRequest ? `Original request reason: ${reopenReason}` : `Reason: ${reopenReason}`}`,
+                    description: `Deal reopened by ${userName} (Organization). Moved from "${nameOf(oldStage)}" to "${nameOf(reopenSelectedStage)}". ${latestReopenRequest ? `Original request reason: ${reopenReason}` : `Reason: ${reopenReason}`}`,
                     metadata: {
                         old_stage: oldStage,
                         new_stage: reopenSelectedStage,
@@ -314,7 +321,7 @@ export default function ReopenDealModal({
                     try {
                         await timelineService.addTimelineNote({
                             event_id: eventId,
-                            content: `Reason for reopening: ${reopenReason}\n\nDeal moved from "${oldStage}" to "${reopenSelectedStage}" stage.${latestReopenRequest ? `\n\nOriginal request by: ${latestReopenRequest.requested_by} (${latestReopenRequest.requested_by_role})` : ''}`,
+                            content: `Reason for reopening: ${reopenReason}\n\nDeal moved from "${nameOf(oldStage)}" to "${nameOf(reopenSelectedStage)}" stage.${latestReopenRequest ? `\n\nOriginal request by: ${latestReopenRequest.requested_by} (${latestReopenRequest.requested_by_role})` : ''}`,
                             is_private: false
                         })
                     } catch (noteError) {
@@ -350,7 +357,7 @@ export default function ReopenDealModal({
                         const approvalNotification: CreateNotificationRequest = {
                             user_id: latestReopenRequest.requested_by_id,
                             title: 'Deal Reopen Request Approved',
-                            body: `Your request to reopen the deal "${leadName}" has been approved by ${userName} (Organization). The deal has been moved to ${reopenSelectedStage} stage.`,
+                            body: `Your request to reopen the deal "${leadName}" has been approved by ${userName} (Organization). The deal has been moved to ${nameOf(reopenSelectedStage)} stage.`,
                             type: 'lead_updated',
                             priority: 'high',
                             channels: ['in_app', 'push', 'email'],
@@ -381,7 +388,7 @@ export default function ReopenDealModal({
                 setTimeout(async () => {
                     await Swal.fire({
                         title: 'Deal Reopened!',
-                        text: `The deal has been successfully reopened and moved to ${reopenSelectedStage} stage.`,
+                        text: `The deal has been successfully reopened and moved to ${nameOf(reopenSelectedStage)} stage.`,
                         icon: 'success',
                         didOpen: () => {
                             const container = document.querySelector('.swal2-container') as HTMLElement
@@ -470,7 +477,7 @@ export default function ReopenDealModal({
                                   <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
                                       Requested Stage
                                   </label>
-                                  <p className="text-sm font-medium text-neutral-900">{latestReopenRequest.requested_stage}</p>
+                                  <p className="text-sm font-medium text-neutral-900">{nameOf(latestReopenRequest.requested_stage)}</p>
                               </div>
                               <div>
                                   <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
@@ -532,7 +539,7 @@ export default function ReopenDealModal({
                                   <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
                                       Requested Stage
                                   </label>
-                                  <p className="text-sm font-medium text-neutral-900">{latestReopenRequest.requested_stage}</p>
+                                  <p className="text-sm font-medium text-neutral-900">{nameOf(latestReopenRequest.requested_stage)}</p>
                               </div>
                               <div>
                                   <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
@@ -588,9 +595,9 @@ export default function ReopenDealModal({
                   disabled={latestReopenRequest !== null && userRole !== 'organization'}
                   required
                 >
-                  {['Qualified', 'Site Visit', 'Quotation', 'Negotiation'].map((stage) => (
-                      <option key={stage} value={stage}>
-                          {stage}
+                  {choices.map(({ key, label }) => (
+                      <option key={key} value={key}>
+                          {label}
                       </option>
                   ))}
                 </Select>

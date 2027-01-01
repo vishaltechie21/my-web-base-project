@@ -1,10 +1,11 @@
-import type { Dispatch, SetStateAction } from 'react'
 import type { Database } from '@shared/types/db'
 import { formatDate } from '@shared/utils/dateFormat'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
 import { canUserProgressDealStage } from '@shared/utils/crmAccess'
 import { hasPermissionSync } from '@shared/utils/permissions'
+import { useDealStages } from '@shared/hooks/useDealStages'
+import { stageIcon, stageLabel, stagesFor } from '@shared/utils/dealStages'
 
 /**
  * Deal stage progress navigator for lead profiles.
@@ -14,16 +15,11 @@ export default function LeadProfileDealStages({
     lead,
     shouldBlockTopAction,
     areTopActionsTemporarilyDisabled,
-    onShowClosedWonModal,
-    onShowClosedLostModal,
-    onShowSiteVisitModal,
-    onShowNegotiationModal,
-    onShowQualifiedModal,
-    onShowQuotationModal,
     onStageChange
 }: LeadProfileDealStagesProps) {
     const { data: profile } = useProfile()
     const { can } = useAuthorizationAccess()
+    const { stages: companyStages } = useDealStages(lead.organization_id)
     const hasEditDealStagesPerm = hasPermissionSync(profile || null, 'edit_deal_stages')
     const canProgressDealStage = canUserProgressDealStage(profile ?? null, lead.assigned_to, can) && hasEditDealStagesPerm
 
@@ -38,16 +34,11 @@ export default function LeadProfileDealStages({
         return null
     }
 
-    const stages = ['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost'] as const
-    type Stage = typeof stages[number]
-
-    const isStageValue = (value: string | null): value is Stage =>
-        stages.includes(value as Stage)
-
-    const safeCurrentStage = isStageValue(lead.deal_stage) ? lead.deal_stage : stages[0]
+    const stages = stagesFor(lead.deal_stage, companyStages).map(({ key }) => key)
+    const safeCurrentStage = lead.deal_stage && stages.includes(lead.deal_stage) ? lead.deal_stage : stages[0]
     const isDealClosed = lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost'
 
-    const renderConnector = (currentStage: Stage, index: number) => {
+    const renderConnector = (currentStage: string, index: number) => {
         if (index >= stages.length - 1) {
             return null
         }
@@ -60,7 +51,7 @@ export default function LeadProfileDealStages({
             return <div className="h-1 w-8 mx-1 rounded bg-neutral-200"></div>
         }
 
-        if (currentStage === 'Negotiation' && nextStage === 'Closed Won') {
+        if (nextStage === 'Closed Won') {
             if (lead.deal_stage === 'Closed Lost') {
                 return <div className="h-1 w-8 mx-1 rounded bg-neutral-200"></div>
             }
@@ -83,7 +74,7 @@ export default function LeadProfileDealStages({
         return <div className={`h-1 w-8 mx-1 rounded ${connectorClass}`}></div>
     }
 
-    const isStageActive = (stage: Stage) => lead.deal_stage === stage
+    const isStageActive = (stage: string) => lead.deal_stage === stage
 
     const isStageCompleted = (stageIndex: number) => {
         const currentIndex = stages.indexOf(safeCurrentStage)
@@ -98,26 +89,7 @@ export default function LeadProfileDealStages({
         return stageIndex < currentIndex
     }
 
-    const getStageIcon = (stageName: Stage) => {
-        switch (stageName) {
-            case 'Qualified':
-                return 'fa-check-circle'
-            case 'Site Visit':
-                return 'fa-map-marked-alt'
-            case 'Quotation':
-                return 'fa-file-invoice-dollar'
-            case 'Negotiation':
-                return 'fa-handshake'
-            case 'Closed Won':
-                return 'fa-thumbs-up'
-            case 'Closed Lost':
-                return 'fa-thumbs-down'
-            default:
-                return 'fa-circle'
-        }
-    }
-
-    const handleStageClick = (stage: Stage) => {
+    const handleStageClick = (stage: string) => {
         if (!canProgressDealStage) {
             return
         }
@@ -127,21 +99,7 @@ export default function LeadProfileDealStages({
         if (isDealClosed) {
             return
         }
-        if (stage === 'Closed Won') {
-            onShowClosedWonModal(true)
-        } else if (stage === 'Closed Lost') {
-            onShowClosedLostModal(true)
-        } else if (stage === 'Qualified') {
-            onShowQualifiedModal(true)
-        } else if (stage === 'Site Visit') {
-            onShowSiteVisitModal(true)
-        } else if (stage === 'Quotation') {
-            onShowQuotationModal(true)
-        } else if (stage === 'Negotiation') {
-            onShowNegotiationModal(true)
-        } else {
-            onStageChange(stage)
-        }
+        onStageChange(stage)
     }
 
     const canChangeStage = canProgressDealStage && !isDealClosed && !areTopActionsTemporarilyDisabled
@@ -195,8 +153,8 @@ export default function LeadProfileDealStages({
                                     aria-disabled={!canChangeStage}
                                     className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap flex items-center ${!canChangeStage ? 'pointer-events-none' : 'cursor-pointer'} ${stageClasses}`}
                                 >
-                                    <i className={`fas ${getStageIcon(stage)} mr-2`}></i>
-                                    {stage}
+                                    <i className={`fas ${stageIcon(stage)} mr-2`}></i>
+                                    {stageLabel(stage, companyStages)}
                                     {active && <i className="fas fa-chevron-down ml-2 text-xs"></i>}
                                 </button>
                             </div>
@@ -213,12 +171,7 @@ type LeadProfileDealStagesProps = {
     lead: LeadRow
     shouldBlockTopAction: () => boolean
     areTopActionsTemporarilyDisabled: boolean
-    onShowClosedWonModal: Dispatch<SetStateAction<boolean>>
-    onShowClosedLostModal: Dispatch<SetStateAction<boolean>>
-    onShowSiteVisitModal: Dispatch<SetStateAction<boolean>>
-    onShowNegotiationModal: Dispatch<SetStateAction<boolean>>
-    onShowQualifiedModal: Dispatch<SetStateAction<boolean>>
-    onShowQuotationModal: Dispatch<SetStateAction<boolean>>
+    /** Opens the form of the stage, or moves the deal when the stage asks nothing. */
     onStageChange: (stage: string) => void | Promise<void>
 }
 

@@ -271,6 +271,7 @@ export const CRM_ROUTE_PATHS: readonly string[] = [
   "/deals/won",
   "/deals/lost",
   "/deals/reopen",
+  "/deals/stages",
   "/deals/unit-release-requests",
   "/performance",
   "/performance/agent/:agentId",
