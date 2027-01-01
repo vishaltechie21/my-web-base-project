@@ -130,7 +130,11 @@ async function take(result: Result) {
 }
 
 const failed = results.filter(({ result }) => result === 'FAIL')
-const queue = [...failed]
-await Promise.all(Array.from({ length: 4 }, async () => { for (let next = queue.shift(); next; next = queue.shift()) await take(next) }))
+const isMissing = ({ id }: Result) => !fs.existsSync(path.join(pictures, `${id}.jpg`))
+// Four at a time, and then one by one what did not work while the machine was busy.
+for (const atOnce of [4, 1]) {
+  const queue = failed.filter(isMissing)
+  await Promise.all(Array.from({ length: atOnce }, async () => { for (let next = queue.shift(); next; next = queue.shift()) await take(next) }))
+}
 await browser.close()
 console.log(`Pictures: ${fs.readdirSync(pictures).length} of ${failed.length} in ${pictures}`)
