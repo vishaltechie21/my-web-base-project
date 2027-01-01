@@ -12,10 +12,17 @@ import type { DocumentLine, LineInput, PlanContext, Planned, PlannedMove } from 
 import type { Recipe } from './factoryRecipe.js';
 
 const round3 = (value: number) => Number(value.toFixed(3));
+/** Units that are counted one by one. Metres, kilos or boxes can be a part. */
+const COUNTED_UNIT = /^(pairs?|pcs?|pieces?|nos?|numbers?|sets?|units?)\.?$/i;
+
+/** Refuses half a pair. */
+export function wholePieces(quantity: number, unit: string | undefined, label: string): number {
+  return Number.isInteger(quantity) || !COUNTED_UNIT.test((unit ?? '').trim()) ? quantity : fail(`${label} must be whole, without a part of a ${unit}`);
+}
 const sizeLabel = (size: string) => (size ? ` size ${size}` : '');
 
-/** Lines of products by size. The same size of a product may be there only once. */
-export function articleLines(lines: LineInput[], hasRate: boolean, mayBeNone = false): DocumentLine[] {
+/** Lines of products by size. The same size of a product may be there only once. `isNewWork` is an order for pieces still to be made. */
+export function articleLines(lines: LineInput[], hasRate: boolean, { mayBeNone = false, isNewWork = false } = {}): DocumentLine[] {
   const seen = new Set<string>();
   return lines.map(({ number, source, item }) => {
     const size = text(source['size'], 20);
@@ -25,6 +32,7 @@ export function articleLines(lines: LineInput[], hasRate: boolean, mayBeNone = f
     seen.add(key);
     const qty = amount(source['qty'], `${item.name}${sizeLabel(size)}: quantity`);
     if (qty === 0 && !mayBeNone) fail(`${item.name}${sizeLabel(size)}: enter the quantity`);
+    if (isNewWork) wholePieces(qty, item.unit, `${item.name}${sizeLabel(size)}: the quantity`);
     return {
       line: number,
       item_id: item.id,
@@ -38,7 +46,7 @@ export function articleLines(lines: LineInput[], hasRate: boolean, mayBeNone = f
 export const namesOf = (lines: LineInput[]) => [...new Set(lines.map(({ item }) => item.name))].join(', ').slice(0, 300);
 
 export const planSalesOrder = (lines: LineInput[]): Planned => ({
-  lines: articleLines(lines, true),
+  lines: articleLines(lines, true, { isNewWork: true }),
   moves: [],
   data: { articles: namesOf(lines) },
 });
@@ -49,7 +57,7 @@ export function planWorkOrder(lines: LineInput[], _placeId: string, { parent, re
   if (lines.some((line) => line.item.id !== item.id)) fail('A work order is for one product and colour. Make another for the rest.');
   const recipe = recipes?.get(item.id);
   if (!recipe || recipe.route.length === 0) return fail(`${item.name} has no stages yet. Add them under Products.`);
-  const planned = articleLines(lines, false).map((line) => {
+  const planned = articleLines(lines, false, { isNewWork: true }).map((line) => {
     const ordered = parent?.lines.find((entry) => entry.item_id === item.id && (entry.size ?? '') === (line.size ?? ''));
     return ordered ? { ...line, parent_line: ordered.line } : line;
   });
@@ -70,6 +78,7 @@ export function planProduction(input: Row, context: PlanContext): Planned {
   const { route, bom } = data['recipe'] as Recipe;
   const itemId = String(data['article_id']);
   const storeId = String(data['place_id']);
+  const unit = context.items.get(itemId)?.unit;
 
   const index = route.findIndex(({ stage_id }) => stage_id === input['stage_id']);
   const stage = route[index] ?? fail('Choose the stage');
@@ -86,7 +95,7 @@ export function planProduction(input: Row, context: PlanContext): Planned {
     if (seen.has(ordered.line)) fail(`Size ${ordered.size ?? ''} is there twice`);
     seen.add(ordered.line);
     const label = ordered.size ? `Size ${ordered.size}` : 'The quantity';
-    const [good, rejected, rework] = ['qty', 'rejected', 'rework'].map((key) => amount(row[key], label)) as [number, number, number];
+    const [good, rejected, rework] = ['qty', 'rejected', 'rework'].map((key) => wholePieces(amount(row[key], label), unit, label)) as [number, number, number];
     if (good + rejected + rework === 0) continue;
     const reason = text(row['reject_reason'], 60);
     lines.push({

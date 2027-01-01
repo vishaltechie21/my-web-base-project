@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { documentKind, type DocumentKindKey } from '../config/factoryKinds.js';
 import { planDocument, type PlanContext, type PlanParent } from './factoryMovementPlanner.js';
+import { wholePieces } from './factoryProductionPlanner.js';
 import { coloursFrom, recipeFrom, sizesOf, type Recipe } from './factoryRecipe.js';
 
 const id = (digit: number) => `${String(digit).repeat(8)}-0000-4000-8000-000000000000`;
@@ -131,4 +132,10 @@ test('sizes and colours are read as a person types them', () => {
   assert.deepEqual(sizesOf(''), ['']);
   assert.deepEqual(coloursFrom([{ name: ' Black ' }, { name: '' }, { id: BLACK, name: 'Tan' }]), [{ name: 'Black' }, { name: 'Tan', id: BLACK }]);
   assert.throws(() => coloursFrom([{ name: 'Red' }, { name: 'red' }]), /twice/);
+});
+
+test('half a pair cannot be made, half a metre can', () => {
+  assert.equal(wholePieces(0.5, 'metre', 'The quantity'), 0.5);
+  assert.equal(wholePieces(2, 'pair', 'The quantity'), 2);
+  for (const unit of ['pair', 'Pcs.', ' nos ', 'set']) assert.throws(() => wholePieces(0.5, unit, 'The quantity'), { status: 400 });
 });

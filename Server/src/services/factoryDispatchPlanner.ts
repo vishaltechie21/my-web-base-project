@@ -70,7 +70,7 @@ export function planSalesReturn(input: Row, placeId: string, { parent, items }: 
 /** The shelf is right. Pieces found are valued like the others of the product, unless a cost is given. */
 export function planProductCount(inputs: LineInput[], placeId: string): Planned {
   for (const { item, source } of inputs) if (isBlank(source['counted'])) fail(`${item.name}: enter how many you counted`);
-  const lines = articleLines(inputs.map((input) => ({ ...input, source: { ...input.source, qty: input.source['counted'] } })), true, true);
+  const lines = articleLines(inputs.map((input) => ({ ...input, source: { ...input.source, qty: input.source['counted'] } })), true, { mayBeNone: true });
   return {
     lines,
     moves: lines.map(({ item_id, size, qty, rate = 0 }) => ({

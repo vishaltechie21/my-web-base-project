@@ -68,7 +68,9 @@ export class FactoryRecordService {
     if (parentId !== null && !parent.data) throw new ServiceError('The order was not found', 404);
     if (!setup.settings) fail('Set up the factory first, under Settings');
     if (definition.needsParent && !parent.data) fail(`Choose the ${documentKind(definition.parent as DocumentKindKey).label.toLowerCase()}`);
-    const items = kind === 'jobwork_in' || kind === 'sales_return' ? await mastersById(org, null, [...new Set(((parent.data as PlanParent).lines).map(({ item_id }) => item_id))]) : chosen;
+    const order = parent.data as PlanParent | null;
+    const fromParent = kind === 'production' ? [asRow(order?.data)['article_id']] : LINES_FROM_PARENT.has(kind) ? order!.lines.map(({ item_id }) => item_id) : null;
+    const items = fromParent ? await mastersById(org, null, [...new Set(fromParent)].filter(isUuid)) : chosen;
 
     // Sizes and recipe are kept once, on the product each colour belongs to.
     const styles = byId(await mastersById(org, 'style', [...new Set(items.map((item) => item['parent_id']).filter(isUuid))]));
