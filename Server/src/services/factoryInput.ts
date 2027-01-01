@@ -1,6 +1,7 @@
 /** Turns what a form or an Excel file sends into clean values, or says what is wrong. */
 
-import { ServiceError, hasOwn } from '../utils/serviceHelpers.js';
+import { hasOwn } from '../utils/serviceHelpers.js';
+import { amount, date, fail, text, uuid } from '../utils/inputChecks.js';
 import {
   DOCUMENT_KINDS,
   MASTER_KINDS,
@@ -11,45 +12,15 @@ import {
 import { EWAY_LIMIT, type FactorySettings, type GstRule, type GstSettings } from '../config/factoryTemplates.js';
 import { GST_STATES } from '../config/gstStates.js';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export { amount, date, fail, isUuid, text, uuid } from '../utils/inputChecks.js';
+
 const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/;
-/** The largest number the quantity columns hold. */
-const MAX_NUMBER = 99_999_999_999;
 const DAY_MS = 86_400_000;
 
 export type Row = Record<string, unknown>;
 
-export const fail = (message: string): never => {
-  throw new ServiceError(message, 400);
-};
-
 export const asRow = (value: unknown): Row =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Row) : {};
-
-export function text(value: unknown, max = 200): string {
-  return typeof value === 'string' || typeof value === 'number' ? String(value).trim().slice(0, max) : '';
-}
-
-export const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
-
-export function uuid(value: unknown, message: string): string {
-  return isUuid(value) ? value : fail(message);
-}
-
-/** A number of at most `decimals` places. Blank is 0. */
-export function amount(value: unknown, label: string, decimals = 3): number {
-  const blank = value === undefined || value === null || value === '';
-  const number = blank ? 0 : Number(value);
-  if (!Number.isFinite(number) || number < 0 || number > MAX_NUMBER) return fail(`${label} must be a number, 0 or more`);
-  return Number(number.toFixed(decimals));
-}
-
-export function date(value: unknown, label: string): string | null {
-  if (value === undefined || value === null || value === '') return null;
-  const isReal = typeof value === 'string' && DATE.test(value) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
-  return isReal ? value : fail(`${label} is not a valid date`);
-}
 
 /** The date of a paper: today when blank, never in the future. */
 export function pastDate(value: unknown, now = Date.now()): string {
