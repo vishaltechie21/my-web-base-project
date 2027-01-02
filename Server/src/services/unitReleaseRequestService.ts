@@ -1,5 +1,7 @@
 import { supabase } from '../config/database.js'
 import type { Database, Json } from '../types/database.js'
+import { stageWithoutUnits } from './dealStageRules.js'
+import { DealStageService } from './dealStageService.js'
 import { ProjectsService } from './projectsService.js'
 import { CrmQuotationService } from './crmQuotationService.js'
 import { TimelineWriteService } from './timelineWriteService.js'
@@ -629,7 +631,7 @@ export class UnitReleaseRequestService {
     // Determine if deal stage should revert
     let newStage: string | undefined
     if (allUnitsReleased && (isNegotiationStage || isQuotationStage)) {
-      newStage = 'Site Visit'
+      newStage = stageWithoutUnits(await DealStageService.getStages(lead.organization_id))
     }
 
     // Update quotation if in Quotation stage

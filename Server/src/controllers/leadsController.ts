@@ -556,28 +556,6 @@ export class LeadsController {
     }
   }
 
-  static async releaseLeadHold(req: CustomRequest, res: Response) {
-    try {
-      const { id } = req.params;
-      const { updatePayload } = req.body;
-
-      if (!id || !updatePayload) {
-        return res.status(400).json({ success: false, error: 'Lead ID and update payload are required' });
-      }
-
-      const { error } = await supabase.from('leads').update(updatePayload).eq('id', id);
-
-      if (error) {
-        throw error;
-      }
-
-      return res.status(200).json({ success: true, message: 'Lead hold released successfully' });
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      return res.status(500).json({ success: false, error: message });
-    }
-  }
-
   static async hasLeadsData(req: CustomRequest, res: Response) {
     try {
       const { organizationId } = req.params;

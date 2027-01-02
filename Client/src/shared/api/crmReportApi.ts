@@ -10,6 +10,8 @@ export interface CrmLeadRow {
   person: string | null;
   is_deal: boolean;
   stage: string | null;
+  /** How the company calls the stage. */
+  stage_label?: string | null;
   value: number;
   deal_date: string | null;
   created_at: string;

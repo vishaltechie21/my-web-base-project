@@ -46,6 +46,9 @@ import { usePermissions } from '@core/auth/permissions-context'
 import { useActivityLog } from '@shared/hooks/useActivityLog'
 import { hasPermissionSync } from '@shared/utils/permissions'
 import { FormField, Input } from '@shared/components/ui'
+import { errorMessage } from '@shared/utils/errorMessage'
+import { useDealStages } from '@shared/hooks/useDealStages'
+import { stageLabel, stageOf } from '@shared/utils/dealStages'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -399,6 +402,7 @@ export default function LeadProfile() {
     const [showConvertModal, setShowConvertModal] = useState(false)
 
     // Deal closed modals state
+    const { stages: dealStages } = useDealStages(lead?.organization_id)
     const [showClosedWonModal, setShowClosedWonModal] = useState(false)
     const [showClosedLostModal, setShowClosedLostModal] = useState(false)
     const [showSiteVisitModal, setShowSiteVisitModal] = useState(false)
@@ -1687,35 +1691,21 @@ export default function LeadProfile() {
         }
         if (!lead) return
 
-        if (newStage === 'Negotiation') {
-            setShowNegotiationModal(true)
+        const openForm = {
+            none: null,
+            project: setShowQualifiedModal,
+            visit: setShowSiteVisitModal,
+            quotation: setShowQuotationModal,
+            unit_hold: setShowNegotiationModal,
+            won_unit: setShowClosedWonModal,
+            won_amount: setShowClosedWonModal,
+            lost: setShowClosedLostModal
+        }[stageOf(newStage, dealStages)?.form ?? 'none']
+        if (openForm) {
+            openForm(true)
             return
         }
-
-        if (newStage === 'Quotation') {
-            setShowQuotationModal(true)
-            return
-        }
-
-        if (newStage === 'Site Visit') {
-            setShowSiteVisitModal(true)
-            return
-        }
-
-        if (newStage === 'Qualified') {
-            setShowQualifiedModal(true)
-            return
-        }
-
-        if (newStage === 'Closed Won') {
-            setShowClosedWonModal(true)
-            return
-        }
-
-        if (newStage === 'Closed Lost') {
-            setShowClosedLostModal(true)
-            return
-        }
+        if (newStage === lead.deal_stage) return
 
         // Prevent changing stage if deal is already closed
         if (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost') {
@@ -1730,7 +1720,8 @@ export default function LeadProfile() {
         }
 
         try {
-            const oldStage = lead.deal_stage || 'Not Set'
+            const oldStage = stageLabel(lead.deal_stage, dealStages)
+            const newLabel = stageLabel(newStage, dealStages)
 
             const updated = (await updateLeadApi(lead.id, { deal_stage: newStage })) as LeadRow
             setLead(updated)
@@ -1741,7 +1732,7 @@ export default function LeadProfile() {
                     leadId: lead.id,
                     leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown',
                     oldStage: oldStage,
-                    newStage: newStage,
+                    newStage: newLabel,
                     agentId: lead.assigned_to || '',
                     organizationId: lead.organization_id || profile.organization_id || '',
                     updatedById: profile.id,
@@ -1749,26 +1740,9 @@ export default function LeadProfile() {
                 }).catch(err => console.error('Error sending deal stage change notification:', err))
             }
 
-            const userName = profile?.name?.trim() || 'Unknown User'
-
-            // Create timeline event for stage change
-            await createAutoTimelineEvent({
-                leadId: lead.id,
-                eventType: 'status_change',
-                eventSubtype: 'status_updated',
-                title: 'Deal Stage Changed',
-                description: `Deal stage changed from "${oldStage}" to "${newStage}" by ${userName}`,
-                metadata: {
-                    old_stage: oldStage,
-                    new_stage: newStage,
-                    field: 'deal_stage',
-                    changed_by: userName
-                }
-            })
-
             await Swal.fire({
                 title: 'Success!',
-                text: `Deal stage updated to ${newStage}`,
+                text: `Deal stage updated to ${newLabel}`,
                 icon: 'success',
                 timer: 2000,
                 showConfirmButton: false
@@ -1777,13 +1751,13 @@ export default function LeadProfile() {
                 leadId: lead.id,
                 leadName: lead.full_name,
                 oldStage,
-                newStage
+                newStage: newLabel
             })
         } catch (error) {
             console.error('Error updating deal stage:', error)
             await Swal.fire({
                 title: 'Error!',
-                text: 'Failed to update deal stage. Please try again.',
+                text: errorMessage(error, 'Failed to update deal stage. Please try again.'),
                 icon: 'error'
             })
         }
@@ -2738,12 +2712,6 @@ export default function LeadProfile() {
                 lead={lead}
                 shouldBlockTopAction={shouldBlockTopAction}
                 areTopActionsTemporarilyDisabled={areTopActionsTemporarilyDisabled}
-                onShowClosedWonModal={setShowClosedWonModal}
-                onShowClosedLostModal={setShowClosedLostModal}
-                onShowSiteVisitModal={setShowSiteVisitModal}
-                onShowNegotiationModal={setShowNegotiationModal}
-                onShowQualifiedModal={setShowQualifiedModal}
-                onShowQuotationModal={setShowQuotationModal}
                 onStageChange={handleStageChange}
             />
 

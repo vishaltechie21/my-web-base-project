@@ -36,7 +36,6 @@ router.get('/assignment/has-rules', viewLeads, LeadsController.hasAssignmentRule
 router.post('/:id/convert-to-sale', updateLead, LeadsController.convertToSale);
 router.get('/:id/plots', viewLeads, LeadsController.getLeadPlots);
 router.get('/:id/enquiry-history', viewLeads, LeadsController.getEnquiryHistory);
-router.put('/:id/release-hold', updateLead, LeadsController.releaseLeadHold);
 
 // Export routes
 router.get('/export/leads/:organizationId', exportLeads, LeadsController.getLeadsForExport);

@@ -6,6 +6,7 @@ import { CRMTaskGuard } from './guards/CRMTaskGuard';
 import { CRMCallGuard } from './guards/CRMCallGuard';
 import { CRMDealGuard } from './guards/CRMDealGuard';
 import { RoleBasedRedirect } from './guards/RoleBasedRedirect';
+import { RoleOnlyRoute } from './guards/RoleOnlyRoute';
 import UnitReleaseRequestsRouter from '@app/layout/UnitReleaseRequestsRouter';
 
 const CrmReportsPage = lazy(() => import('@crm/reports/CrmReportsPage'));
@@ -14,6 +15,7 @@ const Leads = lazy(() => import('@crm/leads/pages/Leads'));
 const LeadProfile = lazy(() => import('@crm/lead-profile/pages/lead_profile'));
 const LeadWhatsapp = lazy(() => import('@crm/lead-profile/pages/lead_whatsapp'));
 const Deals = lazy(() => import('@crm/deals/pages/Deals'));
+const DealStageSettings = lazy(() => import('@crm/deals/pages/DealStageSettings'));
 const AgentUnitReleaseRequests = lazy(() => import('@crm/deals/pages/AgentUnitReleaseRequests'));
 const LeadManagement = lazy(() => import('@crm/lead-management/pages/LeadManagement'));
 const CreateAssignmentRule = lazy(() => import('@crm/lead-management/pages/CreateAssignmentRule'));
@@ -161,6 +163,14 @@ export default function CrmRoutes() {
           <CRMDealGuard type="reopen">
             <Deals />
           </CRMDealGuard>
+        }
+      />
+      <Route
+        path="/deals/stages"
+        element={
+          <RoleOnlyRoute roles={["administrator", "organization"]}>
+            <DealStageSettings />
+          </RoleOnlyRoute>
         }
       />
       <Route

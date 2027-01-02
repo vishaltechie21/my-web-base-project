@@ -176,6 +176,9 @@ const CollapsedDropdown = ({ children, className = 'w-64' }: { children: React.R
   );
 };
 
+/** These have a menu item of their own, so View Deals is not marked on them. */
+const OTHER_DEAL_PAGES = ['won', 'lost', 'reopen', 'stages', 'unit-release-requests'].map((page) => `/deals/${page}`)
+
 export default function SidebarNav({ onNavigate, collapsed = false, isMobile = false }: { onNavigate?: () => void; collapsed?: boolean; isMobile?: boolean }) {
   const location = useLocation()
   const containerRef = useRef<HTMLDivElement | null>(null)
@@ -257,6 +260,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   }), [navigationGuard.visualDisabled, navigationGuard.disabled, attemptGuardNavigation])
 
   const { data: profile } = useProfile()
+  const showDealStages = profile?.role === 'organization'
 
   /** What an administrator manages besides the list itself. */
   const organizationLinks = (afterPick?: () => void, links = ORGANIZATION_LINKS) =>
@@ -768,14 +772,15 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
             />
             <div
               className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                !collapsed && dealsOpen ? 'max-h-72 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+                !collapsed && dealsOpen ? 'max-h-80 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
               }`}
             >
               <div className="space-y-1 pl-10">
-                {showDeals && <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list text-xs" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
+                {showDeals && <NavItem to={getRoleBasedRoute('/deals', profile?.role)} excludeActivePaths={OTHER_DEAL_PAGES} icon={<i className="fas fa-list text-xs" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
                 {showWonDeals && <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle text-xs" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
                 {showLostDeals && <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle text-xs" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
                 {showReopenRequests && <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo text-xs" aria-hidden></i>} label="Reopen Requests" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
+                {showDealStages && <NavItem to="/deals/stages" icon={<i className="fas fa-list-check text-xs" aria-hidden></i>} label="Deal Stages" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
                 {showUnitReleaseRequests && (
                   <NavItem
                     to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
@@ -793,10 +798,11 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
 
             {collapsed && dealsOpen && (
               <CollapsedDropdown>
-                {showDeals && <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list text-xs" aria-hidden></i>} label="View Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" />}
+                {showDeals && <NavItem to={getRoleBasedRoute('/deals', profile?.role)} excludeActivePaths={OTHER_DEAL_PAGES} icon={<i className="fas fa-list text-xs" aria-hidden></i>} label="View Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" />}
                 {showWonDeals && <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle text-xs" aria-hidden></i>} label="Won Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" />}
                 {showLostDeals && <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle text-xs" aria-hidden></i>} label="Lost Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" />}
                 {showReopenRequests && <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo text-xs" aria-hidden></i>} label="Reopen Requests" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" />}
+                {showDealStages && <NavItem to="/deals/stages" icon={<i className="fas fa-list-check text-xs" aria-hidden></i>} label="Deal Stages" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" />}
                 {showUnitReleaseRequests && (
                   <NavItem
                     to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
@@ -1710,10 +1716,11 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
 
           {activeCategory === 'deals' && canAccessDealsMenu && (
             <div className="space-y-1">
-              {showDeals && <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list text-xs" />} label="View Deals" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" />}
+              {showDeals && <NavItem to={getRoleBasedRoute('/deals', profile?.role)} excludeActivePaths={OTHER_DEAL_PAGES} icon={<i className="fas fa-list text-xs" />} label="View Deals" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" />}
               {showWonDeals && <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle text-xs" />} label="Won Deals" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" />}
               {showLostDeals && <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle text-xs" />} label="Lost Deals" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" />}
               {showReopenRequests && <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo text-xs" />} label="Reopen Requests" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" />}
+              {showDealStages && <NavItem to="/deals/stages" icon={<i className="fas fa-list-check text-xs" />} label="Deal Stages" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" />}
               {showUnitReleaseRequests && (
                 <NavItem to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)} icon={<i className="fas fa-unlock text-xs" />} label="Unit Release Requests" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
               )}

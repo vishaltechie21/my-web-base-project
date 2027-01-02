@@ -23,34 +23,18 @@ export async function fetchDealsBoardRows(params: {
   return body.rows || []
 }
 
-export async function fetchDealsStageCounts(): Promise<{
+export interface DealsStageCounts {
   totalDealsCount: number
-  qualifiedCount: number
-  siteVisitCount: number
-  quotationCount: number
-  negotiationCount: number
   otherDealsCount: number
-}> {
+  /** Every open stage of the company, by its key. */
+  stageCounts: Record<string, number>
+}
+
+export async function fetchDealsStageCounts(): Promise<DealsStageCounts> {
   const res = await fetch(`${API_BASE_URL}/api/deals/stage-counts`, { headers: getAuthHeaders() })
-  const body = (await res.json()) as {
-    success?: boolean
-    totalDealsCount?: number
-    qualifiedCount?: number
-    siteVisitCount?: number
-    quotationCount?: number
-    negotiationCount?: number
-    otherDealsCount?: number
-    error?: string
-  }
+  const body = (await res.json()) as Partial<DealsStageCounts> & { success?: boolean; error?: string }
   if (!res.ok || !body.success) throw new Error(await readError(res, body))
-  return {
-    totalDealsCount: body.totalDealsCount ?? 0,
-    qualifiedCount: body.qualifiedCount ?? 0,
-    siteVisitCount: body.siteVisitCount ?? 0,
-    quotationCount: body.quotationCount ?? 0,
-    negotiationCount: body.negotiationCount ?? 0,
-    otherDealsCount: body.otherDealsCount ?? 0
-  }
+  return { totalDealsCount: body.totalDealsCount ?? 0, otherDealsCount: body.otherDealsCount ?? 0, stageCounts: body.stageCounts ?? {} }
 }
 
 export async function bulkDeleteDeals(ids: string[]): Promise<void> {

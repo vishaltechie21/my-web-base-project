@@ -15,6 +15,8 @@ import {
 import { QuotationService } from '@crm/deals/api/quotationService'
 import { UnitSelectionList } from '@crm/inventory/components/UnitSelectionList'
 import { formatDate } from '@shared/utils/dateFormat'
+import { stageLabel } from '@shared/utils/dealStages'
+import { useDealStages } from '@shared/hooks/useDealStages'
 import type { Project, ProjectWithPlots, HoldEntry } from '@shared/types/project'
 import type { CrmUserProfile } from '@shared/types/user'
 import { hasPermissionSync } from '@shared/utils/permissions'
@@ -95,6 +97,7 @@ export default function DealNegotiationPlotModal({
   currentPlotId
 }: DealNegotiationPlotModalProps) {
   const { data: profile } = useProfile()
+  const { stages } = useDealStages()
   const [projects, setProjects] = useState<Project[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [projectDetails, setProjectDetails] = useState<ProjectWithPlots | null>(null)
@@ -756,7 +759,7 @@ export default function DealNegotiationPlotModal({
           if (linkedLeads && linkedLeads.length > 0) {
             const linkedLead = linkedLeads[0]
             const leadName = linkedLead.full_name || 'Another deal'
-            const dealStage = linkedLead.deal_stage || 'Unknown stage'
+            const dealStage = linkedLead.deal_stage ? stageLabel(linkedLead.deal_stage, stages) : 'Unknown stage'
             heldByOthers.push(
               `${unit.plot_number}: Already on ${unit.status === 'strong_hold' ? 'strong hold' : 'hold'} and linked to deal "${leadName}" (${dealStage})`
             )

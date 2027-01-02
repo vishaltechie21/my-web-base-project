@@ -77,8 +77,8 @@ export default function OverdueUnits() {
         if (!unit.leads || unit.leads.length === 0) return null
         // Prioritize active deal
         const active = unit.leads.find(l =>
-            l.deal_stage !== 'Deal Closed Lost' &&
-            l.deal_stage !== 'Deal Closed Won' &&
+            l.deal_stage !== 'Closed Lost' &&
+            l.deal_stage !== 'Closed Won' &&
             l.deal_stage !== 'Junk Lead'
         )
         return active || unit.leads[0]

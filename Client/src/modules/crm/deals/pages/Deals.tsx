@@ -2,7 +2,10 @@ import { useEffect, useState, useMemo, useRef } from 'react'
 import { TableHeader } from '@shared/components/ui/TableHeader'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import PageBanner from '@shared/components/ui/PageBanner'
-import { fetchDealsBoardRows, fetchDealsStageCounts, bulkDeleteDeals } from '@crm/deals/api/dealsBoardApi'
+import { fetchDealsBoardRows, fetchDealsStageCounts, bulkDeleteDeals, type DealsStageCounts } from '@crm/deals/api/dealsBoardApi'
+import DealStageBadge from '@shared/components/DealStageBadge'
+import { useDealStages } from '@shared/hooks/useDealStages'
+import { openStages, orderCards, stageIcon, stageLabel, type DealStage } from '@shared/utils/dealStages'
 import { useProfile } from '@shared/hooks/useProfile'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useDebounce } from '@shared/hooks/useDebounce'
@@ -23,6 +26,20 @@ import TaskWidget from '@shared/components/TaskWidget'
 import { StatCard } from '@shared/components/StatCards.tsx'
 import Loader from '@shared/components/Loader'
 import { useActivityLog } from '@shared/hooks/useActivityLog'
+
+/** The cards of the usual stages, as they always were. */
+const USUAL_CARDS: Record<string, { id: string; title: string; icon: string; variant: string }> = {
+  Qualified: { id: 'qualified', title: 'Qualified', icon: 'fa-check-circle', variant: 'success' },
+  'Site Visit': { id: 'siteVisits', title: 'Site Visits', icon: 'fa-map-marker-alt', variant: 'info' },
+  Quotation: { id: 'quotation', title: 'Quotation', icon: 'fa-file-invoice', variant: 'warning' },
+  Negotiation: { id: 'negotiation', title: 'Negotiation', icon: 'fa-handshake', variant: 'purple' }
+}
+
+/** A company with its own stages sees its own names and colours. */
+const stageCard = ({ key, label, color }: DealStage, isUsual: boolean) => {
+  const usual = USUAL_CARDS[key]
+  return isUsual && usual ? usual : { id: usual?.id ?? `stage:${key}`, title: label, icon: usual?.icon ?? stageIcon(key), variant: color }
+}
 
 const REOPEN_DEALS_HIDDEN_FILTER_IDS = [
   'purpose_of_buying',
@@ -123,30 +140,19 @@ export default function Deals() {
   const [error, setError] = useState<string | null>(null)
 
   // Drag and drop states for metrics cards
-  const [cardOrder, setCardOrder] = useState<string[]>(['totalDeals', 'qualified', 'siteVisits', 'quotation', 'negotiation', 'otherDeals'])
+  const { stages, updatedAt: stagesChangedAt } = useDealStages()
+  const [savedCardOrder, setSavedCardOrder] = useState<string[]>([])
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
 
-  // Load card order from localStorage or default on user role load
+  // The order of the cards this person chose
   useEffect(() => {
-    if (profile?.role) {
-      const savedOrder = localStorage.getItem(`deals_metrics_order_${profile.role}`)
-      if (savedOrder) {
-        try {
-          const parsed = JSON.parse(savedOrder)
-          const defaultOrder = ['totalDeals', 'qualified', 'siteVisits', 'quotation', 'negotiation', 'otherDeals']
-          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
-            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
-            if (hasSameKeys) {
-              setCardOrder(parsed)
-              return
-            }
-          }
-        } catch (e) {
-          console.error('Error loading deals metrics card order:', e)
-        }
-      }
-      setCardOrder(['totalDeals', 'qualified', 'siteVisits', 'quotation', 'negotiation', 'otherDeals'])
+    if (!profile?.role) return
+    try {
+      const saved = JSON.parse(localStorage.getItem(`deals_metrics_order_${profile.role}`) ?? '[]')
+      setSavedCardOrder(Array.isArray(saved) ? saved : [])
+    } catch (e) {
+      console.error('Error loading deals metrics card order:', e)
     }
   }, [profile?.role])
 
@@ -168,13 +174,13 @@ export default function Deals() {
     e.preventDefault()
     if (draggedIndex === null) return
 
-    const newOrder = [...cardOrder]
+    const newOrder = cards.map(({ id }) => id)
     const draggedKey = newOrder[draggedIndex]
     
     newOrder.splice(draggedIndex, 1)
     newOrder.splice(index, 0, draggedKey)
 
-    setCardOrder(newOrder)
+    setSavedCardOrder(newOrder)
     if (profile?.role) {
       localStorage.setItem(`deals_metrics_order_${profile.role}`, JSON.stringify(newOrder))
     }
@@ -210,12 +216,7 @@ export default function Deals() {
   const [currentPage, setCurrentPage] = useState(1)
 
   // Deal counts by stage
-  const [totalDealsCount, setTotalDealsCount] = useState<number>(0)
-  const [qualifiedCount, setQualifiedCount] = useState<number>(0)
-  const [siteVisitCount, setSiteVisitCount] = useState<number>(0)
-  const [quotationCount, setQuotationCount] = useState<number>(0)
-  const [negotiationCount, setNegotiationCount] = useState<number>(0)
-  const [otherDealsCount, setOtherDealsCount] = useState<number>(0)
+  const [counts, setCounts] = useState<DealsStageCounts | null>(null)
 
   // Filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false)
@@ -295,7 +296,7 @@ export default function Deals() {
         setRows(prevRows => prevRows.filter(row => !deletedSet.has(row.id)))
         setSelectedDeals(new Set())
         setIsSelectionMode(false)
-        setTotalDealsCount(prev => Math.max(0, prev - dealsToDelete.length))
+        setCounts(prev => prev && { ...prev, totalDealsCount: Math.max(0, prev.totalDealsCount - dealsToDelete.length) })
 
         await Swal.fire(
           'Deleted!',
@@ -413,34 +414,16 @@ export default function Deals() {
     let isMounted = true
       ; (async () => {
         if (!profile || viewType !== 'all') {
-          setTotalDealsCount(0)
-          setQualifiedCount(0)
-          setSiteVisitCount(0)
-          setQuotationCount(0)
-          setNegotiationCount(0)
-          setOtherDealsCount(0)
+          setCounts(null)
           return
         }
 
         try {
-          const counts = await fetchDealsStageCounts()
-          if (!isMounted) return
-          setTotalDealsCount(counts.totalDealsCount)
-          setQualifiedCount(counts.qualifiedCount)
-          setSiteVisitCount(counts.siteVisitCount)
-          setQuotationCount(counts.quotationCount)
-          setNegotiationCount(counts.negotiationCount)
-          setOtherDealsCount(counts.otherDealsCount)
+          const latest = await fetchDealsStageCounts()
+          if (isMounted) setCounts(latest)
         } catch (error) {
           console.error('Error fetching deal counts:', error)
-          if (isMounted) {
-            setTotalDealsCount(0)
-            setQualifiedCount(0)
-            setSiteVisitCount(0)
-            setQuotationCount(0)
-            setNegotiationCount(0)
-            setOtherDealsCount(0)
-          }
+          if (isMounted) setCounts(null)
         }
       })()
 
@@ -478,7 +461,7 @@ export default function Deals() {
         (viewType === 'reopen' && (
           row.reopenRequest?.requestedBy?.toLowerCase().includes(searchTermLower) ||
           row.reopenRequest?.reason?.toLowerCase().includes(searchTermLower) ||
-          row.reopenRequest?.requestedStage?.toLowerCase().includes(searchTermLower)
+          stageLabel(row.reopenRequest?.requestedStage, stages).toLowerCase().includes(searchTermLower)
         ))
 
       const stageToCompare = viewType === 'reopen'
@@ -773,14 +756,14 @@ export default function Deals() {
         key: 'stage',
         kind: 'stage',
         name: 'Stage',
-        subFilters: [stageFilter]
+        subFilters: [stageFilter === 'Other' ? stageFilter : stageLabel(stageFilter, stages)]
       })
     } else if (stageFilterValue && viewType !== 'won' && viewType !== 'lost') {
       filterDetails.push({
         key: 'stage',
         kind: 'stage',
         name: 'Stage',
-        subFilters: [stageFilterValue]
+        subFilters: [stageLabel(stageFilterValue, stages)]
       })
     }
     // Add deal source filter only if Zoho lead_source is not active
@@ -809,7 +792,7 @@ export default function Deals() {
             } else {
               rawSubFilters = (f.value as string[]).map(v => String(v))
             }
-            subFilters = rawSubFilters
+            subFilters = f.id === 'deal_stage' ? rawSubFilters.map(key => stageLabel(key, stages)) : rawSubFilters
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to)
@@ -861,7 +844,7 @@ export default function Deals() {
       })
     }
     return filterDetails
-  }, [searchTerm, stageFilter, stageFilterValue, dealSourceFilter, zohoFilters, viewType])
+  }, [searchTerm, stageFilter, stageFilterValue, dealSourceFilter, zohoFilters, viewType, stages])
 
   // Get active filter names for backward compatibility
   const activeFilterNames = useMemo(() => {
@@ -1011,7 +994,7 @@ export default function Deals() {
       }
 
       const filename = `deals_${new Date().toISOString().split('T')[0]}`
-      await ExportUtils.exportData(filteredRows, DEAL_EXPORT_FIELDS, selectedFields, exportFormat, filename)
+      await ExportUtils.exportData(filteredRows.map(row => ({ ...row, deal_stage: stageLabel(row.deal_stage, stages) })), DEAL_EXPORT_FIELDS, selectedFields, exportFormat, filename)
 
       await Swal.fire({
         title: 'Export Successful',
@@ -1037,7 +1020,8 @@ export default function Deals() {
   const totalPages = Math.ceil(totalItems / itemsPerPage)
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
-  const paginatedRows = filteredRows.slice(startIndex, endIndex)
+  // The same list until something changes: a new one would reset the filters that are being chosen.
+  const paginatedRows = useMemo(() => filteredRows.slice(startIndex, endIndex), [filteredRows, startIndex, endIndex])
 
   const pageAgentOptions = useMemo(
     () => pageAgentsFromAssignedRows(paginatedRows),
@@ -1093,24 +1077,16 @@ export default function Deals() {
     zohoFilterPanelRef.current?.syncLeadSourceFilter(dealSourceFilter)
   }, [showZohoFilters, dealSourceFilter])
 
-  const getStageColor = (stage: string | null | undefined) => {
-    switch (stage) {
-      case 'Qualified':
-        return 'bg-success-light text-success-dark border-success'
-      case 'Site Visit':
-        return 'bg-primary-100 text-primary-700 border-primary'
-      case 'Quotation':
-        return 'bg-info-light text-info-dark border-info'
-      case 'Negotiation':
-        return 'bg-warning-light text-warning-dark border-warning'
-      case 'Closed Won':
-        return 'bg-success text-white border-success'
-      case 'Closed Lost':
-        return 'bg-error text-white border-error'
-      default:
-        return 'bg-neutral-100 text-neutral-700 border-neutral-200'
-    }
-  }
+  const cards = useMemo(() => {
+    const filterCard = (stage: string) => ({ onClick: () => handleStageCardClick(stage), isActive: stageFilter === stage })
+    const all = [
+      { id: 'totalDeals', title: 'Total Deals', value: counts?.totalDealsCount ?? 0, icon: 'fa-handshake', variant: 'primary', onClick: undefined, isActive: false },
+      ...openStages(stages).map((stage) => ({ ...stageCard(stage, stagesChangedAt === null), value: counts?.stageCounts[stage.key] ?? 0, ...filterCard(stage.key) })),
+      { id: 'otherDeals', title: 'Other Deals', value: counts?.otherDealsCount ?? 0, icon: 'fa-ellipsis-h', variant: 'neutral', ...filterCard('Other') }
+    ]
+    return orderCards(savedCardOrder, all.map(({ id }) => id)).map((id) => all.find((card) => card.id === id)!)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [counts, stages, stagesChangedAt, savedCardOrder, stageFilter])
 
   const headerIconName = useMemo(() => {
     if (viewType === 'won') return 'fa-check-circle'
@@ -1140,6 +1116,7 @@ export default function Deals() {
           onClose={() => setShowZohoFilters(false)}
           userPermissions={userPermissions}
           pageAgentOptions={pageAgentOptions}
+          dealStages={stages}
           hiddenFilterIds={
             viewType === 'reopen' ? [...REOPEN_DEALS_HIDDEN_FILTER_IDS] : undefined
           }
@@ -1180,91 +1157,21 @@ export default function Deals() {
           >
             {viewType === 'all' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
-                {cardOrder.map((key, index) => {
-                  const getCardConfig = () => {
-                    switch (key) {
-                      case 'totalDeals':
-                        return {
-                          title: "Total Deals",
-                          value: totalDealsCount,
-                          icon: "fas fa-handshake",
-                          variant: "primary" as const,
-                          onClick: undefined,
-                          isActive: false
-                        }
-                      case 'qualified':
-                        return {
-                          title: "Qualified",
-                          value: qualifiedCount,
-                          icon: "fas fa-check-circle",
-                          variant: "success" as const,
-                          onClick: () => handleStageCardClick('Qualified'),
-                          isActive: stageFilter === 'Qualified'
-                        }
-                      case 'siteVisits':
-                        return {
-                          title: "Site Visits",
-                          value: siteVisitCount,
-                          icon: "fas fa-map-marker-alt",
-                          variant: "info" as const,
-                          onClick: () => handleStageCardClick('Site Visit'),
-                          isActive: stageFilter === 'Site Visit'
-                        }
-                      case 'quotation':
-                        return {
-                          title: "Quotation",
-                          value: quotationCount,
-                          icon: "fas fa-file-invoice",
-                          variant: "warning" as const,
-                          onClick: () => handleStageCardClick('Quotation'),
-                          isActive: stageFilter === 'Quotation'
-                        }
-                      case 'negotiation':
-                        return {
-                          title: "Negotiation",
-                          value: negotiationCount,
-                          icon: "fas fa-handshake",
-                          variant: "purple" as const,
-                          onClick: () => handleStageCardClick('Negotiation'),
-                          isActive: stageFilter === 'Negotiation'
-                        }
-                      case 'otherDeals':
-                        return {
-                          title: "Other Deals",
-                          value: otherDealsCount,
-                          icon: "fas fa-ellipsis-h",
-                          variant: "neutral" as const,
-                          onClick: () => handleStageCardClick('Other'),
-                          isActive: stageFilter === 'Other'
-                        }
-                      default:
-                        return null
-                    }
-                  }
-
-                  const config = getCardConfig()
-                  if (!config) return null
-
-                  return (
-                    <StatCard
-                      key={key}
-                      title={config.title}
-                      value={config.value}
-                      icon={config.icon}
-                      variant={config.variant}
-                      onClick={config.onClick}
-                      isActive={config.isActive}
-                      minimal={true}
-                      draggable={true}
-                      onDragStart={(e) => handleDragStart(e, index)}
-                      onDragOver={(e) => handleDragOver(e, index)}
-                      onDragEnd={handleDragEnd}
-                      onDrop={(e) => handleDrop(e, index)}
-                      isDragging={draggedIndex === index}
-                      isDragOver={dragOverIndex === index}
-                    />
-                  )
-                })}
+                {cards.map(({ id, icon, ...card }, index) => (
+                  <StatCard
+                    key={id}
+                    {...card}
+                    icon={`fas ${icon}`}
+                    minimal={true}
+                    draggable={true}
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDragEnd={handleDragEnd}
+                    onDrop={(e) => handleDrop(e, index)}
+                    isDragging={draggedIndex === index}
+                    isDragOver={dragOverIndex === index}
+                  />
+                ))}
               </div>
             )}
           </PageBanner>
@@ -1742,11 +1649,9 @@ export default function Deals() {
                                   </div>
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap align-top">
-                                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.reopenRequest?.requestedStage || null)}`}>
-                                    {row.reopenRequest?.requestedStage || 'Qualified'}
-                                  </span>
+                                  <DealStageBadge stage={row.reopenRequest?.requestedStage} stages={stages} />
                                   <div className="text-xs text-neutral-500 mt-2">
-                                    Current: {row.deal_stage || 'Unknown'}
+                                    Current: {row.deal_stage ? stageLabel(row.deal_stage, stages) : 'Unknown'}
                                   </div>
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
@@ -1824,9 +1729,7 @@ export default function Deals() {
                                 {row.subsource || '-'}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap">
-                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.deal_stage)}`}>
-                                  {row.deal_stage || 'Qualified'}
-                                </span>
+                                <DealStageBadge stage={row.deal_stage} stages={stages} />
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
                                 {row.deal_value ? (

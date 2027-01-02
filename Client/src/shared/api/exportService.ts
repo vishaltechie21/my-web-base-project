@@ -1,5 +1,7 @@
 import * as XLSX from 'xlsx'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
+import { DEFAULT_STAGES, stageLabel } from '@shared/utils/dealStages'
+import { dealStageApi } from './dealStageApi'
 
 type LeadRow = {
   id?: string | number | null
@@ -101,12 +103,14 @@ export class ExportService {
    */
   static async fetchDeals(organizationId: string): Promise<LeadRow[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/leads/export/deals/${organizationId}`, {
-        headers: getAuthHeaders()
-      })
+      const [res, stages] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/leads/export/deals/${organizationId}`, { headers: getAuthHeaders() }),
+        dealStageApi.get(organizationId).then((settings) => settings.stages, () => DEFAULT_STAGES)
+      ])
       const body = await res.json()
       if (!res.ok || !body.success) throw new Error(body.error || 'Failed to fetch deals')
-      return body.data || []
+      // The file shows the stages as the company calls them.
+      return ((body.data ?? []) as LeadRow[]).map((row) => ({ ...row, deal_stage: row.deal_stage && stageLabel(row.deal_stage, stages) }))
     } catch (error) {
       console.error('Error fetching deals:', error)
       throw error

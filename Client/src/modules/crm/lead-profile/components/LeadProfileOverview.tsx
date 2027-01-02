@@ -11,6 +11,8 @@ import {
 import type { Database } from '@shared/types/db'
 import type { CrmUserProfile } from '@shared/types/user'
 import { formatDate } from '@shared/utils/dateFormat'
+import DealStageBadge from '@shared/components/DealStageBadge'
+import { useDealStages } from '@shared/hooks/useDealStages'
 import LeadUnitHoldCard from './LeadUnitHoldCard'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '@shared/types/unitRelease'
 import { PretextContent } from '@shared/components/PretextContent'
@@ -143,6 +145,7 @@ export default function LeadProfileOverview({
     setShowStatusChangeModal,
     canEditLead
 }: LeadProfileOverviewProps) {
+    const { stages } = useDealStages(lead.organization_id)
     const [firstNameError, setFirstNameError] = useState<string | null>(null)
     const [lastNameError, setLastNameError] = useState<string | null>(null)
 
@@ -892,14 +895,7 @@ export default function LeadProfileOverview({
                                         <h3 className="text-sm font-medium text-neutral-600">Stage</h3>
                                     </div>
                                     <p className="text-base font-semibold text-neutral-900">
-                                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${lead.deal_stage === 'Qualified' ? 'bg-success-light text-success-dark border-success' :
-                                            lead.deal_stage === 'Site Visit' ? 'bg-primary-100 text-primary-700 border-primary' :
-                                                lead.deal_stage === 'Quotation' ? 'bg-info-light text-info-dark border-info' :
-                                                    lead.deal_stage === 'Negotiation' ? 'bg-warning-light text-warning-dark border-warning' :
-                                                        lead.deal_stage === 'Closed Won' ? 'bg-success text-white border-success' :
-                                                            lead.deal_stage === 'Closed Lost' ? 'bg-error text-white border-error' :
-                                                                'bg-neutral-100 text-neutral-700 border-neutral-200'
-                                            }`}>{lead.deal_stage}</span>
+                                        <DealStageBadge stage={lead.deal_stage} stages={stages} />
                                     </p>
                                 </div>
                             )}

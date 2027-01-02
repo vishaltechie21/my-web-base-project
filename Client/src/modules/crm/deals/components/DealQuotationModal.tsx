@@ -28,6 +28,8 @@ interface DealQuotationModalProps {
   onClose: () => void
   onSuccess: () => void
   leadId: string
+  /** How the company calls this stage. */
+  stageName: string
   currentProjectName?: string | null
   currentPlotId?: string | null
 }
@@ -54,6 +56,7 @@ export default function DealQuotationModal({
   onClose,
   onSuccess,
   leadId,
+  stageName,
   currentProjectName,
   currentPlotId
 }: DealQuotationModalProps) {
@@ -2084,7 +2087,7 @@ export default function DealQuotationModal({
         <FormField label="Stage">
           <div className="relative">
             <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-l-lg"></div>
-            <Input value="Quotation" readOnly />
+            <Input value={stageName} readOnly />
           </div>
         </FormField>
       </div>

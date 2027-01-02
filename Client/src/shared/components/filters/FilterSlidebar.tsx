@@ -8,6 +8,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { API_BASE_URL, getAuthHeaders, readStoredSessionRaw } from '@core/http/api'
 import { getVisibleTeamIds, hasTeamVisibility } from '@shared/utils/teamVisibility'
 import type { PageAgentOption } from '@shared/utils/pageAgentOptions'
+import { DEFAULT_STAGES, stageLabel, type DealStage } from '@shared/utils/dealStages'
 export type { PageAgentOption }
 
 export interface FieldFilter {
@@ -84,6 +85,8 @@ interface ZohoStyleFilterPanelProps {
   userPermissions?: OrganizationPermission[]
   /** When set, Agent / assigned_to filter options are limited to agents on the current page. */
   pageAgentOptions?: PageAgentOption[]
+  /** The stages of the company, for the deal stage filter. */
+  dealStages?: DealStage[]
 }
 
 const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFilterPanelProps>(({
@@ -102,6 +105,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   hiddenFilterIds,
   disablePersistence = false,
   userPermissions,
+  dealStages = DEFAULT_STAGES,
   pageAgentOptions,
 }, ref) => {
   const { data: profile } = useProfile()
@@ -1844,7 +1848,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost'],
+          options: DEFAULT_STAGES.map(({ key }) => key),
           active: false
         },
         {
@@ -3178,10 +3182,12 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                     {filter.type === 'multiselect' && (() => {
                       const searchValue = multiSelectSearchTerms[filter.id] ?? ''
                       const normalizedQuery = searchValue.trim().toLowerCase()
-                      const optionList = filter.options ?? []
+                      const isStage = filter.id === 'deal_stage'
+                      const optionList = isStage ? dealStages.filter(({ active }) => active).map(({ key }) => key) : filter.options ?? []
+                      const nameOf = (option: string) => (isStage ? stageLabel(option, dealStages) : option)
                       const filteredOptions = normalizedQuery
                         ? optionList.filter(option =>
-                          option.toLowerCase().includes(normalizedQuery)
+                          nameOf(option).toLowerCase().includes(normalizedQuery)
                         )
                         : optionList
                       const selectedValues = Array.isArray(filter.value) ? filter.value : []
@@ -3238,7 +3244,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                                       onChange={() => handleMultiSelectToggle(filter.id, option)}
                                       className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
                                     />
-                                    <span className="ml-3 text-sm text-neutral-700">{option}</span>
+                                    <span className="ml-3 text-sm text-neutral-700">{nameOf(option)}</span>
                                   </label>
                                 )
                               })}

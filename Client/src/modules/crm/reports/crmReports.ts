@@ -73,7 +73,7 @@ export const CRM_REPORTS = {
           { key: 'person', header: 'Person' },
           { key: 'value', header: 'Value', type: 'money', total: true },
         ],
-        rows: deals.map(({ name, phone, project, stage, deal_date, person, value }) => ({ name, phone, project, stage, date: deal_date, person, value })),
+        rows: deals.map(({ name, phone, project, stage, stage_label, deal_date, person, value }) => ({ name, phone, project, stage: stage_label ?? stage, date: deal_date, person, value })),
       }],
     }),
   }),
@@ -96,7 +96,7 @@ export const CRM_REPORTS = {
             { key: 'share', header: 'Share', type: 'percent' },
             { key: 'value', header: 'Value', type: 'money', total: true },
           ],
-          rows: groupRows(deals, ({ stage }) => stage, { deals: () => 1, value: ({ value }) => value }, 'value').map((row) => ({ ...row, share: percentOf(Number(row.deals), deals.length) })),
+          rows: groupRows(deals, ({ stage, stage_label }) => stage_label ?? stage, { deals: () => 1, value: ({ value }) => value }, 'value').map((row) => ({ ...row, share: percentOf(Number(row.deals), deals.length) })),
         }],
       }
     },

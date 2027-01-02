@@ -28,6 +28,8 @@ interface DealSiteVisitModalProps {
   onClose: () => void
   onSuccess: () => void
   leadId: string
+  /** How the company calls this stage. */
+  stageName: string
   currentSiteVisitData?: {
     date?: string | null
     time?: string | null
@@ -84,6 +86,7 @@ export default function DealSiteVisitModal({
   onClose,
   onSuccess,
   leadId,
+  stageName,
   currentSiteVisitData
 }: DealSiteVisitModalProps) {
   const { data: profile } = useProfile()
@@ -570,7 +573,7 @@ export default function DealSiteVisitModal({
         <FormField label="Stage">
           <div className="relative">
             <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-l-lg"></div>
-            <Input value="Site Visit" readOnly />
+            <Input value={stageName} readOnly />
           </div>
         </FormField>
       </div>

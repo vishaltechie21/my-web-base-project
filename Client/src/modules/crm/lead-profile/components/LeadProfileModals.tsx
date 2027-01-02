@@ -18,6 +18,8 @@ import type { CrmUserProfile } from '@shared/types/user'
 import { createCallTimelineEvent } from '@crm/activities/utils/timelineUtils'
 import type { TaskWithDetails } from '@shared/types/activities'
 import { Button, FormField, Modal, ModalActions, Select } from '@shared/components/ui'
+import { useDealStages } from '@shared/hooks/useDealStages'
+import { stageLabel, stageOf } from '@shared/utils/dealStages'
 
 /**
  * Handles rendering of every modal used in the lead profile view to keep the container lean.
@@ -70,6 +72,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
     } = props
 
     const { logActivity } = useActivityLog()
+    const { stages } = useDealStages(lead.organization_id)
 
     const handleCallInit = useCallback(async () => {
         if (!profile?.organization_token || (!lead.phone && !lead.mobile)) {
@@ -263,6 +266,8 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                       setShowClosedWonModal(false)
                   }}
                   leadId={lead.id}
+                  stageName={stageLabel('Closed Won', stages)}
+                  asksForUnit={stageOf('Closed Won', stages)?.form !== 'won_amount'}
                   currentDealValue={lead.deal_value}
               />
           )}
@@ -282,6 +287,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                       setShowClosedLostModal(false)
                   }}
                   leadId={lead.id}
+                  stageName={stageLabel('Closed Lost', stages)}
               />
           )}
 
@@ -314,6 +320,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                       setShowQualifiedModal(false)
                   }}
                   leadId={lead.id}
+                  stageName={stageLabel('Qualified', stages)}
                   currentProjectName={lead.project_interested}
               />
           )}
@@ -327,6 +334,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                       setShowSiteVisitModal(false)
                   }}
                   leadId={lead.id}
+                  stageName={stageLabel('Site Visit', stages)}
                   currentSiteVisitData={{
                       date: lead.date,
                       time: lead.time,
@@ -345,6 +353,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                       setShowQuotationModal(false)
                   }}
                   leadId={lead.id}
+                  stageName={stageLabel('Quotation', stages)}
                   currentProjectName={lead.project_interested}
                   currentPlotId={lead.plot_id}
               />
@@ -387,6 +396,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                       }
                   }}
                   lead={lead}
+                  stages={stages}
                   userRole={profile?.role}
                   latestReopenRequest={latestReopenRequest}
                   onLatestRequestChange={setLatestReopenRequest}
